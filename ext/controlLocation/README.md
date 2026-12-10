@@ -61,10 +61,10 @@ Ejemplo real del repositorio (`mapas/CaminoDeLosFaros/etapas/*/js/etapa.js`), am
 ```js
 // Botón "mi ubicación". En 2D se apoya en el control nativo de la API y en 3D
 // lo dibuja el propio plugin, porque Cesium no sabe construir ese control.
-mapjs.addPlugin(new IDEE.plugin.miPlugin_controlLocation());
+mapajs.addPlugin(new IDEE.plugin.miPlugin_controlLocation());
 
 // Con opciones:
-mapjs.addPlugin(new IDEE.plugin.miPlugin_controlLocation({
+mapajs.addPlugin(new IDEE.plugin.miPlugin_controlLocation({
   visible: true,
   order: -1,          // primer botón de la columna de esquina
   tracking: true,     // seguir la posición de forma continua

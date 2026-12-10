@@ -39,6 +39,10 @@ En el footer de Apache Parquet (`key_value_metadata`), GeoParquet define un obje
 Permite descartar bloques de filas directamente leyendo las estadísticas del footer antes de la descarga HTTP Range:
 
 ```js
+const style = new IDEE.style.Generic({
+  point: { radius: 7, fill: { color: '#2e7d32' }, stroke: { color: '#ffffff', width: 2 } }
+});
+
 const capa = new IDEE.layer.GeoParquet({
   url: 'datos/municipios.parquet',
   name: 'Municipios',

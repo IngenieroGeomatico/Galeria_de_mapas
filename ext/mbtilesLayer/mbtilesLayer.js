@@ -275,16 +275,24 @@
       return undefined;
     };
 
-    // Configurar cuando la capa se añada al mapa.
-    const originalAddTo = capa.addTo.bind(capa);
-    capa.addTo = function (map) {
-      const r = originalAddTo(map);
-      setTimeout(function () {
-        const escena = escenaDe(map);
-        if (escena) configurar3D(escena);
-        else configurar2D();
-      }, 0);
+    // Configurar cuando la capa se añada al mapa. La API llama a `setMap()`
+    // desde `map.addLayers()` y no invoca `addTo()`, así que el enganche va en
+    // `setMap`; `addTo` se completa por comodidad para quien lo use.
+    const setMapBase = (typeof capa.setMap === 'function') ? capa.setMap.bind(capa) : null;
+    capa.setMap = function (map) {
+      const r = setMapBase ? setMapBase(map) : undefined;
+      if (map) {
+        setTimeout(function () {
+          const escena = escenaDe(map);
+          if (escena) configurar3D(escena);
+          else configurar2D();
+        }, 0);
+      }
       return r;
+    };
+    capa.addTo = function (map) {
+      map.addLayers(capa);
+      return capa;
     };
 
     capa._mbtilesUrl = url;

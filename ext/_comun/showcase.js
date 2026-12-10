@@ -7,7 +7,10 @@
   // Algunas extensiones registran el plugin con un nombre distinto al de la carpeta.
   const EXT_TO_PLUGIN = {
     'CalidadAireMadridTiempoReal': 'calidadAire',
-    'FiltroCapasPuntosHistoricos': 'filtroCapasPuntosHistoricos'
+    'FiltroCapasPuntosHistoricos': 'filtroCapas',
+    'controlClampToGroundLayers': 'clampToGround',
+    'plantilla_plugin': 'plantilla',
+    'plantilla_supraplugin': 'plantillaItem'
   };
   function pluginSuffix(e) { return EXT_TO_PLUGIN[e] || e; }
   const titulo = document.getElementById('titulo');
@@ -24,6 +27,9 @@
 
   let map = null;
   let codigoEjemplo = '';
+  let autoCargado = false;
+  let ejemploResuelto = false;
+  let anadirPluginAutomatico = null;
 
   // Registro de parámetros de construcción por extensión.
   // Cada entrada: array de {name, type, default, label, options?}.
@@ -45,6 +51,13 @@
       { name: 'url', type: 'text', default: 'https://raw.githubusercontent.com/mapbox/node-mbtiles/master/test/fixtures/plain_1.mbtiles', label: 'URL del .mbtiles' },
       { name: 'name', type: 'text', default: 'MBTiles', label: 'Nombre' },
       { name: 'legend', type: 'text', default: 'MBTiles de ejemplo', label: 'Leyenda' }
+    ],
+    geoparquetLayer: [
+      { name: 'url', type: 'text', default: 'https://data.source.coop/cholmes/overture/places-geoparquet-country/ES.parquet', label: 'URL del GeoParquet' },
+      { name: 'name', type: 'text', default: 'Lugares Overture España', label: 'Nombre' },
+      { name: 'legend', type: 'text', default: 'Lugares / POIs Overture España (GeoParquet)', label: 'Leyenda' },
+      { name: 'limit', type: 'number', default: 400, label: 'Límite de geometrías' },
+      { name: 'minZoom', type: 'number', default: 12, label: 'Zoom mínimo' }
     ],
     joinLayer: [
       { name: 'layer1', type: 'text', default: '', label: 'Capa 1 (legend/id)' },
@@ -295,6 +308,9 @@
     if (ext === 'mbtilesLayer') {
       return 'const capa = new IDEE.layer.MBTiles({\n  url: ' + JSON.stringify(v.url || '') + ',\n  name: ' + JSON.stringify(v.name || 'MBTiles') + ',\n  legend: ' + JSON.stringify(v.legend || 'MBTiles') + '\n});\nmapajs.addLayers(capa);';
     }
+    if (ext === 'geoparquetLayer') {
+      return 'const capa = new IDEE.layer.GeoParquet({\n  url: ' + JSON.stringify(v.url || '') + ',\n  name: ' + JSON.stringify(v.name || 'GeoParquet') + ',\n  legend: ' + JSON.stringify(v.legend || 'GeoParquet') + ',\n  limit: ' + (Number(v.limit) || 400) + ',\n  minZoom: ' + (v.minZoom != null ? Number(v.minZoom) : 12) + '\n});\nmapajs.addLayers(capa);';
+    }
     if (ext === 'joinLayer') {
       const opts = {
         layer1: v.layer1 || '', layer2: v.layer2 || '',
@@ -326,6 +342,45 @@
     const line = '[' + new Date().toLocaleTimeString() + '] ' + msg + '\n';
     consola.textContent = (consola.textContent || '') + line;
     consola.scrollTop = consola.scrollHeight;
+  }
+
+  // Los ejemplos de los README usan `await` (INE, Madrid, GeoTIFF, PMTiles...),
+  // así que se ejecutan dentro de una función async. Devuelve una promesa que
+  // resuelve `true` si el código se ejecutó sin errores.
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  function ejecutarCodigo(codigo) {
+    if (!codigo || !codigo.trim()) return Promise.resolve(false);
+    const cuerpo = codigo + '\n; try { window.__showcaseInstancia = (typeof capa !== "undefined" ? capa : (typeof plugin !== "undefined" ? plugin : null)); } catch (e) {}';
+    try {
+      const fn = new AsyncFunction('map', 'mapajs', 'IDEE', 'M', cuerpo);
+      return fn(map, map, window.IDEE, window.M).then(function () {
+        return true;
+      }).catch(function (err) {
+        log('Auto-carga falló: ' + (err && err.message ? err.message : err));
+        return false;
+      });
+    } catch (err) {
+      log('Auto-carga falló: ' + (err && err.message ? err.message : err));
+      return Promise.resolve(false);
+    }
+  }
+
+  // Ejecutar el ejemplo una sola vez, en cuanto haya mapa y código (el README
+  // puede resolverse después de que el mapa esté listo). Si la extensión no
+  // tiene ejemplo, se añade su plugin para que al menos se vea la herramienta.
+  function autoejecutarEjemplo() {
+    if (autoCargado || !map || !constructorCode) return;
+    const codigo = (constructorCode.value || '').trim();
+    if (!codigo && !ejemploResuelto) return; // aún se está leyendo el README
+    autoCargado = true;
+    if (!codigo) {
+      if (anadirPluginAutomatico) anadirPluginAutomatico();
+      return;
+    }
+    ejecutarCodigo(codigo).then(function (ok) {
+      if (ok) log('Capa de ejemplo cargada automáticamente.');
+      if (anadirPluginAutomatico) anadirPluginAutomatico();
+    });
   }
 
   if (!ext) {
@@ -365,15 +420,22 @@
           }
         }
         ejemplo.textContent = codigoEjemplo;
-        // Si no hay formulario de parámetros, el textarea toma el ejemplo.
-        if (!PARAMS[ext] && !(window.IDEE || window.M).plugin?.['miPlugin_' + suffix]) {
+        // Sin formulario de parámetros (o si aún no lo hay) el textarea toma el
+        // ejemplo del README. Se respeta lo que ya haya escrito el formulario.
+        if (!constructorCode.value.trim()) {
           constructorCode.value = codigoEjemplo;
         }
       } else {
         descExt.textContent = 'Sin README.md en la extensión.';
       }
+      ejemploResuelto = true;
+      autoejecutarEjemplo();
     })
-    .catch(function () { descExt.textContent = 'No se pudo leer el README.'; });
+    .catch(function () {
+      descExt.textContent = 'No se pudo leer el README.';
+      ejemploResuelto = true;
+      autoejecutarEjemplo();
+    });
 
   // Parámetros comunes a los plugins basados en miPlugin_base.
   const PLUGIN_PARAMS = [
@@ -437,6 +499,7 @@
         else valores[d.name] = el.value;
       });
       constructorCode.value = plantillaConstructor(ext, valores);
+      autoejecutarEjemplo();
     }
     formFields.addEventListener('input', actualizarCodigo);
     formFields.addEventListener('change', actualizarCodigo);
@@ -445,28 +508,85 @@
   } else {
     // Sin formulario registrado: usar el ejemplo como código editable.
     constructorCode.value = codigoEjemplo;
+    autoejecutarEjemplo();
   }
 
-  // Cargar CSS de la extensión si existe.
-  const linkCss = document.createElement('link');
-  linkCss.rel = 'stylesheet';
-  linkCss.href = '../' + ext + '/' + ext + '.css';
-  document.head.appendChild(linkCss);
+  // Ficheros que no siguen el patrón <ext>/<ext>.js | <ext>.css (carpetas con
+  // varias utilidades, fichero principal renombrado o dependencias de otra
+  // extensión). El valor por defecto cubre al resto de extensiones. Las rutas
+  // son relativas a ext/.
+  const EXT_ASSETS = {
+    selectorCapas: {
+      js: ['selectorCapas/ext_backgorundLayers.js', 'selectorCapas/ext_layerSwitcher.js', 'selectorCapas/ext_joinUI.js'],
+      css: ['selectorCapas/ext_backgorundLayers.css', 'selectorCapas/ext_layerSwitcher.css', 'selectorCapas/ext_ficha_moderna.css']
+    },
+    controlClampToGroundLayers: { js: ['controlClampToGroundLayers/ext.js'], css: ['controlClampToGroundLayers/ext.css'] },
+    plantilla_supraplugin: {
+      js: ['supraplugin/supraplugin.js', 'plantilla_supraplugin/plantilla_item.js'],
+      css: ['supraplugin/supraplugin.css', 'plantilla_supraplugin/plantilla_item.css']
+    },
+    supraplugin: {
+      js: ['supraplugin/supraplugin.js', 'plantilla_supraplugin/plantilla_item.js'],
+      css: ['supraplugin/supraplugin.css', 'plantilla_supraplugin/plantilla_item.css']
+    },
+    // El ejemplo crea capas IDEE.layer.Alphanumeric.
+    ineLayer: { js: ['alphanumericLayer/alphanumericLayer.js', 'ineLayer/ineLayer.js'], css: ['ineLayer/ineLayer.css'] },
+    madridOpenDataLayer: { js: ['alphanumericLayer/alphanumericLayer.js', 'madridOpenDataLayer/madridOpenDataLayer.js'], css: ['madridOpenDataLayer/madridOpenDataLayer.css'] },
+    // El CSS de esta extensión lleva un espacio antes de la extensión.
+    georrefTeselas: { js: ['georrefTeselas/georrefTeselas.js'], css: ['georrefTeselas/georrefTeselas .css'] }
+  };
+  const assets = EXT_ASSETS[ext] || { js: [ext + '/' + ext + '.js'], css: [ext + '/' + ext + '.css'] };
 
-  // Cargar JS de la extensión.
-  const s = document.createElement('script');
-  s.src = '../' + ext + '/' + ext + '.js';
-  s.async = false;
-  s.onload = function () {
-    log('Script cargado: ' + ext + '.js');
-    window.mapa();
-  };
-  s.onerror = function () {
-    log('ERROR: no se pudo cargar ' + ext + '.js');
-    descExt.textContent = 'No se pudo cargar el script de la extensión.';
-    loading.style.display = 'none';
-  };
-  document.head.appendChild(s);
+  function rutaRecurso(rel) {
+    return '../' + encodeURI(rel);
+  }
+
+  // Cargar CSS de la extensión (las que no tienen CSS dejan un 404 inocuo).
+  assets.css.forEach(function (css) {
+    const linkCss = document.createElement('link');
+    linkCss.rel = 'stylesheet';
+    linkCss.href = rutaRecurso(css);
+    document.head.appendChild(linkCss);
+  });
+
+  // No volver a ejecutar un script que la propia página ya ha cargado:
+  // cambioImpl, mapInfo, information y selectorCapas vienen en showcase.html
+  // y reevaluarlos rompe la página (const redeclaradas).
+  function scriptYaPresente(url) {
+    const destino = new URL(url, document.baseURI).href.split('?')[0];
+    return Array.prototype.some.call(document.scripts, function (sc) {
+      return !!sc.src && sc.src.split('?')[0] === destino;
+    });
+  }
+
+  // Cargar los JS de la extensión en orden; al terminar, crear el mapa.
+  function cargarScripts(i) {
+    if (i >= assets.js.length) {
+      log('Scripts de la extensión listos: ' + assets.js.join(', '));
+      window.mapa();
+      return;
+    }
+    const nombre = assets.js[i];
+    const url = rutaRecurso(nombre);
+    if (scriptYaPresente(url)) {
+      log('Script ya presente en la página: ' + nombre);
+      cargarScripts(i + 1);
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = url;
+    s.async = false;
+    s.onload = function () {
+      log('Script cargado: ' + nombre);
+      cargarScripts(i + 1);
+    };
+    s.onerror = function () {
+      log('ERROR: no se pudo cargar ' + nombre);
+      descExt.textContent = 'No se pudo cargar el script de la extensión.';
+      loading.style.display = 'none';
+    };
+    document.head.appendChild(s);
+  }
 
   window.mapa = function () {
     const api = window.IDEE || window.M;
@@ -509,18 +629,37 @@
       log('Plugins comunes añadidos (baseLayer, cambioImpl, layerSwitcher, mapInfo, information).');
     } catch (e) { log('Plugins comunes: ' + (e && e.message ? e.message : e)); }
 
+    // El plugin de la extensión se añade después de ejecutar el ejemplo, y solo
+    // si el ejemplo no lo ha añadido ya: así no se duplican paneles.
     const clasePlugin = api.plugin && api.plugin['miPlugin_' + suffix];
-    if (typeof clasePlugin === 'function' && ext !== 'attribution' && ext !== 'dashboard') {
+    anadirPluginAutomatico = function () {
+      if (ext === 'attribution' || ext === 'dashboard') return;
+      if (typeof clasePlugin !== 'function') {
+        log('No hay miPlugin_' + suffix + ' (puede ser una capa o utilidad).');
+        return;
+      }
+      const plugins = (typeof map.getPlugins === 'function') ? map.getPlugins() : [];
+      const yaPuesto = (plugins || []).some(function (p) {
+        return p && (p.name === 'miPlugin_' + suffix || p instanceof clasePlugin);
+      });
+      if (yaPuesto) {
+        log('miPlugin_' + suffix + ' ya está en el mapa.');
+        return;
+      }
       try {
         const plugin = new clasePlugin({ position: 'TL', collapsible: true, order: 1 });
+        // Algunas extensiones registran una capa como miPlugin_*: si el objeto
+        // trae la fachada de capa, es el ejemplo del README quien la añade.
+        if (plugin && typeof plugin.getLegend === 'function') {
+          log('miPlugin_' + suffix + ' es una capa: se deja al ejemplo del README.');
+          return;
+        }
         map.addPlugin(plugin);
-        log('Plugin miPlugin_' + ext + ' añadido al mapa.');
+        log('Plugin miPlugin_' + suffix + ' añadido al mapa.');
       } catch (e) {
-        log('No se pudo instanciar el plugin: ' + (e && e.message ? e.message : e));
+        log('Sin plugin automático miPlugin_' + suffix + ' (capa o utilidad): ' + (e && e.message ? e.message : e));
       }
-    } else if (ext !== 'attribution' && ext !== 'dashboard') {
-      log('No hay miPlugin_' + ext + ' (puede ser una capa o utilidad).');
-    }
+    };
 
     // MVT en 3D requiere instalar su fachada antes de crear la capa.
     if (ext === 'MVTLayer' && api.impl && api.impl.cesium && api.plugin && api.plugin.miPlugin_MVTLayer) {
@@ -528,18 +667,7 @@
     }
 
     // Ejecutar automáticamente el constructor para cargar la capa de ejemplo.
-    setTimeout(function () {
-      if (!map || !constructorCode) return;
-      const code = constructorCode.value + '\n; try { window.__showcaseInstancia = (typeof capa !== "undefined" ? capa : (typeof plugin !== "undefined" ? plugin : null)); } catch (e) {}';
-      if (!code || !code.trim()) return;
-      try {
-        const fn = new Function('map', 'mapajs', 'IDEE', 'M', code);
-        fn(map, map, window.IDEE, window.M);
-        log('Capa de ejemplo cargada automáticamente.');
-      } catch (err) {
-        log('Auto-carga falló: ' + (err && err.message ? err.message : err));
-      }
-    }, 500);
+    setTimeout(autoejecutarEjemplo, 500);
 
     loading.style.display = 'none';
     return map;
@@ -571,14 +699,10 @@
       window.__showcaseInstancia = null;
       log('Instancia anterior eliminada.');
     }
-    const code = constructorCode.value + '\n; try { window.__showcaseInstancia = (typeof capa !== "undefined" ? capa : (typeof plugin !== "undefined" ? plugin : null)); } catch (e) {}';
-    try {
-      const fn = new Function('map', 'mapajs', 'IDEE', 'M', code);
-      fn(map, map, window.IDEE, window.M);
-      log('Reconstrucción ejecutada.');
-    } catch (err) {
-      log('Error al ejecutar: ' + (err && err.message ? err.message : err));
-    }
+    const code = constructorCode.value;
+    ejecutarCodigo(code).then(function (ok) {
+      if (ok) log('Reconstrucción ejecutada.');
+    });
   });
 
   btnReset.addEventListener('click', function () {
@@ -600,4 +724,8 @@
     }
     log('Ejemplo restaurado.');
   });
+
+  // Arrancar la carga al final: window.mapa ya está definido y las extensiones
+  // cuyos scripts vienen en showcase.html no se reevalúan.
+  cargarScripts(0);
 })();

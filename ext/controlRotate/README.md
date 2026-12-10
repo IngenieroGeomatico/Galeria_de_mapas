@@ -66,10 +66,10 @@ Ejemplo real del repositorio (`mapas/CaminoDeLosFaros/etapas/*/js/etapa.js`), am
 ```js
 // Rotación del mapa. El dial lo pone la API; el plugin lo deja con el aspecto
 // de los botones de herramienta y le añade doble clic al norte y rueda.
-mapjs.addPlugin(new IDEE.plugin.miPlugin_controlRotate({ order: -1 }));
+mapajs.addPlugin(new IDEE.plugin.miPlugin_controlRotate({ order: -1 }));
 
 // Con todas las opciones:
-mapjs.addPlugin(new IDEE.plugin.miPlugin_controlRotate({
+mapajs.addPlugin(new IDEE.plugin.miPlugin_controlRotate({
   visible: true,
   order: -1,      // primer botón de la columna de esquina
   norte: false,   // sin el botón nativo "Girar al norte" (lo hace el doble clic)
