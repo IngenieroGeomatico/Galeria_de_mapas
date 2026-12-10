@@ -55,8 +55,13 @@
      * @param {Object} map Instancia del mapa (IDEE.Map / M.Map).
      */
     addTo(map) {
-      this._addToBase(map, 'tools_plantilla', 'control_plantilla', 'g-herramienta_plantilla');
-      this._control.createView = (html) => this._buildUI(html);
+      this._addToBase(
+        map,
+        'tools_plantilla',
+        'control_plantilla',
+        'g-herramienta_plantilla',
+        function (html) { return this._buildUI(html); }
+      );
     }
 
     /**

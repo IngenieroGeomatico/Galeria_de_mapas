@@ -401,7 +401,7 @@
      * @param {string} [customClassName] Clases CSS adicionales del panel.
      * @returns {miPlugin_base} Retorna `this` para encadenamiento.
      */
-    _addToBase(map, panelId, controlId, customClassName) {
+    _addToBase(map, panelId, controlId, customClassName, crearVista) {
       const IDEE = api();
       this._map = map;
 
@@ -413,25 +413,46 @@
       if (this.className_) clases.push(this.className_);
       const finalClassName = Array.from(new Set(clases.join(' ').split(/\s+/))).filter(Boolean).join(' ');
 
+      // La API espera la constante de posición, no el texto de la esquina.
+      const pos = (IDEE.ui.position && IDEE.ui.position[this.position])
+        ? IDEE.ui.position[this.position]
+        : this.position;
+
       this._panel = new IDEE.ui.Panel(pId, {
         collapsible: this.collapsible,
         collapsed: true,
         className: finalClassName,
-        position: this.position,
+        position: pos,
       });
 
-      this._control = new IDEE.Control({ form: (html) => html }, cId);
-
-      // Aplicar CSS order para reordenación en flex column del .m-area
-      if (this.order !== null && this._panel && this._panel.element) {
-        try { this._panel.element.style.order = String(this.order); } catch (e) { /* noop */ }
-      }
+      // El segundo argumento de Control es el id; el primero debe ser una
+      // implementación real (un objeto plano no tiene addTo y la API falla).
+      this._control = new IDEE.Control(new IDEE.impl.Control(), cId);
+      this._control.equals = function (other) {
+        return other === this;
+      };
+      // La vista debe existir antes de añadir el panel al mapa, que la monta
+      // de inmediato. Si el plugin no pasa un constructor, se usa un div vacío.
+      this._control.createView = (typeof crearVista === 'function')
+        ? crearVista.bind(this)
+        : function () { return document.createElement('div'); };
 
       // Inyectar variables CSS de colores e icono
       this._aplicarEstilosBase();
 
-      map.addPanels(this._panel);
+      // El control debe estar dentro del panel antes de añadirlo al mapa.
       this._panel.addControls(this._control);
+      map.addPanels(this._panel);
+
+      // Aplicar CSS order para reordenación en flex column del .m-area
+      if (this.order !== null && this._panel) {
+        const el = (typeof this._panel.getElement === 'function')
+          ? this._panel.getElement()
+          : this._panel.element;
+        if (el) {
+          try { el.style.order = String(this.order); } catch (e) { /* noop */ }
+        }
+      }
 
       return this;
     }

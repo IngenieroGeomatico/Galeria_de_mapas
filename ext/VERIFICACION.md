@@ -7,8 +7,9 @@ cambios en `ext/`.
 
 - Catálogo: `ext/index.html` → <http://localhost:8765/ext/>
 - Muestra común: `ext/_comun/showcase.html?ext=<extensión>`
-- Resultado de la última pasada: **43/43 entradas crean el mapa** (10/12/2026).
-  Solo quedan dos avisos externos, documentados en “Limitaciones conocidas”.
+- Resultado de la última pasada: **43/43 entradas crean el mapa** y **43/43 tests
+  automáticos en verde** (10/12/2026). Solo quedan dos avisos externos,
+  documentados en “Limitaciones conocidas”.
 
 ---
 
@@ -128,11 +129,77 @@ Las 43 entradas del catálogo, en el mismo orden que `ext/index.html`.
 | 42 | **upgradeLibs** | `miPlugin_upgradeLibs` | [muestra](./_comun/showcase.html?ext=upgradeLibs) | — (sin interfaz) | Carga OL/Cesium desde CDN y deja las versiones en el log, sin errores. |
 | 43 | **vueloFotogrametrico** | `miPlugin_vueloFotogrametrico` | [muestra](./_comun/showcase.html?ext=vueloFotogrametrico) | [vueloFotogrametrico](../mapas/vueloFotogrametrico/index.html) | Panel de vuelo y reproducción de la secuencia fotogramétrica. |
 
+El test automático de cada fila se llama exactamente **`ext/<extensión>`** y vive en
+`tests/extensiones.spec.js`. La casilla manual de la sección 5 corresponde a ese
+mismo test.
+
 ---
 
-## 5. Verificación automática
+## 5. Lista de comprobación manual
 
-### 5.1. Sintaxis de todos los `.js`
+Marca la casilla cuando hayas probado la **muestra** y el **visualizador real**, y
+anota la fecha. Si algo falla, deja la casilla sin marcar y abre una incidencia con
+la entrada y el error de la consola.
+
+> El nombre del test asociado a cada entrada es `ext/<extensión>`.
+
+### 5.1. Capas y formatos
+
+- [ ] **MVTLayer** — [muestra](./_comun/showcase.html?ext=MVTLayer) · [mvt](../mapas/tiposDeCapas/capas/mvt/index.html) · fecha: ____
+- [ ] **alphanumericLayer** — [muestra](./_comun/showcase.html?ext=alphanumericLayer) · [CapaAlfanumerica](../mapas/CapaAlfanumerica/index.html) · fecha: ____
+- [ ] **copcLayer** — [muestra](./_comun/showcase.html?ext=copcLayer) · [copc](../mapas/tiposDeCapas/capas/copc/index.html) · fecha: ____
+- [ ] **flatgeobufLayer** — [muestra](./_comun/showcase.html?ext=flatgeobufLayer) · [flatgeobuf](../mapas/tiposDeCapas/capas/flatgeobuf/index.html) · fecha: ____
+- [ ] **geoparquetLayer** — [muestra](./_comun/showcase.html?ext=geoparquetLayer) · [geoparquet](../mapas/tiposDeCapas/capas/geoparquet/index.html) · fecha: ____
+- [ ] **geotiffLayer** — [muestra](./_comun/showcase.html?ext=geotiffLayer) · [geotiff](../mapas/tiposDeCapas/capas/geotiff/index.html) · fecha: ____
+- [ ] **glbLayer** — [muestra](./_comun/showcase.html?ext=glbLayer) · [glb](../mapas/tiposDeCapas/capas/glb/index.html) · fecha: ____
+- [ ] **ifcLayer** — [muestra](./_comun/showcase.html?ext=ifcLayer) · [ifc](../mapas/tiposDeCapas/capas/ifc/index.html) · fecha: ____
+- [ ] **imageLayer** — [muestra](./_comun/showcase.html?ext=imageLayer) · [imagen](../mapas/tiposDeCapas/capas/imagen/index.html) · fecha: ____
+- [ ] **joinLayer** — [muestra](./_comun/showcase.html?ext=joinLayer) · sin visor propio · fecha: ____
+- [ ] **layergroup_cesium** — [muestra](./_comun/showcase.html?ext=layergroup_cesium) · [layergroup](../mapas/tiposDeCapas/capas/layergroup/index.html) · fecha: ____
+- [ ] **maplibreLayer** — [muestra](./_comun/showcase.html?ext=maplibreLayer) · [maplibre](../mapas/tiposDeCapas/capas/maplibre/index.html) · fecha: ____
+- [ ] **mbtilesLayer** — [muestra](./_comun/showcase.html?ext=mbtilesLayer) · [mbtiles](../mapas/tiposDeCapas/capas/mbtiles/index.html) · fecha: ____
+- [ ] **pmtilesLayer** — [muestra](./_comun/showcase.html?ext=pmtilesLayer) · [pmtiles](../mapas/tiposDeCapas/capas/pmtiles/index.html) · fecha: ____
+
+### 5.2. Plugins de herramienta
+
+- [ ] **attribution** — [muestra](./_comun/showcase.html?ext=attribution) · [LucesdeBohemia](../mapas/LucesdeBohemia/index.html) · fecha: ____
+- [ ] **bigqueryLayer** — [muestra](./_comun/showcase.html?ext=bigqueryLayer) · [BigQuery](../mapas/BigQuery/index.html) · fecha: ____
+- [ ] **cambioImpl** — [muestra](./_comun/showcase.html?ext=cambioImpl) · [Visualizador](../mapas/Visualizador/index.html) · fecha: ____
+- [ ] **catalogo** — [muestra](./_comun/showcase.html?ext=catalogo) · [Visualizador2](../mapas/Visualizador2/index.html) · fecha: ____
+- [ ] **comparacionVistas** — [muestra](./_comun/showcase.html?ext=comparacionVistas) · [comparacionVistas](../mapas/comparacionVistas/index.html) · fecha: ____
+- [ ] **controlClampToGroundLayers** — [muestra](./_comun/showcase.html?ext=controlClampToGroundLayers) · [constelaciones](../mapas/constelaciones/index.html) · fecha: ____
+- [ ] **controlLocation** — [muestra](./_comun/showcase.html?ext=controlLocation) · [CaminoDeLosFaros/etapa_1](../mapas/CaminoDeLosFaros/etapas/etapa_1/index.html) · fecha: ____
+- [ ] **controlRotate** — [muestra](./_comun/showcase.html?ext=controlRotate) · [CaminoDeLosFaros/etapa_1](../mapas/CaminoDeLosFaros/etapas/etapa_1/index.html) · fecha: ____
+- [ ] **estereoscopia** — [muestra](./_comun/showcase.html?ext=estereoscopia) · [estereoscopia](../mapas/estereoscopia/index.html) · fecha: ____
+- [ ] **geoprocesos** — [muestra](./_comun/showcase.html?ext=geoprocesos) · [Geoprocesos](../mapas/Geoprocesos/index.html) · fecha: ____
+- [ ] **georrefTeselas** — [muestra](./_comun/showcase.html?ext=georrefTeselas) · [georrefGrids](../mapas/georrefGrids/index.html) · fecha: ____
+- [ ] **ineLayer** — [muestra](./_comun/showcase.html?ext=ineLayer) · sin visor propio · fecha: ____
+- [ ] **information** — [muestra](./_comun/showcase.html?ext=information) · [wms](../mapas/tiposDeCapas/capas/wms/index.html) · fecha: ____
+- [ ] **leyenda** — [muestra](./_comun/showcase.html?ext=leyenda) · sin visor propio · fecha: ____
+- [ ] **madridOpenDataLayer** — [muestra](./_comun/showcase.html?ext=madridOpenDataLayer) · sin visor propio · fecha: ____
+- [ ] **mapInfo** — [muestra](./_comun/showcase.html?ext=mapInfo) · [Visualizador](../mapas/Visualizador/index.html) · fecha: ____
+- [ ] **modal** — [muestra](./_comun/showcase.html?ext=modal) · [PuntosHistoricosMadrid](../mapas/PuntosHistoricosMadrid/index.html) · fecha: ____
+- [ ] **plantilla_plugin** — [muestra](./_comun/showcase.html?ext=plantilla_plugin) · sin visor propio · fecha: ____
+- [ ] **plantilla_supraplugin** — [muestra](./_comun/showcase.html?ext=plantilla_supraplugin) · [plantilla_supra](../mapas/plantilla_supra/index.html) · fecha: ____
+- [ ] **selectorCapas** — [muestra](./_comun/showcase.html?ext=selectorCapas) · [Visualizador2](../mapas/Visualizador2/index.html) · fecha: ____
+- [ ] **storymap** — [muestra](./_comun/showcase.html?ext=storymap) · [LucesdeBohemia](../mapas/LucesdeBohemia/index.html) · fecha: ____
+- [ ] **supraplugin** — [muestra](./_comun/showcase.html?ext=supraplugin) · [plantilla_supra](../mapas/plantilla_supra/index.html) · fecha: ____
+- [ ] **upgradeLibs** — [muestra](./_comun/showcase.html?ext=upgradeLibs) · sin visor propio · fecha: ____
+- [ ] **vueloFotogrametrico** — [muestra](./_comun/showcase.html?ext=vueloFotogrametrico) · [vueloFotogrametrico](../mapas/vueloFotogrametrico/index.html) · fecha: ____
+
+### 5.3. Utilidades y parches
+
+- [ ] **dashboard** — [muestra](./_comun/showcase.html?ext=dashboard) · sin visor propio · fecha: ____
+- [ ] **getWMC_cesium** — [muestra](./_comun/showcase.html?ext=getWMC_cesium) · sin visor propio · fecha: ____
+- [ ] **graphic** — [muestra](./_comun/showcase.html?ext=graphic) · sin visor propio · fecha: ____
+- [ ] **pluginBase** — [muestra](./_comun/showcase.html?ext=pluginBase) · sin visor propio · fecha: ____
+- [ ] **quicklayers_cesium** — [muestra](./_comun/showcase.html?ext=quicklayers_cesium) · sin visor propio · fecha: ____
+
+---
+
+## 6. Verificación automática
+
+### 6.1. Sintaxis de todos los `.js`
 
 ```powershell
 npm run check
@@ -140,29 +207,46 @@ npm run check
 
 Debe terminar con `151/151 ficheros OK` (o el total vigente) y código de salida `0`.
 
-### 5.2. Pruebas Playwright de plugins
+### 6.2. Un test por extensión (obligatorio)
 
 Con el servidor en el 8765 levantado:
 
 ```powershell
 npx playwright install chromium   # solo la primera vez
-npx playwright test tests/plugins.spec.js
+npx playwright test tests/extensiones.spec.js
+# o el atajo:
+npm run test:extensiones
 ```
 
-Recorre posiciones (`TL`, `TR`, `BL`, `BR`), cambio de colores y salto a 3D de los
-plugins de interés general. No cubre las capas ni las utilidades sin panel, que se
-verifican con la tabla de arriba.
+Hay **un test por cada una de las 43 entradas del catálogo**, con el nombre
+`ext/<extensión>`. Cada test comprueba:
 
-### 5.3. Pasada manual recomendada
+1. Que el mapa se crea (`window.mapajs` con capas).
+2. Que la consola de la muestra registra `Mapa creado`.
+3. Que la extensión deja el global esperado (`IDEE.plugin.*`, `IDEE.layer.*`, etc.).
+4. Que el plugin queda realmente en `map.getPlugins()` (no solo que se llame a
+   `addPlugin`), cuando es una herramienta.
+5. Que no hay errores de JavaScript no justificados. Las excepciones por red o
+   datos externos están declaradas entrada a entrada en `tests/extensiones.spec.js`.
+
+Resultado esperado: `43 passed`. Si se añade o elimina una extensión del catálogo,
+hay que actualizar la lista `EXTENSIONES` de ese fichero; así el test y la tabla
+manual siguen cubriendo exactamente las mismas entradas.
+
+`tests/plugins.spec.js` sigue siendo la batería complementaria de plugins:
+posiciones (`TL`, `TR`, `BL`, `BR`), cambio de colores y salto a 3D.
+
+### 6.3. Pasada manual recomendada
 
 1. Abrir el catálogo y hacer clic en cada tarjeta.
 2. Comprobar los cinco puntos del checklist de la sección 3.
 3. Abrir el visualizador real de la columna correspondiente y repetir el punto 2.
-4. Anotar cualquier desviación en el propio `ext/VERIFICACION.md` (fecha + entrada).
+4. Marcar la casilla de la sección 5 y anotar la fecha. Si algo falla, dejarla sin
+   marcar y anotar la entrada y el error de la consola.
 
 ---
 
-## 6. Limitaciones conocidas (no son fallos de la extensión)
+## 7. Limitaciones conocidas (no son fallos de la extensión)
 
 | Aviso | Entrada | Motivo |
 |---|---|---|
@@ -170,14 +254,14 @@ verifican con la tabla de arriba.
 | `Error: dem dimension mismatch` | `maplibreLayer` | El DEM público del estilo no coincide de tamaño con el terreno de la API; es un dato externo. El mapa y la capa MapLibre funcionan. |
 | `AbortError` al desmontar capas | `maplibreLayer` | Ruido de la API al destruir la fuente durante la recarga de estilo; no impide usar la capa. |
 | `404 …/<extensión>.css` | Varias | Extensiones sin hoja de estilos propia: la muestra intenta cargarla por convención y el 404 es inocuo. |
-| `StoryMapJSON is not defined` | `storymap` | El snippet del README es ilustrativo (`StoryMapJSON` es un marcador de plantilla). La muestra ejecuta su propio ejemplo. |
-| `miPlugin_miHerramienta is not a constructor` | `plantilla_plugin` | El README usa `miPlugin_miHerramienta` como nombre de ejemplo; el plugin real es `miPlugin_plantilla`. |
+| `StoryMapJSON is not defined` | `storymap` | El snippet del README es ilustrativo (`StoryMapJSON` es un marcador de plantilla). La muestra añade después el plugin con su configuración por defecto. |
+| `miPlugin_miHerramienta is not a constructor` | `plantilla_plugin` | El README usa `miPlugin_miHerramienta` como nombre de ejemplo; la muestra añade después `miPlugin_plantilla` y su panel sí aparece. |
 | `Sin README.md en la extensión` | `bigqueryLayer`, `geoprocesos`, `getWMC_cesium`, `pmtilesLayer`, `quicklayers_cesium` | No tienen README; la muestra crea el mapa y añade el plugin cuando existe. |
 | `getComputedStyle … not of type 'Element'` (ocasional) | `catalogo` | Error interno de la API al crear un control cuando la página encadena navegaciones muy rápidas; no se reproduce en carga limpia y no afecta al uso. |
 
 ---
 
-## 7. Extensiones fuera del catálogo (ocultas a propósito)
+## 8. Extensiones fuera del catálogo (ocultas a propósito)
 
 No deben volver a añadirse sin una decisión explícita:
 
@@ -190,7 +274,7 @@ No deben volver a añadirse sin una decisión explícita:
 
 ---
 
-## 8. Notas de mantenimiento
+## 9. Notas de mantenimiento
 
 - `ext/_comun/showcase.js` es el arnés común: carga `<ext>/<ext>.js` y
   `<ext>/<ext>.css` por convención. Las excepciones (fichero renombrado, varios
@@ -200,4 +284,8 @@ No deben volver a añadirse sin una decisión explícita:
   la muestra. Un README con un snippet ilustrativo (nombres de plantilla) no debe
   tomarse como fallo: se documenta en la tabla de limitaciones.
 - Al añadir una extensión nueva: crear la carpeta, el `<ext>.js`, su README, la
-  entrada en `ext/index.html` y una fila en esta tabla.
+  entrada en `ext/index.html`, una fila en esta tabla, una casilla en la sección 5
+  y una entrada en `EXTENSIONES` de `tests/extensiones.spec.js`.
+- Si un test falla solo por un servicio externo, no se silencia en global: se añade
+  la expresión regular concreta en el campo `permitidos` de esa extensión y se
+  documenta el motivo en la sección 7.

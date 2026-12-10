@@ -910,7 +910,7 @@
         + '        <li>Abre <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud Console \u2197</a>.</li>'
         + '        <li>Crea un proyecto y habilita la <strong>API de BigQuery</strong>.</li>'
         + '        <li>"Credenciales" \u2192 "Crear credenciales" \u2192 "ID de cliente de OAuth".</li>'
-        + '        <li>Tipo: <strong>Aplicaci\u00f3n web</strong>. A\u00f1ade este origen en "Or\u00edgenes JavaScript autorizados": <code>' + typeof window !== 'undefined' ? window.location.origin : '' + '</code></li>'
+        + '        <li>Tipo: <strong>Aplicaci\u00f3n web</strong>. A\u00f1ade este origen en "Or\u00edgenes JavaScript autorizados": <code>' + (typeof window !== 'undefined' ? window.location.origin : '') + '</code></li>'
         + '        <li>Copia el Client ID y p\u00e9galo aqu\u00ed. Pulsa "Conectar": aparecer\u00e1 la ventana de Google para elegir tu cuenta y ver tus proyectos.</li>'
         + '      </ol>'
         + '      <p class="bq-aviso">El Client ID es p\u00fablico (no es contrase\u00f1a). El login se hace con tu cuenta de Google.</p>'

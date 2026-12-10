@@ -95,6 +95,14 @@ se construye con `pinned:false` (o `pinned:false, collapsed:true`, que es la bar
 Basado en `mapas/plantilla_supra/js/mapa.js`:
 
 ```js
+// Control HTML suelto para el ejemplo (en un visualizador real seria cualquier nodo).
+function controlHTML() {
+  const el = document.createElement('span');
+  el.textContent = 'Control HTML de ejemplo';
+  el.style.cssText = 'padding:0 10px;font:12px/32px sans-serif;color:inherit;white-space:nowrap;';
+  return el;
+}
+
 // 1. Barra principal: pinned:false la deja en modo hover (plegada y asomando).
 const supra = new IDEE.plugin.miPlugin_supraplugin({
   id: 'supra-plantilla',

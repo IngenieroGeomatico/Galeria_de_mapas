@@ -521,6 +521,11 @@
       css: ['selectorCapas/ext_backgorundLayers.css', 'selectorCapas/ext_layerSwitcher.css', 'selectorCapas/ext_ficha_moderna.css']
     },
     controlClampToGroundLayers: { js: ['controlClampToGroundLayers/ext.js'], css: ['controlClampToGroundLayers/ext.css'] },
+    // La plantilla hereda de miPlugin_base: hay que cargar la clase base antes.
+    plantilla_plugin: {
+      js: ['pluginBase/pluginBase.js', 'plantilla_plugin/plantilla_plugin.js'],
+      css: ['pluginBase/pluginBase.css', 'plantilla_plugin/plantilla_plugin.css']
+    },
     plantilla_supraplugin: {
       js: ['supraplugin/supraplugin.js', 'plantilla_supraplugin/plantilla_item.js'],
       css: ['supraplugin/supraplugin.css', 'plantilla_supraplugin/plantilla_item.css']

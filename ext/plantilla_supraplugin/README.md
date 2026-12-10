@@ -61,6 +61,14 @@ activo e inactivo, para que el esqueleto quede claro sin ruido.
 Basado en `mapas/plantilla_supra/js/mapa.js`:
 
 ```js
+// Control HTML suelto para el ejemplo (en un visualizador real seria cualquier nodo).
+function controlHTML() {
+  const el = document.createElement('span');
+  el.textContent = 'Control HTML de ejemplo';
+  el.style.cssText = 'padding:0 10px;font:12px/32px sans-serif;color:inherit;white-space:nowrap;';
+  return el;
+}
+
 // 1. La barra que aloja el item.
 const supra = new IDEE.plugin.miPlugin_supraplugin({
   id: 'supra-plantilla',

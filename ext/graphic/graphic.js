@@ -550,7 +550,7 @@
       });
 
       this._panel = panel;
-      map.addPanel(panel);
+      map.addPanels(panel);
 
       const panelEl = panel.getElement ? panel.getElement() : document.querySelector('.m-panel.g-herramienta_graphic');
       if (panelEl && this.order != null) {

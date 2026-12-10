@@ -4,7 +4,8 @@
   "scripts": {
     "check": "node scripts/check.js",
     "check:ext": "node scripts/check.js",
-    "test": "node --test tests/**/*.test.js"
+    "test": "node --test tests/**/*.test.js",
+    "test:extensiones": "playwright test tests/extensiones.spec.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0"
