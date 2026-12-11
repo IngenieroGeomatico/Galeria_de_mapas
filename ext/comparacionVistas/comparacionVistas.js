@@ -2058,13 +2058,20 @@
         return this;
       }
 
+      // Posición del botón: por defecto TL, como antes; si el visualizador pasa
+      // "TL"/"TR"/"BL"/"BR" se respeta (la muestra y los tests de posiciones
+      // construyen el plugin en las cuatro esquinas).
+      var posicion =
+        (this.options && this.options.position && IDEE.ui.position && IDEE.ui.position[this.options.position]) ||
+        IDEE.ui.position.TL;
+
       var panel = new IDEE.ui.Panel("toolsExtra_comparacion", {
         collapsible: false,
         // El boton va DIRECTO en el area: false deja el panel sin boton
         // propio, que es justo lo que se quiere aqui (un mando, no un panel).
         className: "m-herramienta_comparacion",
         collapsedButtonClass: "m-tools",
-        position: IDEE.ui.position.TL
+        position: posicion
       });
 
       var control = new IDEE.Control(new IDEE.impl.Control(), "control_comparacion");

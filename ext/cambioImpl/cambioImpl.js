@@ -279,6 +279,11 @@ class miPlugin_cambioImpl {
         this.order = (options.order !== undefined && options.order !== null && !Number.isNaN(Number(options.order)))
           ? Number(options.order)
           : null;
+        // Esquina del botón (TL/TR/BL/BR). Por compatibilidad se mantiene TL;
+        // la muestra y los tests de posiciones lo construyen en las cuatro.
+        this.position = (options.position && ['TL', 'TR', 'BL', 'BR'].indexOf(options.position) !== -1)
+          ? options.position
+          : 'TL';
         // Colores configurables. Cada uno puede ser un color (string) o un
         // objeto {active, deactive}:
         //   color1 = fondo, color2 = borde (botón+panel), color3 = icono.
@@ -647,7 +652,7 @@ class miPlugin_cambioImpl {
         const panelExtracontrol_cambImpl = new M.ui.Panel('toolsExtra1_cambImpl', {
             "className": 'm-herramienta_cambImpl',
             "collapsedButtonClass": 'm-tools',
-            "position": M.ui.position.TL,
+            "position": (M.ui.position && M.ui.position[this.position]) || M.ui.position.TL,
             // `order` lo aplica la propia API: el Panel hace
             // style.order sobre su elemento dentro del area, que es un flex
             // column, y asi coloca el boton dentro de la pila de la esquina.
@@ -689,10 +694,15 @@ class miPlugin_cambioImpl {
 
         map.addPanels([panelExtracontrol_cambImpl]);
 
-        const div = document.querySelector('.m-herramienta_cambImpl .m-panel-controls');
-        div.innerHTML = htmlPanel;
+        // El panel se busca por su propio nodo para no coger el de otra
+        // instancia del plugin (la muestra y los tests crean varias).
+        const panelElCambImpl = panelExtracontrol_cambImpl._element || document.querySelector('.m-herramienta_cambImpl');
+        const div = panelElCambImpl
+          ? panelElCambImpl.querySelector('.m-panel-controls')
+          : document.querySelector('.m-herramienta_cambImpl .m-panel-controls');
+        if (div) div.innerHTML = htmlPanel;
 
-        var btn = document.getElementById('APIIDEE-herramienta-button');
+        var btn = div ? div.querySelector('.buttonHerramienta_cambImpl') : document.getElementById('APIIDEE-herramienta-button');
 
         // Icono del boton: se inyecta como --g-plugin-icon-mask, igual que en
         // plantilla_plugin/catalogo, en lugar de una url() absoluta en el CSS.

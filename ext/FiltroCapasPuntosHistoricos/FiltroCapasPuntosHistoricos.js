@@ -37,6 +37,12 @@ class miPlugin_filtroCapas {
     this.order = (options.order !== undefined && options.order !== null && !Number.isNaN(Number(options.order)))
       ? Number(options.order)
       : null;
+    // Esquina del boton (TL/TR/BL/BR). Por compatibilidad se mantiene TL, que es
+    // donde la ha venido colocando el visualizador de Madrid; la muestra y los
+    // tests de posiciones lo construyen en las cuatro esquinas.
+    this.position = (options.position && ['TL', 'TR', 'BL', 'BR'].indexOf(options.position) !== -1)
+      ? options.position
+      : 'TL';
     this.map = null;
     this.panel = null;
     // Colores configurables. Cada uno puede ser un color (string) o un
@@ -85,7 +91,7 @@ class miPlugin_filtroCapas {
       collapsed: false,
       className: 'g-herramienta g-panel-lateral',
       collapsedButtonClass: 'm-tools',
-      position: IDEE.ui.position.TL,
+      position: (IDEE.ui.position && IDEE.ui.position[this.position]) || IDEE.ui.position.TL,
       // `order` lo aplica la propia API: IDEE.ui.Panel hace style.order sobre el
       // panel dentro del area (flex column). Es un valor CSS `order`, no un indice.
       order: this.order,

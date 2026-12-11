@@ -4,6 +4,28 @@
   const params = new URLSearchParams(window.location.search);
   const ext = params.get('ext') || params.get('plugin') || '';
 
+  // Posición inicial del panel. Permite abrir la muestra directamente en una
+  // esquina: showcase.html?ext=<extensión>&position=TR. Es la misma que usan
+  // los tests de posiciones y sirve también para revisar a mano una esquina.
+  const POSICIONES = ['TL', 'TR', 'BL', 'BR'];
+  const posicionUrl = (params.get('position') || '').toUpperCase();
+  const posInicial = POSICIONES.indexOf(posicionUrl) !== -1 ? posicionUrl : 'TL';
+
+  // Valor de un parámetro del formulario, con posibilidad de forzarlo por URL
+  // (?position=TR&mode=full&collapsible=false). Se usa en los valores por
+  // defecto y en los tests.
+  function valorUrl(d) {
+    if (!params.has(d.name)) return d.default;
+    const bruto = params.get(d.name);
+    if (d.type === 'boolean') {
+      return !/^(0|false|no|off)$/i.test(bruto);
+    }
+    if (d.type === 'number') {
+      return bruto === '' ? null : Number(bruto);
+    }
+    return bruto;
+  }
+
   // Algunas extensiones registran el plugin con un nombre distinto al de la carpeta.
   const EXT_TO_PLUGIN = {
     'CalidadAireMadridTiempoReal': 'calidadAire',
@@ -179,7 +201,7 @@
     }
     if (ext === 'attribution') {
       const mode = v.mode || 'lite';
-      const pos = v.position || 'BR';
+      const pos = v.position || posInicial;
       const openPos = v.openPosition || 'bottom';
       const collapsed = v.collapsed !== false;
       const order = v.order != null ? Number(v.order) : -1;
@@ -221,7 +243,7 @@
       const title = v.title || 'Estadísticas de Tráfico';
       const chartType = v.chartType || 'line';
       const mode = v.mode || 'floating';
-      const pos = v.position || 'TR';
+      const pos = v.position || posInicial;
 
       if (mode === 'panel') {
         return [
@@ -323,12 +345,32 @@
     if (ext === 'MVTLayer') {
       return 'const capa = new IDEE.layer.MVT({\n  url: ' + JSON.stringify(v.url || '') + ',\n  layers: ' + JSON.stringify(v.layers || 'municipio') + ',\n  extract: ' + (v.extract ? 'true' : 'false') + ',\n  name: ' + JSON.stringify(v.name || 'MVT') + ',\n  legend: ' + JSON.stringify(v.legend || 'MVT') + '\n}, {});\nmapajs.addLayers(capa);';
     }
+    if (ext === 'storymap') {
+      // El StoryMap recibe el contenido por idioma: { es: StoryMapJSON, en: ... }.
+      // Sin contenido, createContent() revienta al leer cap_[0].title y el panel
+      // se queda sin cuerpo (solo el botón), así que la muestra pasa uno mínimo.
+      const contenido = {
+        es: {
+          cap: [
+            {
+              title: 'Ejemplo de StoryMap',
+              subtitle: 'Capítulo de muestra',
+              steps: [
+                { html: '<p>Primer paso del capítulo de ejemplo.</p>' },
+                { html: '<p>Segundo paso del capítulo de ejemplo.</p>' }
+              ]
+            }
+          ]
+        }
+      };
+      return 'const plugin = new IDEE.plugin.miPlugin_storymap({\n  position: ' + JSON.stringify(v.position || posInicial) + ',\n  collapsible: true,\n  collapsed: true,\n  order: 1,\n  content: ' + JSON.stringify(contenido, null, 2) + '\n});\nmapajs.addPlugin(plugin);';
+    }
     // Genérico: plugin miPlugin_<ext>
     const color1 = { active: v.color1_active || '#ffffff', deactive: v.color1_deactive || 'orangered' };
     const color2 = { active: v.color2_active || '#71A7D3', deactive: v.color2_deactive || '#ffffff' };
     const color3 = { active: v.color3_active || '#71A7D3', deactive: v.color3_deactive || '#ffffff' };
     const opts = {
-      position: v.position || 'TL',
+      position: v.position || posInicial,
       collapsible: v.collapsible !== false,
       order: (v.order != null ? Number(v.order) : 1),
       color1: color1,
@@ -344,6 +386,21 @@
     consola.scrollTop = consola.scrollHeight;
   }
 
+  // Marca con data-showcase-panel los paneles que aparecen al añadir un plugin
+  // de la extensión. Los tests de posiciones usan esa marca para distinguir el
+  // panel de la extensión de los paneles comunes de la muestra (baseLayer,
+  // layerSwitcher, information...), sin depender de clases concretas de cada
+  // plugin. Se marca también el panel reutilizado si la API recicla el nodo.
+  function marcarPaneles(previos, etiqueta) {
+    const etiquetaFinal = etiqueta || ext;
+    document.querySelectorAll('.m-panel').forEach(function (el) {
+      if (previos.has(el)) return;
+      if (!el.hasAttribute('data-showcase-panel')) {
+        el.setAttribute('data-showcase-panel', etiquetaFinal);
+      }
+    });
+  }
+
   // Los ejemplos de los README usan `await` (INE, Madrid, GeoTIFF, PMTiles...),
   // así que se ejecutan dentro de una función async. Devuelve una promesa que
   // resuelve `true` si el código se ejecutó sin errores.
@@ -352,8 +409,10 @@
     if (!codigo || !codigo.trim()) return Promise.resolve(false);
     const cuerpo = codigo + '\n; try { window.__showcaseInstancia = (typeof capa !== "undefined" ? capa : (typeof plugin !== "undefined" ? plugin : null)); } catch (e) {}';
     try {
+      const previos = new Set(document.querySelectorAll('.m-panel'));
       const fn = new AsyncFunction('map', 'mapajs', 'IDEE', 'M', cuerpo);
       return fn(map, map, window.IDEE, window.M).then(function () {
+        marcarPaneles(previos, window.__showcaseInstancia && window.__showcaseInstancia.name);
         return true;
       }).catch(function (err) {
         log('Auto-carga falló: ' + (err && err.message ? err.message : err));
@@ -403,10 +462,10 @@
         descExt.classList.remove('aviso');
         // Si la extensión tiene parámetros registrados, el ejemplo muestra
         // TODOS los parámetros de construcción (no el snippet reducido del README).
-        const defsRegistrados = PARAMS[ext] || ( (window.IDEE || window.M).plugin && (window.IDEE || window.M).plugin['miPlugin_' + suffix] ? PLUGIN_PARAMS : null );
+        const defsRegistrados = filtrarDefs(ext, defsExtension(ext));
         if (defsRegistrados) {
           const vals = {};
-          defsRegistrados.forEach(function (d) { vals[d.name] = d.default; });
+          defsRegistrados.forEach(function (d) { vals[d.name] = valorUrl(d); });
           codigoEjemplo = plantillaConstructor(ext, vals);
         } else {
           let m = t.match(/```(?:javascript|js)\n([\s\S]*?)```/);
@@ -416,7 +475,7 @@
           if (m && !pareceMarkdown) {
             codigoEjemplo = candidato;
           } else {
-            codigoEjemplo = 'const plugin = new IDEE.plugin.miPlugin_' + suffix + '({ position: "TL", collapsible: true, order: 1 });\nmapajs.addPlugin(plugin);';
+            codigoEjemplo = 'const plugin = new IDEE.plugin.miPlugin_' + suffix + '({ position: "' + posInicial + '", collapsible: true, order: 1 });\nmapajs.addPlugin(plugin);';
           }
         }
         ejemplo.textContent = codigoEjemplo;
@@ -439,7 +498,7 @@
 
   // Parámetros comunes a los plugins basados en miPlugin_base.
   const PLUGIN_PARAMS = [
-    { name: 'position', type: 'select', default: 'TL', label: 'Posición', options: ['TL', 'TR', 'BL', 'BR'] },
+    { name: 'position', type: 'select', default: posInicial, label: 'Posición', options: ['TL', 'TR', 'BL', 'BR'] },
     { name: 'collapsible', type: 'boolean', default: true, label: 'Colapsable' },
     { name: 'order', type: 'number', default: 1, label: 'Orden' },
     { name: 'color1_active', type: 'text', default: '#ffffff', label: 'Color1 activo' },
@@ -447,15 +506,59 @@
     { name: 'color2_active', type: 'text', default: '#71A7D3', label: 'Color2 activo' },
     { name: 'color2_deactive', type: 'text', default: '#ffffff', label: 'Color2 inactivo' }
   ];
-
-  // Renderizar formulario de parámetros si hay definición.
-  let defs = PARAMS[ext];
-  const api = window.IDEE || window.M;
   const suffix = pluginSuffix(ext);
-  if (!defs && api && api.plugin && typeof api.plugin['miPlugin_' + suffix] === 'function') {
-    defs = PLUGIN_PARAMS;
+
+  // Extensiones que NO aceptan las cuatro esquinas de la API: controles nativos
+  // (esquina fija), capas sin botón, parches y la barra del supraplugin. Se
+  // quita el campo "Posición" del formulario para no prometer algo que el
+  // plugin no hace.
+  const SIN_POSICION = {
+    controlLocation: 'control nativo de la API (esquina fija)',
+    controlRotate: 'control nativo de la API (esquina fija)',
+    selectorCapas: 'selector de capas con panel fijo en TL',
+    mapInfo: 'banda superior/inferior, no usa esquinas',
+    geotiffLayer: 'capa, sin botón propio',
+    MVTLayer: 'capa, sin botón propio',
+    upgradeLibs: 'parche de librerías, sin botón',
+    supraplugin: 'barra superior/inferior, no usa esquinas',
+    plantilla_supraplugin: 'elemento de barra supra, no usa esquinas'
+  };
+  function filtrarDefs(e, defs) {
+    if (!defs || !SIN_POSICION[e]) return defs;
+    return defs.filter(function (d) { return d.name !== 'position'; });
   }
-  if (defs && formFields) {
+
+  // Extensiones cuyo `miPlugin_<suffix>` NO es un plugin de mapa, aunque exista
+  // la clase: el item de la barra supraplugin lo monta la barra con addItem(),
+  // no `map.addPlugin()`. Para ellas el ejemplo bueno es el del README.
+  const SIN_GENERICO = {
+    plantilla_supraplugin: 'item de la barra supra: lo monta la barra, no el mapa'
+  };
+
+  // Definiciones del formulario para una extensión: las registradas en PARAMS o,
+  // si su miPlugin_<suffix> acepta position/collapsible/order, las genéricas.
+  function defsExtension(e) {
+    if (SIN_GENERICO[e]) return null;
+    if (PARAMS[e]) return PARAMS[e];
+    const api = window.IDEE || window.M;
+    const clase = api && api.plugin && api.plugin['miPlugin_' + pluginSuffix(e)];
+    return (typeof clase === 'function') ? PLUGIN_PARAMS : null;
+  }
+
+  let formularioRenderizado = false;
+
+  // El formulario se pinta cuando ya están cargados los scripts de la
+  // extensión: antes de eso la clase miPlugin_<ext> todavía no existe y los
+  // plugins no mostraban el selector de posición.
+  function renderFormulario() {
+    if (formularioRenderizado || !formFields) return;
+    let defs = filtrarDefs(ext, defsExtension(ext));
+    if (!defs) {
+      // Sin formulario registrado: usar el ejemplo como código editable.
+      constructorCode.value = codigoEjemplo;
+      return;
+    }
+    formularioRenderizado = true;
     formFields.innerHTML = '';
     defs.forEach(function (d) {
       const row = document.createElement('div');
@@ -463,23 +566,24 @@
       const label = document.createElement('label');
       label.textContent = d.label || d.name;
       row.appendChild(label);
+      const valor = valorUrl(d);
       let input;
       if (d.type === 'boolean') {
         input = document.createElement('input');
         input.type = 'checkbox';
-        input.checked = !!d.default;
+        input.checked = !!valor;
       } else if (d.type === 'select') {
         input = document.createElement('select');
         (d.options || []).forEach(function (opt) {
           const o = document.createElement('option');
           o.value = opt; o.textContent = opt;
-          if (opt === d.default) o.selected = true;
+          if (opt === valor) o.selected = true;
           input.appendChild(o);
         });
       } else {
         input = document.createElement('input');
         input.type = d.type === 'number' ? 'number' : 'text';
-        input.value = (d.default == null ? '' : d.default);
+        input.value = (valor == null ? '' : valor);
       }
       input.name = d.name;
       input.dataset.param = d.name;
@@ -505,10 +609,6 @@
     formFields.addEventListener('change', actualizarCodigo);
     // Inicializar el textarea con TODOS los parámetros del formulario.
     actualizarCodigo();
-  } else {
-    // Sin formulario registrado: usar el ejemplo como código editable.
-    constructorCode.value = codigoEjemplo;
-    autoejecutarEjemplo();
   }
 
   // Ficheros que no siguen el patrón <ext>/<ext>.js | <ext>.css (carpetas con
@@ -613,10 +713,12 @@
     log('Mapa creado.');
 
     // Plugins comunes (selector de capas base, cambio 2D/3D, layerSwitcher, mapInfo, information).
+    // Si la extensión bajo prueba es una de ellas, NO se añade aquí: la
+    // construye su propio ejemplo y así se puede comprobar su posición real.
     try {
       if (typeof prepararFondo === 'function') prepararFondo();
       const apiP = window.IDEE || window.M;
-      if (apiP.plugin && apiP.plugin.miPlugin_cambioImpl) {
+      if (suffix !== 'cambioImpl' && apiP.plugin && apiP.plugin.miPlugin_cambioImpl) {
         map.addPlugin(new apiP.plugin.miPlugin_cambioImpl({ buttonTitle: 'Cambiar entre 2D y 3D', mapsFunction: window.mapa, shareView: true }));
       }
       if (typeof crearCapasBaseTipos === 'function' && apiP.plugin && apiP.plugin.miPlugin_baseLayer) {
@@ -625,10 +727,10 @@
       if (apiP.plugin && apiP.plugin.miPlugin_layerSwitcher) {
         map.addPlugin(new apiP.plugin.miPlugin_layerSwitcher({ order: 1 }));
       }
-      if (apiP.plugin && apiP.plugin.miPlugin_mapInfo) {
+      if (suffix !== 'mapInfo' && apiP.plugin && apiP.plugin.miPlugin_mapInfo) {
         map.addPlugin(new apiP.plugin.miPlugin_mapInfo({ order: 0, openPosition: 'bottom' }));
       }
-      if (apiP.plugin && apiP.plugin.miPlugin_information) {
+      if (suffix !== 'information' && apiP.plugin && apiP.plugin.miPlugin_information) {
         map.addPlugin(new apiP.plugin.miPlugin_information({ position: 'TL', order: 2 }));
       }
       log('Plugins comunes añadidos (baseLayer, cambioImpl, layerSwitcher, mapInfo, information).');
@@ -652,7 +754,8 @@
         return;
       }
       try {
-        const plugin = new clasePlugin({ position: 'TL', collapsible: true, order: 1 });
+        const previos = new Set(document.querySelectorAll('.m-panel'));
+        const plugin = new clasePlugin({ position: posInicial, collapsible: true, order: 1 });
         // Algunas extensiones registran una capa como miPlugin_*: si el objeto
         // trae la fachada de capa, es el ejemplo del README quien la añade.
         if (plugin && typeof plugin.getLegend === 'function') {
@@ -660,6 +763,9 @@
           return;
         }
         map.addPlugin(plugin);
+        marcarPaneles(previos, plugin.name || ('miPlugin_' + suffix));
+        // Permite que el formulario elimine esta instancia antes de reconstruir.
+        window.__showcaseInstancia = plugin;
         log('Plugin miPlugin_' + suffix + ' añadido al mapa.');
       } catch (e) {
         log('Sin plugin automático miPlugin_' + suffix + ' (capa o utilidad): ' + (e && e.message ? e.message : e));
@@ -670,6 +776,10 @@
     if (ext === 'MVTLayer' && api.impl && api.impl.cesium && api.plugin && api.plugin.miPlugin_MVTLayer) {
       try { map.addPlugin(new api.plugin.miPlugin_MVTLayer()); log('miPlugin_MVTLayer instalado (3D).'); } catch (e) { log('MVTLayer plugin: ' + (e && e.message ? e.message : e)); }
     }
+
+    // Ya están cargados los scripts: ahora sí se conoce la clase del plugin y
+    // se puede pintar el formulario con su selector de posición.
+    renderFormulario();
 
     // Ejecutar automáticamente el constructor para cargar la capa de ejemplo.
     setTimeout(autoejecutarEjemplo, 500);
@@ -711,16 +821,17 @@
   });
 
   btnReset.addEventListener('click', function () {
-    const defsActuales = PARAMS[ext] || ((window.IDEE || window.M).plugin && (window.IDEE || window.M).plugin['miPlugin_' + suffix] ? PLUGIN_PARAMS : null);
+    const defsActuales = filtrarDefs(ext, defsExtension(ext));
     if (defsActuales) {
       const vals = {};
       defsActuales.forEach(function (d) {
-        vals[d.name] = d.default;
+        const valor = valorUrl(d);
+        vals[d.name] = valor;
         const el = formFields.querySelector('[data-param="' + d.name + '"]');
         if (el) {
-          if (d.type === 'boolean') el.checked = !!d.default;
-          else if (d.type === 'select') el.value = (d.default == null ? '' : d.default);
-          else el.value = (d.default == null ? '' : d.default);
+          if (d.type === 'boolean') el.checked = !!valor;
+          else if (d.type === 'select') el.value = (valor == null ? '' : valor);
+          else el.value = (valor == null ? '' : valor);
         }
       });
       constructorCode.value = plantillaConstructor(ext, vals);

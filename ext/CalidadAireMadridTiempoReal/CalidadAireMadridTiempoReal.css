@@ -29,7 +29,7 @@
 }
 
 
-.opened .g-cartografia-flecha-izquierda {
+.m-areas>div.m-area>div.m-panel.opened .g-cartografia-flecha-izquierda {
   position: absolute !important;
   right: -64px !important;
 
@@ -46,7 +46,7 @@
   min-width: 220px;
 }
 
-#seleccionCapasID{
+#cam-seleccionCapas{
   width: 100%;
 }
 

@@ -20,7 +20,7 @@
 /* Canvas WebGL del anaglifo (solo implementación OpenLayers). Se inserta como
    hermano de .ol-layers dentro de .ol-viewport: sobre el mapa base, bajo los
    controles. pointer-events:none => el mapa sigue siendo interactivo. */
-#anaglyph-canvas {
+#g-estereoscopia-anaglyph-canvas {
     position: absolute;
     top: 0;
     left: 0;
@@ -31,7 +31,7 @@
 /* Segundo mapa (ojo derecho, solo OL): fuera de pantalla pero RENDERIZABLE.
    No usamos display:none/visibility:hidden porque impedirían que OL pinte su
    canvas (que necesitamos capturar como textura). */
-#map-right {
+#g-estereoscopia-map-right {
     position: absolute;
     top: 0;
     left: -20000px;
@@ -43,7 +43,7 @@
 
 /* Cursores centrales fijos (vista partida): dos cruces finas, una por mitad,
    posicionadas por JS. Su centro (13,13) se alinea con translate(-50%,-50%). */
-.center-cursor {
+.g-estereoscopia-center-cursor {
     position: absolute;
     top: 0;
     left: 0;
@@ -53,8 +53,8 @@
     transform: translate(-50%, -50%);
 }
 
-.center-cursor line,
-.center-cursor circle {
+.g-estereoscopia-center-cursor line,
+.g-estereoscopia-center-cursor circle {
     stroke: #ff2d2d;
     stroke-width: 1.5;
     /* Halo blanco para verse sobre cualquier fondo del mapa. */
@@ -62,7 +62,7 @@
     filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
 }
 
-.center-cursor circle {
+.g-estereoscopia-center-cursor circle {
     fill: #ff2d2d;
 }
 

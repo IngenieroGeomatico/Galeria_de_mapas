@@ -7,9 +7,10 @@ cambios en `ext/`.
 
 - Catálogo: `ext/index.html` → <http://localhost:8765/ext/>
 - Muestra común: `ext/_comun/showcase.html?ext=<extensión>`
-- Resultado de la última pasada: **43/43 entradas crean el mapa** y **43/43 tests
-  automáticos en verde** (10/12/2026). Solo quedan dos avisos externos,
-  documentados en “Limitaciones conocidas”.
+- Resultado de la última pasada: **43/43 entradas crean el mapa**, **43/43 tests
+  por extensión**, **73/73 posiciones** (TL/TR/BL/BR) y **7/7 de estilos**
+  (11/12/2026). Solo quedan dos avisos externos, documentados en “Limitaciones
+  conocidas”.
 
 ---
 
@@ -133,6 +134,23 @@ El test automático de cada fila se llama exactamente **`ext/<extensión>`** y v
 `tests/extensiones.spec.js`. La casilla manual de la sección 5 corresponde a ese
 mismo test.
 
+### 4.1. Esquinas y clases CSS
+
+Las cuatro `.m-area` las crea la API-IDEE al construir el mapa; el plugin solo
+recibe la esquina en la opción `position`:
+
+| `position` | Área de la API | Clases |
+|---|---|---|
+| `TL` | `.m-area.m-top.m-left` | `m-top m-left` |
+| `TR` | `.m-area.m-top.m-right` | `m-top m-right` |
+| `BL` | `.m-area.m-bottom.m-left` | `m-bottom m-left` |
+| `BR` | `.m-area.m-bottom.m-right` | `m-bottom m-right` |
+
+Los CSS que dependen de la esquina (botón fuera del panel en `TR`, margen del
+panel plegado, botón del StoryMap abierto…) se escriben con esa misma ruta:
+`.m-areas > div.m-area.m-right > div.m-panel...`. Por eso conviene no inventar
+otra forma de recolocar el botón a mano.
+
 ---
 
 ## 5. Lista de comprobación manual
@@ -141,7 +159,9 @@ Marca la casilla cuando hayas probado la **muestra** y el **visualizador real**,
 anota la fecha. Si algo falla, deja la casilla sin marcar y abre una incidencia con
 la entrada y el error de la consola.
 
-> El nombre del test asociado a cada entrada es `ext/<extensión>`.
+> El nombre del test asociado a cada entrada es `ext/<extensión>`. La colocación
+> en las cuatro esquinas y el aislamiento del CSS se comprueban solos en los
+> apartados 6.3 y 6.4; la casilla manual es para el aspecto y el uso real.
 
 ### 5.1. Capas y formatos
 
@@ -233,10 +253,76 @@ Resultado esperado: `43 passed`. Si se añade o elimina una extensión del catá
 hay que actualizar la lista `EXTENSIONES` de ese fichero; así el test y la tabla
 manual siguen cubriendo exactamente las mismas entradas.
 
-`tests/plugins.spec.js` sigue siendo la batería complementaria de plugins:
-posiciones (`TL`, `TR`, `BL`, `BR`), cambio de colores y salto a 3D.
+`tests/plugins.spec.js` sigue siendo la batería complementaria de plugins: cambio
+de colores y salto a 3D. La colocación en las cuatro esquinas se comprueba en
+`tests/posiciones.spec.js` (apartado 6.3).
 
-### 6.3. Pasada manual recomendada
+### 6.3. Las cuatro esquinas de cada plugin con botón
+
+```powershell
+npx playwright test tests/posiciones.spec.js
+# o el atajo:
+npm run test:posiciones
+```
+
+Cada plugin con botón se prueba en **TL, TR, BL y BR** (un test por extensión y
+esquina; 73 en total). El test abre el HTML de la extensión
+(`ext/_comun/showcase.html?ext=<extensión>&position=<esquina>` — las
+`ext/<extensión>/index.html` solo redirigen ahí) y comprueba:
+
+1. Que el panel que pinta el plugin cuelga del `.m-area` de esa esquina.
+2. Que el botón tiene tamaño y **cae dentro del viewport** (nada de botones
+   recortados por el borde inferior, que es lo que pasaba en `BL`/`BR` cuando el
+   área se aparta por la banda de `areaControls`).
+3. Que no hay errores de JavaScript.
+
+Las extensiones que no aceptan esquina están declaradas con su motivo en
+`NO_APLICA` dentro del propio test (controles nativos de la API, capas sin botón,
+parches, banda de `areaControls` y barra del `supraplugin`). Un test final compara
+las carpetas de `ext/` con esa clasificación: si se añade una extensión nueva sin
+clasificarla, falla y obliga a decidir si tiene botón o no.
+
+### 6.4. Nombres de CSS e imports (aislamiento)
+
+```powershell
+npx playwright test tests/estilos.spec.js
+# o el atajo:
+npm run test:estilos
+```
+
+Una extensión viaja con su CSS: al añadir un visualizador a una página web, ese
+CSS se carga en la página del anfitrión. Esta batería comprueba que no se escapa.
+
+**Auditoría estática** de los `.css` de `ext/` (salvo `_comun/`, que no viaja con
+el plugin):
+
+- Sin selectores de elemento ni `*` sueltos (`button`, `div`, `h2`…): alcanzarían
+  a los botones y títulos del anfitrión.
+- Sin IDs genéricos: los IDs propios llevan prefijo (`#g-modal-popup-box`,
+  `#cam-seleccionCapas`, `#fph-nameSearch`, `#g-estereoscopia-map-right`…).
+- Sin clases genéricas sin anclar (`.step`, `.player-btn`, `.opened`, `.popup-box`…).
+- Variables de `:root`/`html` con prefijo.
+- `@import` y `url()` locales existentes y sin `@import` repetido.
+- Enlaces `href`/`src` de los `.html` de `ext/` que existan.
+
+**Aislamiento real**: se abre `tests/fixtures/aislamiento.html`, una página
+anfitriona con los nombres hostiles (`button`, `.step`, `#play`, `#pause`,
+`#popup-box`, `#map-right`, `#anaglyph-canvas`, `.player-btn`, `.arrowScroll`,
+`.m-herramienta-container`, `.buttonHerramienta`…), se mide el estilo calculado de
+todos sus elementos y se vuelve a medir después de cargar **cada** hoja de `ext/`.
+Si una sola propiedad cambia, el test dice qué hoja y qué elemento la cambió.
+
+Prefijos admitidos (clases y variables propias): `m-`, `g-`, `cmpv-`, `ls-`,
+`supra-`, `cat-`, `bl-`, `dash-`, `gr-`, `vf-`, `gp-`, `bq-`, `leyenda-`, `cam-`,
+`fph-`. La encapsulación por contenedor propio (`.m-storymap-container`,
+`.m-herramientaC1`) es la alternativa al prefijo para las clases que comparten
+varios plugins.
+
+Dos IDs se aceptan aunque no lleven prefijo de plugin porque los crea el
+visualizador anfitrión (`mapas/*/js/mapa.js`) y son su contrato con la extensión:
+`#controlToast` y `#cargaSVG` (allowlist `IDS_PERMITIDOS` en el test).
+
+### 6.5. Pasada manual recomendada
 
 1. Abrir el catálogo y hacer clic en cada tarjeta.
 2. Comprobar los cinco puntos del checklist de la sección 3.
@@ -254,7 +340,7 @@ posiciones (`TL`, `TR`, `BL`, `BR`), cambio de colores y salto a 3D.
 | `Error: dem dimension mismatch` | `maplibreLayer` | El DEM público del estilo no coincide de tamaño con el terreno de la API; es un dato externo. El mapa y la capa MapLibre funcionan. |
 | `AbortError` al desmontar capas | `maplibreLayer` | Ruido de la API al destruir la fuente durante la recarga de estilo; no impide usar la capa. |
 | `404 …/<extensión>.css` | Varias | Extensiones sin hoja de estilos propia: la muestra intenta cargarla por convención y el 404 es inocuo. |
-| `StoryMapJSON is not defined` | `storymap` | El snippet del README es ilustrativo (`StoryMapJSON` es un marcador de plantilla). La muestra añade después el plugin con su configuración por defecto. |
+| `StoryMapJSON is not defined` | `storymap` | El snippet del README es ilustrativo (`StoryMapJSON` es un marcador de plantilla). La muestra añade después el plugin con un contenido de ejemplo (`content: { es: { cap: [...] } }`), porque sin capítulos `createContent()` falla al leer `cap_[0].title`. |
 | `miPlugin_miHerramienta is not a constructor` | `plantilla_plugin` | El README usa `miPlugin_miHerramienta` como nombre de ejemplo; la muestra añade después `miPlugin_plantilla` y su panel sí aparece. |
 | `Sin README.md en la extensión` | `bigqueryLayer`, `geoprocesos`, `getWMC_cesium`, `pmtilesLayer`, `quicklayers_cesium` | No tienen README; la muestra crea el mapa y añade el plugin cuando existe. |
 | `getComputedStyle … not of type 'Element'` (ocasional) | `catalogo` | Error interno de la API al crear un control cuando la página encadena navegaciones muy rápidas; no se reproduce en carga limpia y no afecta al uso. |
@@ -284,8 +370,12 @@ No deben volver a añadirse sin una decisión explícita:
   la muestra. Un README con un snippet ilustrativo (nombres de plantilla) no debe
   tomarse como fallo: se documenta en la tabla de limitaciones.
 - Al añadir una extensión nueva: crear la carpeta, el `<ext>.js`, su README, la
-  entrada en `ext/index.html`, una fila en esta tabla, una casilla en la sección 5
-  y una entrada en `EXTENSIONES` de `tests/extensiones.spec.js`.
+  entrada en `ext/index.html`, una fila en esta tabla, una casilla en la sección 5,
+  una entrada en `EXTENSIONES` de `tests/extensiones.spec.js` y una clasificación
+  (con botón + esquinas, o motivo) en `tests/posiciones.spec.js`.
+- El CSS nuevo de una extensión: prefijo propio (`g-`, `m-`, `cam-`, `fph-`…) o
+  encapsulado en el contenedor del plugin, y sin selectores de elemento. Antes de
+  dar el cambio por bueno, `npm run test:estilos` (apartado 6.4).
 - Si un test falla solo por un servicio externo, no se silencia en global: se añade
   la expresión regular concreta en el campo `permitidos` de esa extensión y se
   documenta el motivo en la sección 7.

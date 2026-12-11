@@ -5,9 +5,12 @@
 //   npx playwright test tests/plugins.spec.js
 //
 // Validaciones por plugin:
-//   - se coloca bien en todas las posiciones (TL, TR, BL, BR) sin problemas visuales
 //   - los colores se modifican al parametrizarlos (color1/2/3)
 //   - no da errores en 2D ni en 3D
+//
+// La colocación en las cuatro esquinas (TL, TR, BL, BR) tiene su propia batería,
+// más completa (comprueba el área de la API, el tamaño del botón y que quede
+// dentro del viewport): tests/posiciones.spec.js.
 
 const { test, expect } = require('@playwright/test');
 
@@ -23,28 +26,8 @@ const PLUGINS = [
   'supraplugin', 'upgradeLibs', 'vueloFotogrametrico'
 ];
 
-const POSICIONES = ['TL', 'TR', 'BL', 'BR'];
-
 for (const plugin of PLUGINS) {
   test.describe('Plugin: ' + plugin, () => {
-    for (const pos of POSICIONES) {
-      test('posicion ' + pos + ' en 2D sin errores', async ({ page }) => {
-        const errores = [];
-        page.on('console', msg => { if (msg.type() === 'error') errores.push(msg.text()); });
-        await page.goto(BASE + '/ext/_comun/showcase.html?ext=' + plugin);
-        await page.waitForTimeout(5000);
-        // Cambiar posición via formulario si existe
-        const posSelect = page.locator('select[data-param="position"]');
-        if (await posSelect.count()) {
-          await posSelect.selectOption(pos);
-          await page.locator('button[type="submit"]').click();
-          await page.waitForTimeout(2000);
-        }
-        const jsErrors = errores.filter(e => !/Failed to load resource/.test(e));
-        expect(jsErrors).toEqual([]);
-      });
-    }
-
     test('colores parametrizables', async ({ page }) => {
       const errores = [];
       page.on('console', msg => { if (msg.type() === 'error') errores.push(msg.text()); });

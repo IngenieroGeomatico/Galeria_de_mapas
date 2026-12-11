@@ -28,6 +28,12 @@ class miPlugin_clampToGround {
     this.order = (options.order !== undefined && options.order !== null && !Number.isNaN(Number(options.order)))
       ? Number(options.order)
       : null;
+    // Posición del botón/panel en las esquinas de la API. Por compatibilidad se
+    // mantiene TL cuando no se indica; la muestra y los tests de posiciones
+    // construyen el plugin en las cuatro esquinas.
+    this.position = (options.position && ['TL', 'TR', 'BL', 'BR'].indexOf(options.position) !== -1)
+      ? options.position
+      : 'TL';
     this.map = null;
     this.control = null;
     this.panel = null;
@@ -68,7 +74,7 @@ class miPlugin_clampToGround {
     const panelExtraControlC1 = new IDEE.ui.Panel('toolsExtra1C1', {
       className: 'm-herramientaC1',
       collapsedButtonClass: 'm-tools',
-      position: IDEE.ui.position.TL,
+      position: (IDEE.ui.position && IDEE.ui.position[this.position]) || IDEE.ui.position.TL,
       // `order` lo aplica la propia API (style.order dentro del area, que es
       // un flex column), asi que no hace falta reordenar el DOM a mano.
       order: this.order,
@@ -80,12 +86,22 @@ class miPlugin_clampToGround {
     this.panel = panelExtraControlC1;
 
 
-    document.querySelector('.m-herramientaC1 .m-panel-controls').innerHTML +=
-      `
+    // El botón y su contenedor se buscan SIEMPRE dentro de este panel:
+    // `.m-herramienta-container` y `.buttonHerramienta` son clases genéricas de
+    // la API y hay otras extensiones que las usan, así que un querySelector
+    // global podía coger el botón de otro plugin.
+    var clampPanelEl = panelExtraControlC1.getElement ? panelExtraControlC1.getElement() : document.querySelector('.m-panel.m-herramientaC1');
+    this._panelEl = clampPanelEl;
+
+    var clampControls = clampPanelEl ? clampPanelEl.querySelector('.m-panel-controls') : null;
+    if (clampControls) {
+      clampControls.innerHTML +=
+        `
         <div class="m-control m-herramienta-container">
               <button id="m-herramienta-button" class="buttonHerramienta" title="Herramienta"></button>
         </div>
       `;
+    }
 
     // Aplicar colores configurables (color1=fondo, color2=borde, color3=icono).
     // Se ponen también en el PANEL para que sobrevivan a re-renders del botón
@@ -94,7 +110,6 @@ class miPlugin_clampToGround {
     var c1 = this.resolveColor(this.color1);
     var c2 = this.resolveColor(this.color2);
     var c3 = this.resolveColor(this.color3);
-    var clampPanelEl = panelExtraControlC1.getElement ? panelExtraControlC1.getElement() : document.querySelector('.m-panel.m-herramientaC1');
     if (clampPanelEl) {
       clampPanelEl.style.setProperty('--g-plugin-bg-color', c1.deactive);
       clampPanelEl.style.setProperty('--g-plugin-bg-color-active', c1.active);
@@ -103,7 +118,7 @@ class miPlugin_clampToGround {
       clampPanelEl.style.setProperty('--g-plugin-icon-color', c3.deactive);
       clampPanelEl.style.setProperty('--g-plugin-icon-color-active', c3.active);
     }
-    var clampBtn = document.getElementById('m-herramienta-button');
+    var clampBtn = clampPanelEl ? clampPanelEl.querySelector('.buttonHerramienta') : null;
     if (clampBtn) {
       clampBtn.style.setProperty('--g-plugin-bg-color', c1.deactive);
       clampBtn.style.setProperty('--g-plugin-bg-color-active', c1.active);
@@ -151,7 +166,10 @@ class miPlugin_clampToGround {
 
       actualizarSolYLuna(true);
 
-      document.querySelector('.buttonHerramienta').classList.add("activated");
+      if (clampPanelEl) {
+        const btn = clampPanelEl.querySelector('.buttonHerramienta');
+        if (btn) btn.classList.add('activated');
+      }
     };
 
     controlC1.deactivate = async () => {
@@ -170,10 +188,13 @@ class miPlugin_clampToGround {
       layerPlanetas.setSource(window.geojsonPlanets);
       actualizarSolYLuna(false);
 
-      document.querySelector('.buttonHerramienta').classList.remove("activated");
+      if (clampPanelEl) {
+        const btn = clampPanelEl.querySelector('.buttonHerramienta');
+        if (btn) btn.classList.remove('activated');
+      }
     };
 
-    controlC1.manageActivation(document.querySelector('.m-herramienta-container'));
+    controlC1.manageActivation(clampPanelEl ? clampPanelEl.querySelector('.m-herramienta-container') : null);
   }
 
   setClampToGroundForLayers(layers, clampValue) {

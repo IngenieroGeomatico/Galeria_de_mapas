@@ -82,6 +82,12 @@ class miPlugin_calidadAire {
     this.order = (options.order !== undefined && options.order !== null && !Number.isNaN(Number(options.order)))
       ? Number(options.order)
       : null;
+    // Esquina del botón (TL/TR/BL/BR). Por compatibilidad se mantiene TL, que es
+    // donde la ha venido colocando el visualizador de Madrid; la muestra y los
+    // tests de posiciones lo construyen en las cuatro esquinas.
+    this.position = (options.position && ['TL', 'TR', 'BL', 'BR'].indexOf(options.position) !== -1)
+      ? options.position
+      : 'TL';
     this.map = null;
     this.panel = null;
     // Referencias que usa destroy() para soltar el control y parar el sondeo.
@@ -149,7 +155,7 @@ class miPlugin_calidadAire {
   _populateSelector() {
     const self = this;
     const map = this.map;
-    const selector = (self.panel && typeof self.panel.getTemplatePanel === 'function' ? self.panel.getTemplatePanel().querySelector('#seleccionCapasID') : null) || document.querySelector('#seleccionCapasID');
+    const selector = (self.panel && typeof self.panel.getTemplatePanel === 'function' ? self.panel.getTemplatePanel().querySelector('#cam-seleccionCapas') : null) || document.querySelector('#cam-seleccionCapas');
     if (!selector) return;
     const currentVal = this._restoredGas || (selector.value !== valueOri_calidadAire ? selector.value : null);
     selector.innerHTML = '';
@@ -225,18 +231,18 @@ class miPlugin_calidadAire {
     const self = this;
     const htmlControl = `
         <h4> Selector de capa: </h4>
-        <div id="selectorWrapperID">
-        <select class="seleccionCapasClass" id="seleccionCapasID" name="seleccionCapas">
+        <div id="cam-selectorWrapper">
+        <select class="cam-seleccionCapasClass" id="cam-seleccionCapas" name="seleccionCapas">
             <option value="1">----</option>
             <option value="2">....</option>
         </select>
         </div>
-         <button id="botonCalcular" type="button">Calcular</button>
+         <button id="cam-botonCalcular" type="button">Calcular</button>
     `;
     const container = document.querySelector('#m-herramienta-previews-calidadAire');
     if (!container) return;
     container.innerHTML = htmlControl;
-    const boton = document.getElementById('botonCalcular');
+    const boton = document.getElementById('cam-botonCalcular');
     if (boton) boton.addEventListener('click', () => self.myFunctionInterpolateExtrapolate());
     this._populateSelector();
     // Solo se marca como listo si la inyección terminó correctamente.
@@ -290,7 +296,7 @@ class miPlugin_calidadAire {
       collapsed: false,
       className: 'g-herramienta g-panel-lateral',
       collapsedButtonClass: 'm-tools',
-      position: IDEE.ui.position.TL,
+      position: (IDEE.ui.position && IDEE.ui.position[this.position]) || IDEE.ui.position.TL,
       // `order` lo aplica la propia API (style.order dentro del area, que es
       // un flex column), asi que no hace falta reordenar el DOM a mano.
       order: this.order,
@@ -376,7 +382,7 @@ class miPlugin_calidadAire {
     // Espera un ciclo de evento para que el navegador actualice el DOM
     await new Promise(resolve => setTimeout(resolve, 100));
 
-    const selector = this.panel.getTemplatePanel().querySelector("#seleccionCapasID");
+    const selector = this.panel.getTemplatePanel().querySelector("#cam-seleccionCapas");
     const value = selector.value;
     if (value == valueOri_calidadAire) {
       IDEE.toast.warning('Seleccione una gas para mostrar su información', null, 2000);
@@ -618,7 +624,7 @@ class miPlugin_calidadAire {
   // ===================================================================
   getState() {
     let selectedGas = null;
-    const selector = (this.panel && typeof this.panel.getTemplatePanel === 'function' ? this.panel.getTemplatePanel().querySelector('#seleccionCapasID') : null) || document.querySelector('#seleccionCapasID');
+    const selector = (this.panel && typeof this.panel.getTemplatePanel === 'function' ? this.panel.getTemplatePanel().querySelector('#cam-seleccionCapas') : null) || document.querySelector('#cam-seleccionCapas');
     if (selector && selector.value && selector.value !== valueOri_calidadAire) {
       selectedGas = selector.value;
     } else if (this._restoredGas && this._restoredGas !== valueOri_calidadAire) {
@@ -659,7 +665,7 @@ class miPlugin_calidadAire {
     // Restaurar gas seleccionado en el desplegable
     if (state.selectedGas) {
       this._restoredGas = state.selectedGas;
-      const selector = (this.panel && typeof this.panel.getTemplatePanel === 'function' ? this.panel.getTemplatePanel().querySelector('#seleccionCapasID') : null) || document.querySelector('#seleccionCapasID');
+      const selector = (this.panel && typeof this.panel.getTemplatePanel === 'function' ? this.panel.getTemplatePanel().querySelector('#cam-seleccionCapas') : null) || document.querySelector('#cam-seleccionCapas');
       if (selector) {
         const optExists = Array.from(selector.options || []).some(opt => opt.value === state.selectedGas);
         if (optExists) {

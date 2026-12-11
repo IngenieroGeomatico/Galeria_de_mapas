@@ -140,11 +140,11 @@
   // SVG de las dos retículas centrales (vista partida). Se añaden a body junto
   // al panel; su visibilidad la gobierna el motor activo.
   var CURSORS_HTML =
-    '<svg class="center-cursor" id="center-cursor-left" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">' +
+    '<svg class="g-estereoscopia-center-cursor" id="g-estereoscopia-center-cursor-left" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">' +
     '<line x1="13" y1="2" x2="13" y2="9"/><line x1="13" y1="17" x2="13" y2="24"/>' +
     '<line x1="2" y1="13" x2="9" y2="13"/><line x1="17" y1="13" x2="24" y2="13"/>' +
     '<circle cx="13" cy="13" r="1.5"/></svg>' +
-    '<svg class="center-cursor" id="center-cursor-right" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">' +
+    '<svg class="g-estereoscopia-center-cursor" id="g-estereoscopia-center-cursor-right" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">' +
     '<line x1="13" y1="2" x2="13" y2="9"/><line x1="13" y1="17" x2="13" y2="24"/>' +
     '<line x1="2" y1="13" x2="9" y2="13"/><line x1="17" y1="13" x2="24" y2="13"/>' +
     '<circle cx="13" cy="13" r="1.5"/></svg>';
@@ -427,7 +427,7 @@
     // Retículas centrales de la vista partida: son OVERLAYS del mapa (no del
     // panel). Se inyectan una sola vez en el body con position:absolute; su
     // visibilidad la gobierna el motor activo.
-    if (!document.getElementById("center-cursor-left")) {
+    if (!document.getElementById("g-estereoscopia-center-cursor-left")) {
       var wrap = document.createElement("div");
       wrap.innerHTML = CURSORS_HTML;
       while (wrap.firstChild) document.body.appendChild(wrap.firstChild);
@@ -728,8 +728,8 @@
    paralaje derivado del MDT del IGN (WCS GeoTIFF).
 
    Adaptaciones respecto al index original:
-     - No usa IDs fijos #map / #map-right: obtiene el contenedor real del
-       mapa con map.getContainer() y crea #map-right como hermano.
+     - No usa IDs fijos #map / #g-estereoscopia-map-right: obtiene el contenedor real del
+       mapa con map.getContainer() y crea #g-estereoscopia-map-right como hermano.
      - Los indicadores del panel se actualizan v�a la instancia del plugin
        (plugin.$('id')), no con document.getElementById global.
      - Todo el estado vive en la instancia (nada global), para que el
@@ -889,7 +889,7 @@
     var IDEE = this.IDEE;
     var mainDiv = this._container();
     if (!mainDiv) return;
-    var id = "map-right";
+    var id = "g-estereoscopia-map-right";
     var existing = document.getElementById(id);
     if (existing) existing.remove();
     var div = document.createElement("div");
@@ -1031,8 +1031,8 @@
   };
 
   OlStereoEngine.prototype._updateCenterCursors = function () {
-    var cL = document.getElementById("center-cursor-left");
-    var cR = document.getElementById("center-cursor-right");
+    var cL = document.getElementById("g-estereoscopia-center-cursor-left");
+    var cR = document.getElementById("g-estereoscopia-center-cursor-right");
     if (!cL || !cR) return;
     if (this.currentMode !== "split") { cL.style.display = "none"; cR.style.display = "none"; return; }
     var mapDiv = this._container();
@@ -1046,8 +1046,8 @@
   };
 
   OlStereoEngine.prototype._clearCenterCursors = function () {
-    var cL = document.getElementById("center-cursor-left");
-    var cR = document.getElementById("center-cursor-right");
+    var cL = document.getElementById("g-estereoscopia-center-cursor-left");
+    var cR = document.getElementById("g-estereoscopia-center-cursor-right");
     if (cL) cL.style.display = "none";
     if (cR) cR.style.display = "none";
   };
@@ -1173,7 +1173,7 @@
 
     function initGL() {
       canvas = document.createElement("canvas");
-      canvas.id = "anaglyph-canvas";
+      canvas.id = "g-estereoscopia-anaglyph-canvas";
       var olLayers = mapDiv.querySelector(".ol-layers");
       if (olLayers) { olLayers.insertAdjacentElement("afterend", canvas); }
       else { var vp = mapDiv.querySelector(".ol-viewport") || mapDiv; vp.appendChild(canvas); }
@@ -1732,8 +1732,8 @@
   };
 
   CesiumStereoEngine.prototype._updateCenterCursors = function () {
-    var cL = document.getElementById("center-cursor-left");
-    var cR = document.getElementById("center-cursor-right");
+    var cL = document.getElementById("g-estereoscopia-center-cursor-left");
+    var cR = document.getElementById("g-estereoscopia-center-cursor-right");
     if (!cL || !cR) return;
     if (this.currentMode !== "split") { cL.style.display = "none"; cR.style.display = "none"; return; }
     var mapDiv = this._container(); if (!mapDiv) return;
@@ -2165,8 +2165,8 @@
   };
 
   CesiumStereoEngine.prototype._clearCenterCursors = function () {
-    var cL = document.getElementById("center-cursor-left");
-    var cR = document.getElementById("center-cursor-right");
+    var cL = document.getElementById("g-estereoscopia-center-cursor-left");
+    var cR = document.getElementById("g-estereoscopia-center-cursor-right");
     if (cL) cL.style.display = "none";
     if (cR) cR.style.display = "none";
   };

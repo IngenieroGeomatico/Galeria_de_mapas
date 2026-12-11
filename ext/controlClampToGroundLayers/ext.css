@@ -1,16 +1,16 @@
-.m-herramienta-container {
+.m-herramientaC1 .m-herramienta-container {
   top: 20px;
   left: 600px;
 }
 
 
-.buttonHerramienta {
+.m-herramientaC1 .buttonHerramienta {
   border: 2px solid var(--g-plugin-border-color, #FFF) !important;
   border-radius: 50% !important;
   background-color: var(--g-plugin-bg-color, orangered) !important;
 }
 
-.buttonHerramienta:before {
+.m-herramientaC1 .buttonHerramienta:before {
   /*  icono a usar */
   content: "🌐";
   font-size: 22px;
@@ -19,14 +19,14 @@
 }
 
 
-.buttonHerramienta.activated {
+.m-herramientaC1 .buttonHerramienta.activated {
   border: 2px solid var(--g-plugin-border-color-active, #71A7D3) !important;
   border-radius: 50% !important;
   background-color: var(--g-plugin-bg-color-active, #ffffff) !important;
 
 }
 
-.buttonHerramienta.activated:before {
+.m-herramientaC1 .buttonHerramienta.activated:before {
   color: var(--g-plugin-icon-color-active, #71A7D3) !important;
 }
 
@@ -72,7 +72,7 @@
    Es lo que hace ext/cambioImpl/cambioImpl.css con su panel.
    ==================================================================== */
 
-.m-areas > div.m-area > div.m-panel > div.m-panel-controls > div {
+.m-areas > div.m-area > div.m-panel.m-herramientaC1 > div.m-panel-controls > div {
   background-color: #fff;
   border-radius: 0;
   box-shadow: none;
@@ -82,7 +82,7 @@
   position: inherit !important;
 }
 
-.m-areas > div.m-area > div.m-panel.opened {
+.m-areas > div.m-area > div.m-panel.m-herramientaC1.opened {
   background-color: #fdfdfd00 !important;
 }
 
@@ -97,6 +97,6 @@
 
 /* La cabecera va con box-sizing porque el API la deja en content-box con
    padding: 5px: sin eso se sale 10 px por la derecha, más allá del panel. */
-.m-areas > .m-top.m-right > .m-panel > .m-panel-controls .m-herramienta-header {
+.m-areas > .m-top.m-right > .m-panel.m-herramientaC1 > .m-panel-controls .m-herramienta-header {
   box-sizing: border-box;
 }

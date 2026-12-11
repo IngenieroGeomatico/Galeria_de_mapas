@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Página anfitriona de prueba</title>
+  <!--
+    Página mínima y "hostil" para el test de aislamiento de tests/estilos.spec.js.
+    Contiene los elementos y nombres genéricos que usaban las extensiones antes
+    de encapsularse: si un CSS de ext/ vuelve a escribir selectores globales
+    (button, #play, .step, .buttonHerramienta...) el test lo detecta comparando
+    los estilos calculados antes y después de cargar cada hoja.
+  -->
+  <style>
+    :root { color-scheme: light; }
+    body { font-family: Georgia, serif; margin: 0; padding: 8px; }
+    button, input, select { font: inherit; }
+  </style>
+</head>
+<body>
+  <h1>Anfitrión</h1>
+  <button id="host-btn">Botón del anfitrión</button>
+  <input id="host-input" value="texto">
+  <select id="host-select"><option>uno</option></select>
+  <a id="host-a" href="#destino">Enlace</a>
+  <h2 id="host-h2">Título de la página</h2>
+  <p id="host-p">Un párrafo cualquiera de la página anfitriona.</p>
+  <table id="host-table"><tr><td id="host-td">celda</td></tr></table>
+  <ul id="host-ul"><li id="host-li">elemento</li></ul>
+  <img id="host-img" alt="" width="16" height="16" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+
+  <!-- Nombres genéricos que usaban las extensiones antes de encapsularse. -->
+  <div id="host-step" class="step">paso</div>
+  <div id="host-nav" class="navContent">nav</div>
+  <div id="host-main" class="mainStoryMap">main</div>
+  <div id="host-content" class="contentStoryMap">contenido</div>
+  <div id="host-chapters" class="chapters">capítulos</div>
+  <div id="host-pointer" class="navPointer">puntero</div>
+  <div id="host-navstep" class="navStep">pasos</div>
+  <div id="host-player" class="player-btn">reproducir</div>
+  <div id="host-arrow" class="arrowScroll">flecha</div>
+  <div id="host-header" class="header_contentStoryMap">cabecera</div>
+  <div id="host-speed" class="speed-menu">velocidad</div>
+  <button id="play" type="button">play</button>
+  <button id="pause" type="button">pause</button>
+  <div id="popup-box">popup</div>
+  <div id="map-right">mapa derecho</div>
+  <canvas id="anaglyph-canvas" width="10" height="10"></canvas>
+  <span id="host-cursor" class="center-cursor">+</span>
+  <div id="host-herramienta" class="m-herramienta-container">herramienta</div>
+  <button id="host-button-herramienta" class="buttonHerramienta" type="button">x</button>
+  <div id="host-campo" class="campo-form">campo</div>
+</body>
+</html>

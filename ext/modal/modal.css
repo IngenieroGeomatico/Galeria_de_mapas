@@ -93,8 +93,8 @@ div.m-areas > div.m-area > div.m-panel.m-panel-modal.opened > button.m-panel-btn
   content: none;
 }
 
-.m-areas > div.m-area > div.m-panel-modal.opened div#popup-box,
-.m-panel-modal.opened div#popup-box {
+.m-areas > div.m-area > div.m-panel-modal.opened div#g-modal-popup-box,
+.m-panel-modal.opened div#g-modal-popup-box {
   background-color: #fff;
   border-radius: 5px;
   margin: 30px 0 20px;
@@ -104,13 +104,13 @@ div.m-areas > div.m-area > div.m-panel.m-panel-modal.opened > button.m-panel-btn
   width: 460px;
 }
 
-div#popup-box {
+.m-panel-modal div#g-modal-popup-box {
   max-height: calc(100vh - 175px) !important;
 }
 
 /* La cabecera de la ventana es el fondo del esquema (color1) con el texto del
    icono (color3), en su estado activo, que es el de la ventana abierta. */
-.m-panel-modal.opened #popup-box > div > p.popup-title {
+.m-panel-modal.opened #g-modal-popup-box > div > p.popup-title {
   background-color: var(--g-plugin-bg-color-active, #71a7d3);
   border-radius: 5px;
   color: var(--g-plugin-icon-color-active, #fff);
@@ -118,7 +118,7 @@ div#popup-box {
   padding: 7px 10px 5px;
 }
 
-.m-panel-modal.opened #popup-box > div > a {
+.m-panel-modal.opened #g-modal-popup-box > div > a {
   background-color: #b5b6b8;
   border-radius: 5px;
   color: #fff;
@@ -211,7 +211,7 @@ div#popup-box {
     background: #fff !important;
   }
 
-  .m-panel-modal.opened div#popup-box {
+  .m-panel-modal.opened div#g-modal-popup-box {
     position: relative !important;
     top: auto !important;
     left: auto !important;
@@ -232,29 +232,29 @@ div#popup-box {
     -webkit-overflow-scrolling: touch;
   }
 
-  .m-panel-modal.opened #popup-box > div > p.popup-title {
+  .m-panel-modal.opened #g-modal-popup-box > div > p.popup-title {
     border-radius: 4px;
   }
 
-  .m-panel-modal.opened #popup-box > div > a {
+  .m-panel-modal.opened #g-modal-popup-box > div > a {
     max-width: 100%;
     box-sizing: border-box;
     overflow-wrap: anywhere;
   }
 
-  .m-panel-modal.opened #popup-box a {
+  .m-panel-modal.opened #g-modal-popup-box a {
     overflow-wrap: anywhere;
     word-break: break-word;
   }
 
-  .m-panel-modal.opened #popup-box img,
-  .m-areas > div.m-area > div.m-panel.m-panel-modal.opened div#popup-box > div.popup-section img,
-  .m-areas > div.m-area > div.m-panel-modal.opened div#popup-box > div.popup-section img {
+  .m-panel-modal.opened #g-modal-popup-box img,
+  .m-areas > div.m-area > div.m-panel.m-panel-modal.opened div#g-modal-popup-box > div.popup-section img,
+  .m-areas > div.m-area > div.m-panel-modal.opened div#g-modal-popup-box > div.popup-section img {
     max-width: 100% !important;
     height: auto !important;
   }
 
-  .m-panel-modal.opened #popup-box table {
+  .m-panel-modal.opened #g-modal-popup-box table {
     max-width: 100%;
   }
 

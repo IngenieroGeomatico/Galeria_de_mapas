@@ -25,7 +25,7 @@ function api_modal() {
 // Plantillas HTML por defecto (inglés y español) usadas si no se especifica
 // una URL remota o si falla la petición de red.
 const DEFAULT_MODAL_TEMPLATE_EN = `<!-- Start Popup Content -->
-<div id="popup-box">
+<div id="g-modal-popup-box">
     <div class="popup-section">
         <h3>Visualizer made with the API-IDEE</h3>
         <p><a href="https://plataforma.idee.es/cnig-api">https://plataforma.idee.es/cnig-api</a></p>
@@ -60,7 +60,7 @@ const DEFAULT_MODAL_TEMPLATE_EN = `<!-- Start Popup Content -->
 <!-- End Popup Content -->`;
 
 const DEFAULT_MODAL_TEMPLATE_ES = `<!-- Start Popup Content -->
-<div id="popup-box">
+<div id="g-modal-popup-box">
     <div class="popup-section">
         <h3>Visualizador realizado con la API-IDEE</h3>
         <p><a href="https://plataforma.idee.es/cnig-api">https://plataforma.idee.es/cnig-api</a></p>

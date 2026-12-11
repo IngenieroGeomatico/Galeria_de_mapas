@@ -114,7 +114,7 @@
 }
 
 /* ---------- Cuerpo principal ---------- */
-.mainStoryMap {
+.m-storymap-container .mainStoryMap {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
@@ -125,7 +125,7 @@
 }
 
 /* Navegación de capítulos (columna de puntos) */
-.navPointer {
+.m-storymap-container .navPointer {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -135,7 +135,7 @@
 }
 
 /* Navegación de pasos */
-.navStep {
+.m-storymap-container .navStep {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -146,7 +146,7 @@
 }
 
 /* Contenido de los capítulos */
-.navContent {
+.m-storymap-container .navContent {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
@@ -154,7 +154,7 @@
   height: 100%;
 }
 
-.contentStoryMap {
+.m-storymap-container .contentStoryMap {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
@@ -163,7 +163,7 @@
 }
 
 /* Cabecera de capítulo (título + subtítulo) */
-.header_contentStoryMap {
+.m-storymap-container .header_contentStoryMap {
   flex: 0 0 auto;
   padding: 14px 18px 12px;
   border-bottom: 3px solid;
@@ -171,7 +171,7 @@
   background-color: #fafcff;
 }
 
-.header_contentStoryMap h2 {
+.m-storymap-container .header_contentStoryMap h2 {
   margin: 0 0 4px;
   font-family: 'Muli', sans-serif;
   font-size: 1.25rem;
@@ -180,7 +180,7 @@
   color: #1e3a5f;
 }
 
-#subtitle_contentStoryMap {
+.m-storymap-container #subtitle_contentStoryMap {
   margin: 0;
   font-size: 0.95rem;
   font-style: italic;
@@ -188,13 +188,13 @@
 }
 
 /* Capítulos y pasos */
-.chapters {
+.m-storymap-container .chapters {
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
 }
 
-.step {
+.m-storymap-container .step {
   overflow-y: auto;
   height: 100%;
   box-sizing: border-box;
@@ -222,54 +222,54 @@
 /* Aire final: el paso termina con un espaciador que deja la última palabra
    a media altura del panel al llegar al tope del scroll (la geometría exige
    restar el padding-bottom de .step: 50% - 26px ≈ semi-altura utilizable). */
-.step::after {
+.m-storymap-container .step::after {
   content: '';
   display: block;
   height: calc(50% - 26px);
 }
 
 /* Scrollbar sutil (mejora de usabilidad frente al original que la ocultaba) */
-.step::-webkit-scrollbar {
+.m-storymap-container .step::-webkit-scrollbar {
   width: 6px;
 }
 
-.step::-webkit-scrollbar-track {
+.m-storymap-container .step::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.step::-webkit-scrollbar-thumb {
+.m-storymap-container .step::-webkit-scrollbar-thumb {
   background: rgba(44, 95, 138, 0.4);
   border-radius: 10px;
 }
 
-.step::-webkit-scrollbar-thumb:hover {
+.m-storymap-container .step::-webkit-scrollbar-thumb:hover {
   background: rgba(44, 95, 138, 0.7);
 }
 
-.step {
+.m-storymap-container .step {
   scrollbar-width: thin;
   scrollbar-color: rgba(44, 95, 138, 0.4) transparent;
 }
 
 /* ---------- Puntos de navegación ---------- */
-.navPointer>svg,
-.navStep svg {
+.m-storymap-container .navPointer>svg,
+.m-storymap-container .navStep svg {
   cursor: pointer;
   transition: transform 0.2s ease;
 }
 
-.navPointer>svg:hover,
-.navStep svg:hover {
+.m-storymap-container .navPointer>svg:hover,
+.m-storymap-container .navStep svg:hover {
   transform: scale(1.25);
 }
 
-.navPointer svg,
-.navStep svg {
+.m-storymap-container .navPointer svg,
+.m-storymap-container .navStep svg {
   stroke: #2c5f8a;
 }
 
-.navPointer .pointerEffect,
-.navStep .pointerEffect {
+.m-storymap-container .navPointer .pointerEffect,
+.m-storymap-container .navStep .pointerEffect {
   stroke: #1e3a5f;
   stroke-width: 1.8px;
   transform: scale(1.4);
@@ -288,7 +288,7 @@
 }
 
 /* ---------- Clúster de controles de reproducción (.storymap-player) ---------- */
-.storymap-player {
+.m-storymap-container .storymap-player {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -303,7 +303,7 @@
 }
 
 /* Botones de acción base del clúster */
-.player-btn {
+.m-storymap-container .player-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -321,14 +321,14 @@
   appearance: none;
 }
 
-.player-btn:focus-visible {
+.m-storymap-container .player-btn:focus-visible {
   outline: 2px solid #2c5f8a;
   outline-offset: 2px;
 }
 
 /* Botones reproducir / pausar */
-#play,
-#pause {
+.m-storymap-container #play,
+.m-storymap-container #pause {
   width: 28px;
   height: 28px;
   border-radius: 50%;
@@ -337,37 +337,37 @@
   justify-content: center;
 }
 
-#play[style*="display: none"],
-#pause[style*="display: none"] {
+.m-storymap-container #play[style*="display: none"],
+.m-storymap-container #pause[style*="display: none"] {
   display: none !important;
 }
 
-#play[style*="display: block"],
-#play[style*="display: flex"],
-#pause[style*="display: block"],
-#pause[style*="display: flex"] {
+.m-storymap-container #play[style*="display: block"],
+.m-storymap-container #play[style*="display: flex"],
+.m-storymap-container #pause[style*="display: block"],
+.m-storymap-container #pause[style*="display: flex"] {
   display: flex !important;
 }
 
-#play:hover,
-#pause:hover {
+.m-storymap-container #play:hover,
+.m-storymap-container #pause:hover {
   background-color: rgba(113, 167, 211, 0.25);
   transform: scale(1.05);
 }
 
-#play:active,
-#pause:active {
+.m-storymap-container #play:active,
+.m-storymap-container #pause:active {
   transform: scale(0.95);
 }
 
-#play svg,
-#pause svg {
+.m-storymap-container #play svg,
+.m-storymap-container #pause svg {
   display: block;
   stroke: #2c5f8a;
 }
 
 /* Separador jerárquico */
-.storymap-player-divider {
+.m-storymap-container .storymap-player-divider {
   width: 18px;
   height: 1px;
   background-color: rgba(113, 167, 211, 0.35);
@@ -375,8 +375,8 @@
 }
 
 /* Botón de velocidad */
-.player-btn--speed,
-.buttonDelay {
+.m-storymap-container .player-btn--speed,
+.m-storymap-container .buttonDelay {
   width: 30px;
   min-height: 28px;
   padding: 2px 1px;
@@ -390,29 +390,29 @@
   gap: 1px;
 }
 
-.player-btn--speed svg {
+.m-storymap-container .player-btn--speed svg {
   display: block;
   stroke: #2c5f8a;
 }
 
-.player-btn--speed .speed-label {
+.m-storymap-container .player-btn--speed .speed-label {
   display: block;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: -0.2px;
 }
 
-.player-btn--speed:hover,
-.buttonDelay:hover {
+.m-storymap-container .player-btn--speed:hover,
+.m-storymap-container .buttonDelay:hover {
   background-color: rgba(113, 167, 211, 0.25);
 }
 
-.player-btn--speed[aria-expanded="true"] {
+.m-storymap-container .player-btn--speed[aria-expanded="true"] {
   background-color: rgba(113, 167, 211, 0.35);
 }
 
 /* ---------- Popover de selección de velocidad ---------- */
-.speed-menu {
+.m-storymap-container .speed-menu {
   position: absolute;
   left: calc(100% + 8px);
   top: 50%;
@@ -429,12 +429,12 @@
   box-shadow: 0 4px 16px rgba(20, 40, 60, 0.16), 0 1px 3px rgba(20, 40, 60, 0.08);
 }
 
-.speed-menu[hidden] {
+.m-storymap-container .speed-menu[hidden] {
   display: none !important;
 }
 
 /* Opciones de velocidad */
-.speed-option {
+.m-storymap-container .speed-option {
   height: 32px;
   min-height: 32px;
   width: 100%;
@@ -456,35 +456,35 @@
   appearance: none;
 }
 
-.speed-option:hover {
+.m-storymap-container .speed-option:hover {
   background-color: rgba(113, 167, 211, 0.2);
   color: #1e3a5f;
 }
 
-.speed-option:active {
+.m-storymap-container .speed-option:active {
   transform: scale(0.96);
 }
 
-.speed-option--active,
-.speed-option[aria-selected="true"] {
+.m-storymap-container .speed-option--active,
+.m-storymap-container .speed-option[aria-selected="true"] {
   background-color: #2c5f8a !important;
   color: #ffffff !important;
   font-weight: 700;
 }
 
-.speed-option--active:hover,
-.speed-option[aria-selected="true"]:hover {
+.m-storymap-container .speed-option--active:hover,
+.m-storymap-container .speed-option[aria-selected="true"]:hover {
   background-color: #234d70 !important;
   color: #ffffff !important;
 }
 
-.speed-option:focus-visible {
+.m-storymap-container .speed-option:focus-visible {
   outline: 2px solid #2c5f8a;
   outline-offset: 1px;
 }
 
 /* ---------- Flecha de scroll ---------- */
-.arrowScroll {
+.m-storymap-container .arrowScroll {
   position: absolute;
   left: 50%;
   bottom: 16px;
@@ -492,7 +492,7 @@
   transform: translateX(-50%);
 }
 
-.arrowScroll svg {
+.m-storymap-container .arrowScroll svg {
   width: 44px;
   height: 44px;
   padding: 8px;
@@ -515,7 +515,7 @@
 }
 
 /* ---------- Índice de capítulos (tarjeta inicial) ---------- */
-#indexContent {
+.m-storymap-container #indexContent {
   width: 100%;
   margin: 0;
   padding-left: 22px;
@@ -523,7 +523,7 @@
   counter-reset: indexContent;
 }
 
-#indexContent li {
+.m-storymap-container #indexContent li {
   position: relative;
   margin: 14px 0;
   padding-left: 8px;
@@ -533,7 +533,7 @@
   color: #2c2c2c;
 }
 
-#indexContent li::before {
+.m-storymap-container #indexContent li::before {
   content: counter(indexContent);
   position: absolute;
   left: -22px;
@@ -550,7 +550,7 @@
   font-weight: 700;
 }
 
-#indexContent li:hover {
+.m-storymap-container #indexContent li:hover {
   cursor: pointer;
   color: #1e3a5f;
   text-decoration: underline;
@@ -577,32 +577,32 @@
     width: initial !important;
   }
 
-  .header_contentStoryMap h2,
-  .header_contentStoryMap #subtitle_contentStoryMap {
+  .m-storymap-container .header_contentStoryMap h2,
+  .m-storymap-container .header_contentStoryMap #subtitle_contentStoryMap {
     font-size: 1.1rem;
   }
 
-  .step {
+  .m-storymap-container .step {
     font-size: 0.9rem;
   }
 }
 
 @media only screen and (max-width: 393px) {
-  .header_contentStoryMap h2,
-  .header_contentStoryMap #subtitle_contentStoryMap {
+  .m-storymap-container .header_contentStoryMap h2,
+  .m-storymap-container .header_contentStoryMap #subtitle_contentStoryMap {
     font-size: 1rem;
   }
 
-  .step {
+  .m-storymap-container .step {
     font-size: 0.8rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .arrowScroll svg,
-  .navPointer .pointerEffect,
-  .navStep .pointerEffect,
-  .step {
+  .m-storymap-container .arrowScroll svg,
+  .m-storymap-container .navPointer .pointerEffect,
+  .m-storymap-container .navStep .pointerEffect,
+  .m-storymap-container .step {
     animation: none;
   }
 }
@@ -649,7 +649,7 @@
    Es lo que hace ext/cambioImpl/cambioImpl.css con su panel.
    ==================================================================== */
 
-.m-areas > div.m-area > div.m-panel > div.m-panel-controls > div {
+.m-areas > div.m-area > div.m-panel.m-plugin-storymap > div.m-panel-controls > div {
   background-color: #fff;
   border-radius: 0;
   box-shadow: none;
@@ -659,7 +659,7 @@
   position: inherit !important;
 }
 
-.m-areas > div.m-area > div.m-panel.opened {
+.m-areas > div.m-area > div.m-panel.m-plugin-storymap.opened {
   background-color: #fdfdfd00 !important;
 }
 
