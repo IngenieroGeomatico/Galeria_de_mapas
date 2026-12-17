@@ -156,12 +156,12 @@ otra forma de recolocar el botón a mano.
 ## 5. Lista de comprobación manual
 
 Marca la casilla cuando hayas probado la **muestra** y el **visualizador real**, y
-anota la fecha. Si algo falla, deja la casilla sin marcar y abre una incidencia con
-la entrada y el error de la consola.
+anota la fecha. Si algo falla, deja la casilla sin marcar y anota el error en la
+sección de esa extensión del apartado 6.
 
 > El nombre del test asociado a cada entrada es `ext/<extensión>`. La colocación
 > en las cuatro esquinas y el aislamiento del CSS se comprueban solos en los
-> apartados 6.3 y 6.4; la casilla manual es para el aspecto y el uso real.
+> apartados 7.3 y 7.4; la casilla manual es para el aspecto y el uso real.
 
 ### 5.1. Capas y formatos
 
@@ -217,9 +217,212 @@ la entrada y el error de la consola.
 
 ---
 
-## 6. Verificación automática
+## 6. Errores encontrados por extensión
 
-### 6.1. Sintaxis de todos los `.js`
+Una sección por cada entrada del catálogo para anotar lo que falle en la muestra, en
+el visualizador real o en el salto a 3D. La tabla del apartado 4 no se toca: aquí
+solo se acumula el histórico de fallos.
+
+Cada error ocupa una línea con este formato:
+
+```text
+- AAAA-MM-DD · dónde · síntoma · mensaje de consola o de red · estado
+```
+
+- **dónde**: `muestra TL`, `muestra BR`, `visor`, `3D`…
+- **síntoma**: lo que se ve (botón fuera de la pantalla, panel vacío, capa que no
+  carga, popup que no cierra…).
+- **consola o red**: el mensaje literal, entre comillas invertidas.
+- **estado**: `abierto`, `corregido` (con el commit entre paréntesis) o `externo`
+  (limitación del servicio, ya documentada en el apartado 8).
+
+Mientras no haya nada anotado, la extensión queda con `- Sin errores registrados.`.
+Al corregir un error no se borra la línea: se cambia el estado a `corregido`, para
+que quede constancia de lo que ya se probó.
+
+### 6.1. Capas y formatos
+
+#### MVTLayer — [muestra](./_comun/showcase.html?ext=MVTLayer) · [mvt](../mapas/tiposDeCapas/capas/mvt/index.html)
+
+- Sin errores registrados.
+
+#### alphanumericLayer — [muestra](./_comun/showcase.html?ext=alphanumericLayer) · [CapaAlfanumerica](../mapas/CapaAlfanumerica/index.html)
+
+- Sin errores registrados.
+
+#### copcLayer — [muestra](./_comun/showcase.html?ext=copcLayer) · [copc](../mapas/tiposDeCapas/capas/copc/index.html)
+
+- Sin errores registrados.
+
+#### flatgeobufLayer — [muestra](./_comun/showcase.html?ext=flatgeobufLayer) · [flatgeobuf](../mapas/tiposDeCapas/capas/flatgeobuf/index.html)
+
+- Sin errores registrados.
+
+#### geoparquetLayer — [muestra](./_comun/showcase.html?ext=geoparquetLayer) · [geoparquet](../mapas/tiposDeCapas/capas/geoparquet/index.html)
+
+- Sin errores registrados.
+
+#### geotiffLayer — [muestra](./_comun/showcase.html?ext=geotiffLayer) · [geotiff](../mapas/tiposDeCapas/capas/geotiff/index.html)
+
+- Sin errores registrados.
+
+#### glbLayer — [muestra](./_comun/showcase.html?ext=glbLayer) · [glb](../mapas/tiposDeCapas/capas/glb/index.html)
+
+- Sin errores registrados.
+
+#### ifcLayer — [muestra](./_comun/showcase.html?ext=ifcLayer) · [ifc](../mapas/tiposDeCapas/capas/ifc/index.html)
+
+- Sin errores registrados.
+
+#### imageLayer — [muestra](./_comun/showcase.html?ext=imageLayer) · [imagen](../mapas/tiposDeCapas/capas/imagen/index.html)
+
+- Sin errores registrados.
+
+#### joinLayer — [muestra](./_comun/showcase.html?ext=joinLayer)
+
+- Sin errores registrados.
+
+#### layergroup_cesium — [muestra](./_comun/showcase.html?ext=layergroup_cesium) · [layergroup](../mapas/tiposDeCapas/capas/layergroup/index.html)
+
+- Sin errores registrados.
+
+#### maplibreLayer — [muestra](./_comun/showcase.html?ext=maplibreLayer) · [maplibre](../mapas/tiposDeCapas/capas/maplibre/index.html)
+
+- Sin errores registrados.
+
+#### mbtilesLayer — [muestra](./_comun/showcase.html?ext=mbtilesLayer) · [mbtiles](../mapas/tiposDeCapas/capas/mbtiles/index.html)
+
+- Sin errores registrados.
+
+#### pmtilesLayer — [muestra](./_comun/showcase.html?ext=pmtilesLayer) · [pmtiles](../mapas/tiposDeCapas/capas/pmtiles/index.html)
+
+- Sin errores registrados.
+
+### 6.2. Plugins de herramienta
+
+#### attribution — [muestra](./_comun/showcase.html?ext=attribution) · [LucesdeBohemia](../mapas/LucesdeBohemia/index.html)
+
+- Sin errores registrados.
+
+#### bigqueryLayer — [muestra](./_comun/showcase.html?ext=bigqueryLayer) · [BigQuery](../mapas/BigQuery/index.html)
+
+- Sin errores registrados.
+
+#### cambioImpl — [muestra](./_comun/showcase.html?ext=cambioImpl) · [Visualizador](../mapas/Visualizador/index.html)
+
+- Sin errores registrados.
+
+#### catalogo — [muestra](./_comun/showcase.html?ext=catalogo) · [Visualizador2](../mapas/Visualizador2/index.html)
+
+- Sin errores registrados.
+
+#### comparacionVistas — [muestra](./_comun/showcase.html?ext=comparacionVistas) · [comparacionVistas](../mapas/comparacionVistas/index.html)
+
+- Sin errores registrados.
+
+#### controlClampToGroundLayers — [muestra](./_comun/showcase.html?ext=controlClampToGroundLayers) · [constelaciones](../mapas/constelaciones/index.html)
+
+- Sin errores registrados.
+
+#### controlLocation — [muestra](./_comun/showcase.html?ext=controlLocation) · [CaminoDeLosFaros/etapa_1](../mapas/CaminoDeLosFaros/etapas/etapa_1/index.html)
+
+- Sin errores registrados.
+
+#### controlRotate — [muestra](./_comun/showcase.html?ext=controlRotate) · [CaminoDeLosFaros/etapa_1](../mapas/CaminoDeLosFaros/etapas/etapa_1/index.html)
+
+- Sin errores registrados.
+
+#### estereoscopia — [muestra](./_comun/showcase.html?ext=estereoscopia) · [estereoscopia](../mapas/estereoscopia/index.html)
+
+- Sin errores registrados.
+
+#### geoprocesos — [muestra](./_comun/showcase.html?ext=geoprocesos) · [Geoprocesos](../mapas/Geoprocesos/index.html)
+
+- Sin errores registrados.
+
+#### georrefTeselas — [muestra](./_comun/showcase.html?ext=georrefTeselas) · [georrefGrids](../mapas/georrefGrids/index.html)
+
+- Sin errores registrados.
+
+#### ineLayer — [muestra](./_comun/showcase.html?ext=ineLayer)
+
+- Sin errores registrados.
+
+#### information — [muestra](./_comun/showcase.html?ext=information) · [wms](../mapas/tiposDeCapas/capas/wms/index.html)
+
+- Sin errores registrados.
+
+#### leyenda — [muestra](./_comun/showcase.html?ext=leyenda)
+
+- Sin errores registrados.
+
+#### madridOpenDataLayer — [muestra](./_comun/showcase.html?ext=madridOpenDataLayer)
+
+- Sin errores registrados.
+
+#### mapInfo — [muestra](./_comun/showcase.html?ext=mapInfo) · [Visualizador](../mapas/Visualizador/index.html)
+
+- Sin errores registrados.
+
+#### modal — [muestra](./_comun/showcase.html?ext=modal) · [PuntosHistoricosMadrid](../mapas/PuntosHistoricosMadrid/index.html)
+
+- Sin errores registrados.
+
+#### plantilla_plugin — [muestra](./_comun/showcase.html?ext=plantilla_plugin)
+
+- Sin errores registrados.
+
+#### plantilla_supraplugin — [muestra](./_comun/showcase.html?ext=plantilla_supraplugin) · [plantilla_supra](../mapas/plantilla_supra/index.html)
+
+- Sin errores registrados.
+
+#### selectorCapas — [muestra](./_comun/showcase.html?ext=selectorCapas) · [Visualizador2](../mapas/Visualizador2/index.html)
+
+- Sin errores registrados.
+
+#### storymap — [muestra](./_comun/showcase.html?ext=storymap) · [LucesdeBohemia](../mapas/LucesdeBohemia/index.html)
+
+- Sin errores registrados.
+
+#### supraplugin — [muestra](./_comun/showcase.html?ext=supraplugin) · [plantilla_supra](../mapas/plantilla_supra/index.html)
+
+- Sin errores registrados.
+
+#### upgradeLibs — [muestra](./_comun/showcase.html?ext=upgradeLibs)
+
+- Sin errores registrados.
+
+#### vueloFotogrametrico — [muestra](./_comun/showcase.html?ext=vueloFotogrametrico) · [vueloFotogrametrico](../mapas/vueloFotogrametrico/index.html)
+
+- Sin errores registrados.
+
+### 6.3. Utilidades y parches
+
+#### dashboard — [muestra](./_comun/showcase.html?ext=dashboard)
+
+- Sin errores registrados.
+
+#### getWMC_cesium — [muestra](./_comun/showcase.html?ext=getWMC_cesium)
+
+- Sin errores registrados.
+
+#### graphic — [muestra](./_comun/showcase.html?ext=graphic)
+
+- Sin errores registrados.
+
+#### pluginBase — [muestra](./_comun/showcase.html?ext=pluginBase)
+
+- Sin errores registrados.
+
+#### quicklayers_cesium — [muestra](./_comun/showcase.html?ext=quicklayers_cesium)
+
+- Sin errores registrados.
+
+---
+
+## 7. Verificación automática
+
+### 7.1. Sintaxis de todos los `.js`
 
 ```powershell
 npm run check
@@ -227,7 +430,7 @@ npm run check
 
 Debe terminar con `151/151 ficheros OK` (o el total vigente) y código de salida `0`.
 
-### 6.2. Un test por extensión (obligatorio)
+### 7.2. Un test por extensión (obligatorio)
 
 Con el servidor en el 8765 levantado:
 
@@ -255,9 +458,9 @@ manual siguen cubriendo exactamente las mismas entradas.
 
 `tests/plugins.spec.js` sigue siendo la batería complementaria de plugins: cambio
 de colores y salto a 3D. La colocación en las cuatro esquinas se comprueba en
-`tests/posiciones.spec.js` (apartado 6.3).
+`tests/posiciones.spec.js` (apartado 7.3).
 
-### 6.3. Las cuatro esquinas de cada plugin con botón
+### 7.3. Las cuatro esquinas de cada plugin con botón
 
 ```powershell
 npx playwright test tests/posiciones.spec.js
@@ -282,7 +485,7 @@ parches, banda de `areaControls` y barra del `supraplugin`). Un test final compa
 las carpetas de `ext/` con esa clasificación: si se añade una extensión nueva sin
 clasificarla, falla y obliga a decidir si tiene botón o no.
 
-### 6.4. Nombres de CSS e imports (aislamiento)
+### 7.4. Nombres de CSS e imports (aislamiento)
 
 ```powershell
 npx playwright test tests/estilos.spec.js
@@ -322,17 +525,17 @@ Dos IDs se aceptan aunque no lleven prefijo de plugin porque los crea el
 visualizador anfitrión (`mapas/*/js/mapa.js`) y son su contrato con la extensión:
 `#controlToast` y `#cargaSVG` (allowlist `IDS_PERMITIDOS` en el test).
 
-### 6.5. Pasada manual recomendada
+### 7.5. Pasada manual recomendada
 
 1. Abrir el catálogo y hacer clic en cada tarjeta.
 2. Comprobar los cinco puntos del checklist de la sección 3.
 3. Abrir el visualizador real de la columna correspondiente y repetir el punto 2.
 4. Marcar la casilla de la sección 5 y anotar la fecha. Si algo falla, dejarla sin
-   marcar y anotar la entrada y el error de la consola.
+   marcar y anotar el error en la sección de esa extensión (apartado 6).
 
 ---
 
-## 7. Limitaciones conocidas (no son fallos de la extensión)
+## 8. Limitaciones conocidas (no son fallos de la extensión)
 
 | Aviso | Entrada | Motivo |
 |---|---|---|
@@ -347,7 +550,7 @@ visualizador anfitrión (`mapas/*/js/mapa.js`) y son su contrato con la extensi�
 
 ---
 
-## 8. Extensiones fuera del catálogo (ocultas a propósito)
+## 9. Extensiones fuera del catálogo (ocultas a propósito)
 
 No deben volver a añadirse sin una decisión explícita:
 
@@ -360,7 +563,7 @@ No deben volver a añadirse sin una decisión explícita:
 
 ---
 
-## 9. Notas de mantenimiento
+## 10. Notas de mantenimiento
 
 - `ext/_comun/showcase.js` es el arnés común: carga `<ext>/<ext>.js` y
   `<ext>/<ext>.css` por convención. Las excepciones (fichero renombrado, varios
@@ -371,11 +574,12 @@ No deben volver a añadirse sin una decisión explícita:
   tomarse como fallo: se documenta en la tabla de limitaciones.
 - Al añadir una extensión nueva: crear la carpeta, el `<ext>.js`, su README, la
   entrada en `ext/index.html`, una fila en esta tabla, una casilla en la sección 5,
-  una entrada en `EXTENSIONES` de `tests/extensiones.spec.js` y una clasificación
-  (con botón + esquinas, o motivo) en `tests/posiciones.spec.js`.
+  una sección de errores en el apartado 6, una entrada en `EXTENSIONES` de
+  `tests/extensiones.spec.js` y una clasificación (con botón + esquinas, o motivo)
+  en `tests/posiciones.spec.js`.
 - El CSS nuevo de una extensión: prefijo propio (`g-`, `m-`, `cam-`, `fph-`…) o
   encapsulado en el contenedor del plugin, y sin selectores de elemento. Antes de
-  dar el cambio por bueno, `npm run test:estilos` (apartado 6.4).
+  dar el cambio por bueno, `npm run test:estilos` (apartado 7.4).
 - Si un test falla solo por un servicio externo, no se silencia en global: se añade
   la expresión regular concreta en el campo `permitidos` de esa extensión y se
-  documenta el motivo en la sección 7.
+  documenta el motivo en la sección 8.
