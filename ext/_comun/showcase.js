@@ -50,6 +50,7 @@
   let map = null;
   let codigoEjemplo = '';
   let autoCargado = false;
+  let mapaYaCreado = false;
   let ejemploResuelto = false;
   let anadirPluginAutomatico = null;
 
@@ -711,6 +712,13 @@
 
     window.mapajs = map;
     log('Mapa creado.');
+
+    // Al cambiar 2D/3D, cambioImpl vuelve a llamar a `window.mapa` con un mapa
+    // nuevo. El ejemplo tiene que ejecutarse otra vez sobre ese mapa: si no,
+    // las capas del ejemplo (MVT, etc.) no se crean y la vista se queda sin
+    // ellas hasta pulsar "Reconstruir".
+    if (mapaYaCreado) autoCargado = false;
+    mapaYaCreado = true;
 
     // Plugins comunes (selector de capas base, cambio 2D/3D, layerSwitcher, mapInfo, information).
     // Si la extensión bajo prueba es una de ellas, NO se añade aquí: la

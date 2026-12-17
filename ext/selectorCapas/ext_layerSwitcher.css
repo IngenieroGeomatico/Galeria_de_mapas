@@ -43,11 +43,9 @@
 }
 
 
-.m-areas>div.m-area>div.m-panel.opened .g-cartografia-flecha-izquierda {
-  position: absolute !important;
-  right: -64px !important;
-
-  /* La flechita desplegada coincide con el color del icono activo (color3). */
+.m-areas>div.m-area>div.m-panel.g-herramienta_selectorCapa.opened .g-cartografia-flecha-izquierda {
+  /* La posición del botón abierto la da `.g-panel-lateral` de pluginBase.css;
+     aquí solo se fijan color y fondo, sin sacarlo de la caja del panel. */
   color: var(--g-plugin-icon-color-active, #71a7d3) !important;
   background-color: #fff !important;
 }
@@ -129,6 +127,18 @@
   background-color: var(--g-plugin-bg-color-active, #ffffff) !important;
   color: var(--g-plugin-border-color-active, #71A7D3) !important;
   border-color: var(--g-plugin-border-color-active, #71A7D3) !important;
+}
+
+/* Panel abierto: es una caja transparente de 40x40 que solo sostiene el botón.
+   Sin quitar la sombra que la API pone al `.m-panel`, el halo de esa caja
+   transparente asoma por detrás del botón de flecha y parece un borde
+   transparente. Mismo tratamiento que `g-herramienta_baseLayer`. */
+.m-areas>div.m-area>div.m-panel.g-herramienta_selectorCapa.opened {
+  background-color: transparent !important;
+}
+.m-areas>div.m-area>div.m-panel.g-herramienta_selectorCapa,
+.m-panel.g-herramienta_selectorCapa>button {
+  box-shadow: none;
 }
 
 

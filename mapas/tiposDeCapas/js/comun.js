@@ -49,6 +49,21 @@ const URL_BBOX_FEATURES = (function () {
   return '../../../../ext/bboxFeatures/bboxFeatures.js';
 })();
 
+/**
+ * URL de la carpeta `img/` hermana de este fichero (`mapas/tiposDeCapas/img`).
+ * Las miniaturas de las capas base se resuelven contra la ubicación de este
+ * script y no contra la pagina: asi la muestra comun (`ext/_comun/showcase.html`)
+ * y cualquier visor que lo cargue desde otra profundidad ven las imagenes.
+ * @type {string}
+ */
+const URL_IMG_TIPOS = (function () {
+  try {
+    const propio = document.currentScript && document.currentScript.src;
+    if (propio) return new URL('../img/', propio).href;
+  } catch (e) { /* sigue abajo */ }
+  return '../../img/';
+})();
+
 let promesaBboxFeatures = null;
 
 /**
@@ -101,8 +116,9 @@ function cargarBboxFeatures() {
  * capas" y no se pinta nada). Con la fabrica, en 3D el grupo se crea con la
  * clase funcional de ext/layergroup_cesium.
  *
- * `imgPreview` es una URL relativa al DOCUMENTO (la resuelve el <img> del
- * panel), por eso sube dos niveles hasta la carpeta img/ de tiposDeCapas.
+ * `imgPreview` se resuelve con `URL_IMG_TIPOS` (relativa a este script, no al
+ * documento), de modo que las miniaturas se ven igual desde la pagina de una
+ * capa, desde `ext/_comun/showcase.html` o desde cualquier otra profundidad.
  *
  * Las capas base se crean como instancias (no con QUICK*) y su `name` lleva el
  * prefijo `__base_`: en la build de Cesium, `getTMS` filtra por `type`, `url`
@@ -210,13 +226,13 @@ function crearCapasBaseTipos() {
     {
       id: 'mapa',
       title: 'Callejero',
-      imgPreview: '../../img/IGNBase.jpg',
+      imgPreview: URL_IMG_TIPOS + 'IGNBase.jpg',
       layers: [capaTmsBase('IGNBaseTodo', 'IGNBaseTodo', 17, true)],
     },
     {
       id: 'imagen',
       title: 'Imagen',
-      imgPreview: '../../img/imagen.jpg',
+      imgPreview: URL_IMG_TIPOS + 'imagen.jpg',
       layers: [fueraDelSelector(new IDEE.layer.TMS({
         url: TMS_PNOA_URL,
         name: '__base_PNOA_MA',
@@ -231,7 +247,7 @@ function crearCapasBaseTipos() {
     {
       id: 'hibrido',
       title: 'Hibrido',
-      imgPreview: '../../img/hibrido.jpg',
+      imgPreview: URL_IMG_TIPOS + 'hibrido.jpg',
       layers: [capaGrupoHibrido()],
     },
   ];
