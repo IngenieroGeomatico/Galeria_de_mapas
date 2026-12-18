@@ -2254,7 +2254,7 @@
    Es lo que hace ext/cambioImpl/cambioImpl.css con su panel.
    ==================================================================== */
 
-.m-areas > div.m-area > div.m-panel > div.m-panel-controls > div {
+.m-areas > div.m-area > div.m-panel.g-herramienta_selectorCapa > div.m-panel-controls > div {
   background-color: #fff;
   border-radius: 0;
   box-shadow: none;
@@ -2264,7 +2264,7 @@
   position: inherit !important;
 }
 
-.m-areas > div.m-area > div.m-panel.opened {
+.m-areas > div.m-area > div.m-panel.g-herramienta_selectorCapa.opened {
   background-color: #fdfdfd00 !important;
 }
 
@@ -2327,14 +2327,14 @@
    la API redondea las esquinas del lado del float, pero el bot�n de plegado
    est� en el borde opuesto, as� que se invierte para que coincida con el
    contorno del panel. */
-.m-areas > .m-area > .m-panel > button.m-panel-btn.g-cartografia-flecha-izquierda {
+.m-areas > .m-area > .m-panel.g-herramienta_selectorCapa > button.m-panel-btn.g-cartografia-flecha-izquierda {
   border-bottom-right-radius: 0 !important;
   border-top-right-radius: 0 !important;
   border-bottom-left-radius: 4px !important;
   border-top-left-radius: 4px !important;
 }
 
-.m-areas > .m-area > .m-panel > button.m-panel-btn.g-cartografia-flecha-derecha {
+.m-areas > .m-area > .m-panel.g-herramienta_selectorCapa > button.m-panel-btn.g-cartografia-flecha-derecha {
   border-bottom-left-radius: 0 !important;
   border-top-left-radius: 0 !important;
   border-bottom-right-radius: 4px !important;

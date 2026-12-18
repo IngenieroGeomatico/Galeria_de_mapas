@@ -244,9 +244,9 @@ que quede constancia de lo que ya se probó.
 
 #### MVTLayer — [muestra](./_comun/showcase.html?ext=MVTLayer) · [mvt](../mapas/tiposDeCapas/capas/mvt/index.html)
 
-- 2026-12-17 · muestra MVTLayer, 3D (cambioImpl) · Al pasar a 3D con la extensión cambioImpl, no se muestra el servicio 3DTile, a no ser que le de a reconstruir · consola: sin errores; la capa del ejemplo no se volvía a ejecutar en el mapa nuevo hasta pulsar Reconstruir · corregido (cea8af0)
-- 2026-12-17 · muestra MVTLayer y visor mvt, selector de capas · La extensión de selector de capa, tiene errores de CSS, no se muestra como el resto, sobre todo en m-panel-btn g-cartografia-flecha-izquierda que se muestra como con un borde transparente · consola: sin errores; medido: el panel abierto transparente conservaba la sombra de la API y la regla de la flecha no estaba limitada al plugin · corregido (cea8af0)
-- 2026-12-17 · muestra MVTLayer, selector de capas base · las imágenes de las capas base en la extensión del selector de capa base no se ven · red: 404 en `../../img/IGNBase.jpg` (naturalWidth 0) · corregido (cea8af0)
+- [x] 2026-12-17 · muestra MVTLayer, 3D (cambioImpl) · Al pasar a 3D con la extensión cambioImpl, no se muestra el servicio 3DTile, a no ser que le de a reconstruir · consola: sin errores; la capa del ejemplo no se volvía a ejecutar en el mapa nuevo hasta pulsar Reconstruir · corregido (cea8af0)
+- [x] 2026-12-17 · muestra MVTLayer y visor mvt, selector de capas · La extensión de selector de capa, tiene errores de CSS, no se muestra como el resto, sobre todo en m-panel-btn g-cartografia-flecha-izquierda que se muestra como con un borde transparente · consola: sin errores; medido: el panel abierto transparente conservaba la sombra de la API y la regla de la flecha no estaba limitada al plugin · corregido (cea8af0)
+- [x] 2026-12-17 · muestra MVTLayer, selector de capas base · las imágenes de las capas base en la extensión del selector de capa base no se ven · red: 404 en `../../img/IGNBase.jpg` (naturalWidth 0) · corregido (cea8af0)
 
 #### alphanumericLayer — [muestra](./_comun/showcase.html?ext=alphanumericLayer) · [CapaAlfanumerica](../mapas/CapaAlfanumerica/index.html)
 
@@ -332,7 +332,7 @@ que quede constancia de lo que ya se probó.
 
 #### controlRotate — [muestra](./_comun/showcase.html?ext=controlRotate) · [CaminoDeLosFaros/etapa_1](../mapas/CaminoDeLosFaros/etapas/etapa_1/index.html)
 
-- Sin errores registrados.
+- 2026-12-18 · muestra controlRotate, botón/panel · El botón se veía como un cuadrado blanco por fuga de CSS global desde `ext_layerSwitcher.css` (`.m-panel-controls > div` y `.m-panel.opened` sin scope de plugin) · consola: sin errores; medido: reglas globales del selector de capas aplicaban fondo blanco a los divs internos de cualquier panel · corregido
 
 #### estereoscopia — [muestra](./_comun/showcase.html?ext=estereoscopia) · [estereoscopia](../mapas/estereoscopia/index.html)
 
