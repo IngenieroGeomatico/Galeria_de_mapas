@@ -989,14 +989,20 @@ class miPlugin_layerSwitcher {
         try {
           if (typeof capa.getOpacity === 'function') opacidadActual = Number(capa.getOpacity());
         } catch (e) { /* capa sin opacidad */ }
+        if (opacidadActual === undefined && typeof capa.__ls_opacity === 'number') opacidadActual = Number(capa.__ls_opacity);
         const opacidadDistinta = typeof estadoCapa.opacity === 'number'
           && (!isFinite(opacidadActual) || Math.abs(opacidadActual - estadoCapa.opacity) > 0.001);
-        if (opacidadDistinta && typeof capa.setOpacity === 'function') {
+        const puedeAplicarOpacidad = typeof capa.setOpacity === 'function'
+          || (typeof esCapaTiles3D === 'function' && esCapaTiles3D(capa))
+          || typeof capa.__ls_opacity === 'number';
+        if (opacidadDistinta && puedeAplicarOpacidad) {
           try {
             const pct = Math.max(0, Math.min(100, Math.round((1 - estadoCapa.opacity) * 100)));
             if (typeof window.setLayerOpacity === 'function' && capa.idLayer) {
               window.setLayerOpacity(capa.idLayer, pct);
-            } else {
+            } else if (typeof setOpacidadCapa === 'function') {
+              setOpacidadCapa(capa, estadoCapa.opacity);
+            } else if (typeof capa.setOpacity === 'function') {
               capa.setOpacity(estadoCapa.opacity);
             }
           } catch (e) { /* capa sin opacidad */ }
@@ -1879,7 +1885,14 @@ class miPlugin_layerSwitcher {
       // Transparencia actual en % (100 = totalmente transparente).
       // La API usa opacidad 0..1, asi que transparencia = (1 - opacity).
       let opacity = 1;
-      try { if (layer.getOpacity !== undefined) opacity = layer.getOpacity() || 0; } catch (e) { /* ignorar */ }
+      try {
+        if (typeof layer.__ls_opacity === 'number') {
+          opacity = layer.__ls_opacity;
+        } else if (typeof layer.getOpacity === 'function') {
+          const op = Number(layer.getOpacity());
+          opacity = isFinite(op) ? op : 1;
+        }
+      } catch (e) { /* ignorar */ }
       const transpPct = Math.round((1 - opacity) * 100);
       const optionsOpen = self._optionsOpen === index;
       // Solo las capas VECTORIALES y las de DATOS (alfanuméricas) tienen
@@ -4535,17 +4548,107 @@ class miPlugin_layerSwitcher {
       }
     }
 
+    // ── Opacidad para capas 3D Tiles (Cesium) ──────────────────────────
+    // Las capas Tiles3D de la API no siempre exponen setOpacity/getOpacity
+    // en la fachada. En ese caso aplicamos la opacidad directamente sobre el
+    // Cesium3DTileset subyacente mediante un Cesium3DTileStyle.
+    function esCapaTiles3D(layer) {
+      try {
+        const t = (layer && typeof layer.getType === 'function') ? layer.getType() : (layer && layer.type);
+        return t === 'Tiles3D' || t === 'Tileset3D' || t === '3DTiles';
+      } catch (e) { return false; }
+    }
+
+    function getCesiumTilesetDeCapa(layer) {
+      try {
+        const impl = layer && typeof layer.getImpl === 'function' ? layer.getImpl() : null;
+        if (!impl) return null;
+        const candidatos = [
+          impl.cesiumLayer, impl.cesiumLayer_, impl.tileset_, impl.tileset,
+          impl._tileset, impl.model, impl.cesiumObject_, impl.cesiumObject,
+        ];
+        for (let i = 0; i < candidatos.length; i++) {
+          const c = candidatos[i];
+          if (c && typeof c === 'object' && (typeof c.style !== 'undefined' || typeof c.show !== 'undefined')) {
+            return c;
+          }
+        }
+        // Fallback: buscar un objeto tipo Cesium3DTileset en las propiedades del impl
+        const keys = Object.keys(impl);
+        for (let i = 0; i < keys.length; i++) {
+          const c = impl[keys[i]];
+          if (c && typeof c === 'object' && typeof c.style !== 'undefined'
+            && (typeof c.tileVisible !== 'undefined' || typeof c.root !== 'undefined' || typeof c.readyPromise !== 'undefined')) {
+            return c;
+          }
+        }
+        return null;
+      } catch (e) { return null; }
+    }
+
+    function getOpacidadCapa(layer) {
+      try {
+        if (layer && typeof layer.getOpacity === 'function') return Number(layer.getOpacity());
+      } catch (e) { /* ignorar */ }
+      if (layer && typeof layer.__ls_opacity === 'number') return layer.__ls_opacity;
+      return undefined;
+    }
+
+    function aplicarOpacidadTiles3D(layer, opacity) {
+      const tileset = getCesiumTilesetDeCapa(layer);
+      const Cesium = window.Cesium;
+      if (!tileset || !Cesium) return false;
+      try {
+        if (Cesium.Cesium3DTileStyle) {
+          tileset.style = new Cesium.Cesium3DTileStyle({
+            color: 'color() * rgba(255, 255, 255, ' + opacity + ')',
+          });
+        }
+        if (layer) layer.__ls_opacity = opacity;
+        // Forzar repintado de la escena Cesium
+        const map = (layer && (layer.map || layer.map_))
+          || (layer && typeof layer.getImpl === 'function' && layer.getImpl() && layer.getImpl().map_);
+        const viewer = map && typeof map.getMapImpl === 'function' ? map.getMapImpl() : null;
+        const scene = viewer && (viewer.scene || (viewer.cesiumWidget && viewer.cesiumWidget.scene));
+        if (scene && typeof scene.requestRender === 'function') scene.requestRender();
+        return true;
+      } catch (e) {
+        console.warn('[selectorCapas] No se pudo aplicar opacidad a la capa 3D Tiles:', e);
+        return false;
+      }
+    }
+
+    function setOpacidadCapa(layer, opacity) {
+      if (!layer) return false;
+      if (typeof layer.setOpacity === 'function') {
+        layer.setOpacity(opacity);
+        // Algunas capas 3D exponen setOpacity pero no aplican el estilo al tileset;
+        // si es Tiles3D reforzamos con el estilo Cesium.
+        if (esCapaTiles3D(layer)) {
+          aplicarOpacidadTiles3D(layer, opacity);
+        }
+        return true;
+      }
+      if (esCapaTiles3D(layer) || getCesiumTilesetDeCapa(layer)) {
+        return aplicarOpacidadTiles3D(layer, opacity);
+      }
+      return false;
+    }
+
     // ── Slider de transparencia ─────────────────────────────────────────
     // transpPct es 0..100 (0 = opaco, 100 = totalmente transparente). La API
     // usa opacidad 0..1, asi que transladamos: opacity = 1 - transp/100.
     window.setLayerOpacity = function (index, transpPct, sliderEl) {
       const layer = findLayerById(index);
       const pct = Math.max(0, Math.min(100, Number(transpPct) || 0));
-      if (layer && layer.setOpacity) {
-        layer.setOpacity(1 - pct / 100);
-        // En Cesium la API deja el material nuevo en la entidad pero la
-        // primitiva de suelo no se reconstruye (ver reconstruirEntidadesCesio).
-        reconstruirEntidadesCesioDiferido(layer);
+      if (layer) {
+        const opacity = 1 - pct / 100;
+        const aplicada = setOpacidadCapa(layer, opacity);
+        if (aplicada) {
+          // En Cesium la API deja el material nuevo en la entidad pero la
+          // primitiva de suelo no se reconstruye (ver reconstruirEntidadesCesio).
+          reconstruirEntidadesCesioDiferido(layer);
+        }
       }
       // Actualiza solo el texto del valor y el relleno del track del slider,
       // sin re-render (re-renderizar perderia el foco mientras se arrastra).
