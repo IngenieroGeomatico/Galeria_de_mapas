@@ -378,7 +378,11 @@ que quede constancia de lo que ya se probó.
 
 - Sin errores registrados.
 
-#### selectorCapas — [muestra](./_comun/showcase.html?ext=selectorCapas) · [Visualizador2](../mapas/Visualizador2/index.html)
+#### selectorCapas (capas base) — [muestra](./_comun/showcase.html?ext=selectorCapas) · [Visualizador2](../mapas/Visualizador2/index.html)
+
+- Sin errores registrados.
+
+#### selectorCapas (capas superpuestas) — [muestra](./_comun/showcase.html?ext=selectorCapas) · [Visualizador2](../mapas/Visualizador2/index.html)
 
 - Sin errores registrados.
 
