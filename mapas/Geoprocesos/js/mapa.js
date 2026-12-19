@@ -63,8 +63,8 @@ function mapa() {
 
   // GeoTIFF en 3D: la pestaña Ráster añade capas IDEE.layer.GeoTIFF y el
   // bundle de Cesium no trae su implementación. En 2D no hace nada.
-  if (M.plugin.miPlugin_geotiffLayer) {
-    mapajs.addPlugin(new M.plugin.miPlugin_geotiffLayer());
+  if (window.geotiffLayer && typeof window.geotiffLayer.instalar === 'function') {
+    window.geotiffLayer.instalar();
   }
 
   mapajs.addPlugin(new M.plugin.miPlugin_baseLayer({ rows: 1 }));

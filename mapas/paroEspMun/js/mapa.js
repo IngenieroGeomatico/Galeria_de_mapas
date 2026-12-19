@@ -116,9 +116,11 @@ function mapa() {
   mapajs.addPlugin(new IDEE.plugin.miPlugin_baseLayer({ rows: 1 }));
   mapajs.addPlugin(new IDEE.plugin.miPlugin_layerSwitcher());
 
-  // Da soporte 3D a IDEE.layer.MVT. En 2D no hace nada (la API ya trae esa
-  // implementación); en 3D registra la de Cesium, que es la que falta.
-  mapajs.addPlugin(new IDEE.plugin.miPlugin_MVTLayer());
+  // Da soporte 3D a IDEE.layer.MVT. La extension se instala al cargarse; se
+  // vuelve a pedir aqui por si el cambio 2D/3D recargo el bundle.
+  if (window.mvtLayer && typeof window.mvtLayer.instalar === 'function') {
+    window.mvtLayer.instalar();
+  }
 
   const es3D = Boolean(IDEE.impl && IDEE.impl.cesium);
 

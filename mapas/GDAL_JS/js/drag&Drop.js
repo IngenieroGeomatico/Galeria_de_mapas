@@ -322,8 +322,8 @@
               // IDEE.layer.GeoTIFF(...)` sigue siendo la del bundle, que lanza.
               // Medido: con la espera la capa aparece siempre; sin ella, unas
               // veces sí y otras no.
-              if (typeof window.geotiffLayerCuandoInstalado === 'function') {
-                await window.geotiffLayerCuandoInstalado();
+              if (window.geotiffLayer && typeof window.geotiffLayer.cuandoInstalado === 'function') {
+                await window.geotiffLayer.cuandoInstalado();
               }
               const layers = (typeof m.getLayers === 'function') ? (await m.getLayers() || []) : [];
               const existe = layers.some((l) => l && (l.name === item.name || l.legend === item.legend));

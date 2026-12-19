@@ -106,9 +106,9 @@ function urlDeIcono(icono) {
  *     bundle deja su modulo de implementacion vacio). Parche de arranque, porque
  *     las capas MapLibre pueden crearse dentro de `mapa()`.
  *   - `geotiffLayer` y `MVTLayer`: fachada + impl de `IDEE.layer.GeoTIFF` y
- *     `IDEE.layer.MVT` para Cesium. Estos SI son plugins (miPlugin_...): se
- *     anaden al mapa nuevo despues de crearlo, si el visualizador no los ha
- *     anadido ya.
+ *     `IDEE.layer.MVT` para Cesium. Como el resto de extensiones de capa, se
+ *     instalan solas al cargarse y se reinstalan cuando este plugin recarga el
+ *     bundle.
  *
  * `plugin` es el nombre con el que la extension se registra en `IDEE.plugin`;
  * las que no lo llevan no se anaden al mapa, se instalan solas al cargarse.
@@ -118,8 +118,8 @@ const EXTENSIONES_CAPAS_3D = [
     { ruta: 'layergroup_cesium/layergroup_cesium.js' },
     { ruta: 'quicklayers_cesium/quicklayers_cesium.js' },
     { ruta: 'maplibreLayer/maplibreLayer.js' },
-    { ruta: 'geotiffLayer/geotiffLayer.js', plugin: 'miPlugin_geotiffLayer' },
-    { ruta: 'MVTLayer/MVTLayer.js', plugin: 'miPlugin_MVTLayer' },
+    { ruta: 'geotiffLayer/geotiffLayer.js' },
+    { ruta: 'MVTLayer/MVTLayer.js' },
     // Capas de ext/ que la API no trae: fachadas que se instalan solas y se
     // reinstalan cuando este plugin recarga el bundle. Las usa el catalogo
     // (EXTENSIONES_FORMATO en ext/catalogo/catalogo.js) y cualquier

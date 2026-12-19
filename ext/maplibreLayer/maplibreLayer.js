@@ -250,6 +250,8 @@
 (function () {
   'use strict';
 
+  var VERSION = '1.0.0';
+
   /* ------------------------------------------------------------------ *
    * La librería
    * ------------------------------------------------------------------ */
@@ -3241,13 +3243,25 @@
     return null;
   }
 
-  function aplicarParche() {
+  /**
+   * Instala (o reinstala) la fachada de `IDEE.layer.MapLibre` sobre el bundle
+   * activo.
+   *
+   * En 2D parchea la implementación de OpenLayers (reproyección) y deja la
+   * clase del bundle intacta. En Cesium sustituye la clase del bundle (que deja
+   * la implementación como módulo vacío) por una fachada propia y parchea la
+   * implementación del mapa para que sepa enrutar una capa `MapLibre`.
+   *
+   * @returns {boolean} Si ya está lista en la implementación activa.
+   */
+  function instalar() {
     const IDEE = window.IDEE || window.M;
     if (!IDEE) return false;
 
     // 2D: la capa de OpenLayers existe en la build de OpenLayers.
     if (IDEE.impl && IDEE.impl.layer && IDEE.impl.layer.MapLibre) {
-      parchearMapLibreOL(IDEE);
+      const parcheada2D = parchearMapLibreOL(IDEE);
+      if (!(IDEE.impl && IDEE.impl.cesium)) return parcheada2D;
     }
 
     const IDEE3D = apiCesium();
@@ -3279,17 +3293,70 @@
     return IDEE3D.layer.MapLibre === fachadaInstalada;
   }
 
-  aplicarParche();
-  setInterval(aplicarParche, 10);
+  /**
+   * Espera a que la fachada de `IDEE.layer.MapLibre` esté instalada.
+   *
+   * Hace falta porque el bundle de Cesium sustituye `window.IDEE` al terminar
+   * de cargar y hay que volver a ponerla. En 2D resuelve de inmediato.
+   *
+   * @param {number} [timeout=5000] Tope de seguridad, en milisegundos.
+   * @returns {Promise<boolean>} `true` si quedó instalada.
+   */
+  function cuandoInstalado(timeout) {
+    const tope = typeof timeout === 'number' ? timeout : 5000;
+    return new Promise(function (resolve) {
+      const inicio = Date.now();
+      (function comprobar() {
+        if (instalar()) return resolve(true);
+        if (Date.now() - inicio >= tope) return resolve(false);
+        setTimeout(comprobar, 25);
+      })();
+    });
+  }
+
+  /**
+   * Crea una capa MapLibre sin añadirla al mapa.
+   * @param {string} url URL del style.json.
+   * @param {Object} [opts]
+   * @returns {Object}
+   */
+  function crearCapa(url, opts) {
+    opts = opts || {};
+    instalar();
+    const IDEE = window.IDEE || window.M;
+    if (!IDEE || !IDEE.layer || typeof IDEE.layer.MapLibre !== 'function') {
+      throw new Error('maplibreLayer: IDEE.layer.MapLibre no esta instalada');
+    }
+    const params = Object.assign({}, opts, { url: url });
+    const estilo = params.style;
+    delete params.style;
+    return new IDEE.layer.MapLibre(params, estilo ? { style: estilo } : {});
+  }
+
+  /**
+   * Crea la capa y la añade al mapa.
+   * @param {Object} mapa
+   * @param {string} url
+   * @param {Object} [opts]
+   * @returns {Object}
+   */
+  function anadirCapa(mapa, url, opts) {
+    const capa = crearCapa(url, opts);
+    if (mapa && typeof mapa.addLayers === 'function') mapa.addLayers(capa);
+    return capa;
+  }
+
+  instalar();
+  setInterval(instalar, 10);
 
   // Detección del cambio de build: el plugin 2D/3D reemplaza el <script> de la
   // build y, cuando termina de ejecutarse, `window.IDEE` ya es la nueva. Aplicar
   // aquí elimina la carrera con la re-ejecución de `mapa()`.
-  if (document.addEventListener) {
+  if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('load', (e) => {
       const objetivo = e && e.target;
-      if (objetivo && objetivo.tagName === 'SCRIPT' && /apiidee.*cesium/i.test(objetivo.src || '')) {
-        aplicarParche();
+      if (objetivo && objetivo.tagName === 'SCRIPT' && /apiidee.*\.js/i.test(objetivo.src || '')) {
+        instalar();
       }
     }, true);
   }
@@ -3299,12 +3366,19 @@
    * ------------------------------------------------------------------ */
 
   window.maplibreLayer = {
+    version: VERSION,
+    versionMapLibre: VERSION_MAPLIBRE,
     cargar: cargarMaplibre,
-    version: VERSION_MAPLIBRE,
+    crearCapa: crearCapa,
+    anadirCapa: anadirCapa,
+    instalar: instalar,
+    cuandoInstalado: cuandoInstalado,
+    clase: function () { return fachadaInstalada; },
     /**
      * Fachada instalada (para depurar desde la consola).
      * @returns {Function|null}
      */
     fachada: () => fachadaInstalada
   };
+  window.miMapLibre = window.maplibreLayer;
 })();

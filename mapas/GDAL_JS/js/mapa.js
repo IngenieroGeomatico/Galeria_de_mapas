@@ -17,9 +17,11 @@ function initMap() {
     shareLayers: true,
   }));
   // GeoTIFF en 3D. En 2D no hace nada: lo dibuja OpenLayers con
-  // ol.source.GeoTIFF. En 3D registra la implementación de Cesium, que es la que
+  // ol.source.GeoTIFF. En 3D instala la implementación de Cesium, que es la que
   // falta en el bundle (medido: IDEE.impl.layer.GeoTIFF es undefined ahí).
-  mapajs.addPlugin(new IDEE.plugin.miPlugin_geotiffLayer());
+  if (window.geotiffLayer && typeof window.geotiffLayer.instalar === 'function') {
+    window.geotiffLayer.instalar();
+  }
 
   mapajs.addPlugin(new IDEE.plugin.miPlugin_baseLayer({ rows: 1 }));
   mapajs.addPlugin(new IDEE.plugin.miPlugin_layerSwitcher());

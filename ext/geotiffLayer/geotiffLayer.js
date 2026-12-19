@@ -1,5 +1,5 @@
 /*
- * miPlugin_geotiffLayer: da soporte 3D a `IDEE.layer.GeoTIFF`.
+ * geotiffLayer: da soporte 3D a `IDEE.layer.GeoTIFF`.
  *
  * QUÉ HAY AQUÍ
  *
@@ -67,6 +67,8 @@
  */
 (function () {
   'use strict';
+
+  var VERSION = '1.0.0';
 
   // Acceso a la API, patrón del repo: en 2D es M, en 3D IDEE.
   function api() {
@@ -1030,163 +1032,144 @@
   }
 
   /* ------------------------------------------------------------------ *
-   * El plugin
+   * Instalación
    * ------------------------------------------------------------------ */
 
-  // Última instancia creada del plugin. Vive fuera de la clase a propósito: la
-  // clase se reinstancia al cambiar de implementación y hay que poder preguntar
-  // por la que está viva ahora.
-  let INSTANCIA = null;
+  // Fachada instalada en el bundle activo (solo en Cesium). Se recrea en cada
+  // recarga del bundle porque la clase base cambia con la implementación.
+  let fachadaInstalada = null;
 
-  class miPlugin_geotiffLayer {
-    constructor(options) {
-      this.name = 'miPlugin_geotiffLayer';
-      this.options = options || {};
-      this._map = null;
-      this._fachada = null;
-      // Se guarda la última instancia viva, para que quien cree una capa pueda
-      // esperarla (ver `cuandoInstalado`). Solo hay una a la vez: al cambiar de
-      // implementación esta clase se vuelve a instanciar desde cero.
-      INSTANCIA = this;
-    }
+  /**
+   * Instala (o reinstala) IDEE.layer.GeoTIFF sobre el bundle activo.
+   *
+   * En Cesium sustituye la clase del bundle (que deja la implementación como
+   * módulo vacío) por una fachada propia que hereda de la base de las capas y
+   * usa `crearImplementacion`. En 2D no hace nada: la API ya trae GeoTIFF con
+   * OpenLayers y la clase del bundle se deja intacta.
+   *
+   * Se sigue vigilando después porque el bundle de Cesium reemplaza todo
+   * `window.IDEE` cuando termina de cargar, y la clase puesta antes se pierde.
+   *
+   * @returns {boolean} Si ya está lista en la implementación activa.
+   */
+  function instalar() {
+    const IDEE = api();
+    if (!IDEE || !IDEE.layer) return false;
 
-    getHelp() {
-      const IDEE = api();
-      return {
-        title: 'GeoTIFF en 3D',
-        content: new Promise((resolve) => {
-          let html = '<div><p>Da soporte 3D a <code>IDEE.layer.GeoTIFF</code>. El bundle de '
-            + 'Cesium deja su implementación como un módulo vacío, así que el plugin '
-            + 'registra una fachada propia. La capa se crea con la misma definición '
-            + 'que en 2D: <code>new IDEE.layer.GeoTIFF({ name, blob })</code>.</p></div>';
-          if (IDEE && IDEE.utils && typeof IDEE.utils.stringToHtml === 'function') {
-            html = IDEE.utils.stringToHtml(html);
-          }
-          resolve(html);
-        }),
-      };
-    }
+    // En 2D no hay nada que instalar: GeoTIFF funciona con OpenLayers.
+    if (!(IDEE.impl && IDEE.impl.cesium)) return true;
 
-    addTo(map) {
-      this._map = map;
-      this._instalar();
-    }
+    if (!IDEE.impl.layer) return false;
 
-    /**
-     * Promesa que se cumple cuando la fachada ya está registrada.
-     *
-     * HACE FALTA PORQUE HAY UNA CARRERA. `addTo()` instala la fachada, pero la
-     * instalación va por sondeo cada 100 ms (hasta 3 s), porque el bundle de
-     * Cesium sustituye `window.IDEE` cuando termina de cargar y hay que volver a
-     * ponerla. Mientras tanto, `new IDEE.layer.GeoTIFF(...)` sigue siendo la del
-     * bundle, que lanza (medido: en un ciclo funcionó y en el siguiente no, solo
-     * por ganar o perder esta carrera). Quien cree la capa tiene que poder
-     * esperar a que el plugin esté listo en vez de confiar en el orden.
-     *
-     * @param {number} [timeout=5000] Tope de seguridad, en milisegundos.
-     * @returns {Promise<boolean>} `true` si quedó instalada.
-     */
-    cuandoInstalado(timeout) {
-      const limite = timeout || 5000;
-      if (this._instaladoYa()) return Promise.resolve(true);
-      return new Promise((resolve) => {
-        const t0 = Date.now();
-        const comprobar = () => {
-          if (this._instaladoYa()) { resolve(true); return; }
-          if (Date.now() - t0 > limite) { resolve(false); return; }
-          setTimeout(comprobar, 50);
-        };
-        comprobar();
-      });
-    }
+    const GeoTIFF = IDEE.layer.GeoTIFF;
+    const Vector = IDEE.layer.Vector;
 
-    _instaladoYa() {
-      const IDEE = api();
-      return Boolean(IDEE && IDEE.layer && IDEE.layer.GeoTIFF === this._fachada);
-    }
+    // LA BASE DE LAS CAPAS, para la fachada. Es el padre de `GeoTIFF` y de
+    // `Vector` a la vez, y de ahí sale que la fachada se pueda construir sin
+    // depender de la clase concreta que no funciona. Se saca de `Vector` porque
+    // en 2D `GeoTIFF` es de otra rama.
+    const Base = Vector
+      ? Object.getPrototypeOf(Vector.prototype).constructor
+      : null;
 
-    /**
-     * Sustituye `IDEE.layer.GeoTIFF`, y solo en Cesium: en 2D la clase del
-     * bundle, que es la de OpenLayers con `ol.source.GeoTIFF`, se deja intacta.
-     *
-     * Se sigue vigilando después porque el bundle de Cesium reemplaza todo
-     * `window.IDEE` cuando termina de cargar, y la clase puesta antes se pierde.
-     * Por eso no se da por instalada a la primera, sino que se comprueba.
-     * @param {number} [intentos]
-     * @returns {boolean} Si ya está instalada.
-     */
-    _instalar(intentos) {
-      const n = intentos || 0;
-      const IDEE = api();
+    // LA BASE DE LAS IMPLEMENTACIONES, que es una cosa DISTINTA de la
+    // anterior: la capa por un lado y su implementación por otro. Se coge de
+    // `impl.layer.Vector` porque es la que trae el contrato completo
+    // (`isLoaded`, `on`, `refresh`...), igual que usa MVTLayer.
+    const BaseImpl = IDEE.impl.layer.Vector || null;
 
-      if (IDEE && IDEE.impl && IDEE.impl.cesium && IDEE.layer && IDEE.impl.layer) {
-        const GeoTIFF = IDEE.layer.GeoTIFF;
-        const Vector = IDEE.layer.Vector;
+    if (typeof Base === 'function' && typeof BaseImpl === 'function'
+      && GeoTIFF !== fachadaInstalada && !IDEE.impl.layer.GeoTIFF) {
+      fachadaInstalada = crearFachada(Base, crearImplementacion(BaseImpl));
 
-        // LA BASE DE LAS CAPAS, para la fachada. Es el padre de `GeoTIFF` y de
-        // `Vector` a la vez (medido: las dos cadenas son `h|A -> c -> o -> o`), y
-        // de ahí sale que la fachada se pueda construir sin depender de la clase
-        // concreta que no funciona. Se saca de `Vector` porque en 2D `GeoTIFF` es
-        // de otra rama.
-        const Base = Vector
-          ? Object.getPrototypeOf(Vector.prototype).constructor
-          : null;
-
-        // LA BASE DE LAS IMPLEMENTACIONES, que es una cosa DISTINTA de la
-        // anterior: la capa por un lado y su implementación por otro. Se coge de
-        // `impl.layer.Vector` porque es la que trae el contrato completo
-        // (`isLoaded`, `on`, `refresh`...), igual que usa MVTLayer.
-        //
-        // OJO con la confusión, que es fácil y falla tarde: pasar aquí la clase
-        // base de las capas, como `crearImplementacion(Base)`, NO peta al crear la
-        // capa, pero deja la instancia a medias y el fallo sale después y en un
-        // sitio que no señala al motivo (medido: al montar la escena salía
-        // "Cannot set properties of undefined (setting 'url')", dentro del
-        // `set url` de la base, que es `this.getImpl().url = e`; es que
-        // `getImpl()` devolvía undefined porque la implementación no era de la
-        // familia correcta).
-        const BaseImpl = IDEE.impl.layer.Vector || null;
-
-        if (typeof Base === 'function' && typeof BaseImpl === 'function'
-          && GeoTIFF !== this._fachada && !IDEE.impl.layer.GeoTIFF) {
-          this._fachada = crearFachada(Base, crearImplementacion(BaseImpl));
-
-          IDEE.layer.GeoTIFF = this._fachada;
-          if (window.M && window.M.layer && window.M.layer !== IDEE.layer) {
-            window.M.layer.GeoTIFF = this._fachada;
-          }
-        }
-
-        if (IDEE.layer.GeoTIFF === this._fachada) return true;
+      IDEE.layer.GeoTIFF = fachadaInstalada;
+      if (window.M && window.M.layer && window.M.layer !== IDEE.layer) {
+        window.M.layer.GeoTIFF = fachadaInstalada;
       }
-
-      // Se sigue vigilando: si el namespace aún no existe o el bundle lo
-      // reemplaza, hay que volver a ponerla. ~3 s a base de 100 ms.
-      if (n < 30) setTimeout(() => this._instalar(n + 1), 100);
-      return false;
     }
 
-    destroy() {
-      this._map = null;
-    }
-
-    // Contrato de estado para el cambio 2D/3D. Este plugin no tiene UI que
-    // rehidratar: la instalación se vuelve a hacer en cada addTo.
-    getState() {
-      return {};
-    }
-
-    setState(state, map) {
-      if (map) this._map = map;
-      this._instalar();
-    }
+    return IDEE.layer.GeoTIFF === fachadaInstalada;
   }
 
-  // Exposición triple, como el resto de extensiones del proyecto: el
-  // coordinador de cambio de implementación reinicia IDEE.plugin al recargar el
-  // bundle, pero el global directo persiste en la ventana.
+  /**
+   * Espera a que la fachada de `IDEE.layer.GeoTIFF` esté instalada.
+   *
+   * Hace falta porque el bundle de Cesium sustituye `window.IDEE` al terminar
+   * de cargar y hay que volver a ponerla. En 2D resuelve de inmediato.
+   *
+   * @param {number} [timeout=5000] Tope de seguridad, en milisegundos.
+   * @returns {Promise<boolean>} `true` si quedó instalada.
+   */
+  function cuandoInstalado(timeout) {
+    const tope = typeof timeout === 'number' ? timeout : 5000;
+    return new Promise(function (resolve) {
+      const inicio = Date.now();
+      (function comprobar() {
+        if (instalar()) return resolve(true);
+        if (Date.now() - inicio >= tope) return resolve(false);
+        setTimeout(comprobar, 25);
+      })();
+    });
+  }
+
+  /**
+   * Crea una capa GeoTIFF sin añadirla al mapa.
+   * @param {string} url
+   * @param {Object} [opts]
+   * @returns {Object}
+   */
+  function crearCapa(url, opts) {
+    opts = opts || {};
+    instalar();
+    const IDEE = api();
+    if (!IDEE || !IDEE.layer || typeof IDEE.layer.GeoTIFF !== 'function') {
+      throw new Error('geotiffLayer: IDEE.layer.GeoTIFF no esta instalada');
+    }
+    const params = Object.assign({}, opts, { url: url });
+    const estilo = params.style;
+    delete params.style;
+    return new IDEE.layer.GeoTIFF(params, estilo ? { style: estilo } : {});
+  }
+
+  /**
+   * Crea la capa y la añade al mapa.
+   * @param {Object} mapa
+   * @param {string} url
+   * @param {Object} [opts]
+   * @returns {Object}
+   */
+  function anadirCapa(mapa, url, opts) {
+    const capa = crearCapa(url, opts);
+    if (mapa && typeof mapa.addLayers === 'function') mapa.addLayers(capa);
+    return capa;
+  }
+
+  instalar();
+  setInterval(instalar, 10);
+
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('load', function (e) {
+      const objetivo = e && e.target;
+      if (objetivo && objetivo.tagName === 'SCRIPT' && /apiidee.*\.js/i.test(objetivo.src || '')) {
+        instalar();
+      }
+    }, true);
+  }
+
   if (typeof window !== 'undefined') {
-    window.miPlugin_geotiffLayer = miPlugin_geotiffLayer;
+    window.geotiffLayer = {
+      version: VERSION,
+      crearCapa: crearCapa,
+      anadirCapa: anadirCapa,
+      instalar: instalar,
+      cuandoInstalado: cuandoInstalado,
+      clase: function () { return fachadaInstalada; },
+    };
+    window.miGeoTIFF = window.geotiffLayer;
+
+    // Alias que usaban los visualizadores antes de unificar el patrón.
+    window.geotiffLayerCuandoInstalado = cuandoInstalado;
+
     window.LectorGeoTIFF = LectorGeoTIFF;
 
     // Piezas internas para los tests unitarios de Node. No se usan en el
@@ -1198,27 +1181,5 @@
       crearImplementacion: crearImplementacion,
       crearFachada: crearFachada
     });
-
-    /**
-     * Espera a que la fachada de `IDEE.layer.GeoTIFF` esté registrada en 3D.
-     *
-     * Para llamarlo desde el visualizador sin tener que buscar la instancia del
-     * plugin, que en 3D cambia con cada conmutación y en 2D no existe.
-     * @param {number} [timeout=5000] Tope de seguridad, en milisegundos.
-     * @returns {Promise<boolean>}
-     */
-    window.geotiffLayerCuandoInstalado = function (timeout) {
-      if (INSTANCIA && typeof INSTANCIA.cuandoInstalado === 'function') {
-        return INSTANCIA.cuandoInstalado(timeout);
-      }
-      return Promise.resolve(false);
-    };
-
-    window.IDEE = window.IDEE || {};
-    window.IDEE.plugin = window.IDEE.plugin || {};
-    window.IDEE.plugin.miPlugin_geotiffLayer = miPlugin_geotiffLayer;
-    window.M = window.M || {};
-    window.M.plugin = window.M.plugin || {};
-    window.M.plugin.miPlugin_geotiffLayer = miPlugin_geotiffLayer;
   }
 })();

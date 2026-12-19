@@ -80,9 +80,11 @@
       zoom: 13,
     });
 
-    // El plugin se registra DESPUÉS de crear el mapa pero ANTES de crear la
-    // capa: es él quien sustituye IDEE.layer.MVT por la fachada de Cesium.
-    mapajs.addPlugin(new IDEE.plugin.miPlugin_MVTLayer());
+    // La extension se instala al cargarse; se vuelve a pedir aqui por si el
+    // cambio 2D/3D recargo el bundle, antes de crear la capa.
+    if (window.mvtLayer && typeof window.mvtLayer.instalar === 'function') {
+      window.mvtLayer.instalar();
+    }
 
     capaMunicipios = new IDEE.layer.MVT({
       url: "https://vt-unidades-administrativas.ign.es/1.0.0/uadministrativa/{z}/{x}/{y}.pbf",

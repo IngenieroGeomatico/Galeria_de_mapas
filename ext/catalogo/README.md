@@ -17,7 +17,7 @@ Plugin con panel que ofrece los servicios ya escritos de varios catálogos (IDEE
 - **Aviso explícito de CORS**: los tipos que se cargan sin consultar nada se comprueban antes con `urlEsLegible()` (HEAD y, si falla, GET con `Range: bytes=0-0`).
 - **Comprobación de CORS/`s3://`**: las direcciones `s3://cubo/ruta` se reescriben a la forma HTTPS *virtual-hosted* de S3.
 - **Carga automática de las extensiones de capa de `ext/`**: el propio plugin inyecta los JS que la API no trae y los registra en el mapa una sola vez por mapa (`WeakMap`). Son dos familias:
-  - **Plugins** (`miPlugin_MVTLayer`, `miPlugin_geotiffLayer`): se añaden con `map.addPlugin`.
+  - **Extensiones con API global** (`mvtLayer`, `geotiffLayer`, ...): se instalan solas al cargarse y se reinstalan con el cambio 2D/3D; el catálogo solo comprueba que estén y llama a `instalar()`.
   - **Fachadas que se instalan solas** (`copcLayer`, `flatgeobufLayer`, `geoparquetLayer`, `ifcLayer`, `pmtilesLayer`, `glbLayer`, `imageLayer`): se comprueba que están y se les pide `instalar()` por si el bundle se recargó.
   - Los *vendor* grandes (`copcesium`, `web-ifc`, `pmtiles`, `hyparquet`, el lector de FlatGeobuf) los pide cada extensión solo cuando hacen falta.
 - **Colocación de recursos no georreferenciados** (GLB e Imagen): formulario con punto (longitud, latitud, cota) o rectángulo, tomados del centro del mapa, pinchando en el mapa, de la vista actual o dibujando el rectángulo (solo 2D), más giro, inclinación, alabeo, escala, tamaño de la imagen y vista previa en el mapa.
@@ -257,7 +257,7 @@ El estado del formulario es serializable, así que el cambio 2D/3D lo conserva (
 - **La búsqueda por zona solo funciona en 2D**: en Cesium la cámara no define un rectángulo, así que `_vistaActualEnGrados()` devuelve `null` y el formulario se queda solo con las fechas.
 - **En TR** la API mete el botón dentro del panel y la cabecera queda partida: el CSS lo recoloca (`catalogo--tr`) para que el panel se vea igual que los demás.
 - **`destroy()` es obligatorio**: quita la capa de huella (que si no se queda viva en el mapa sin panel desde el que quitarla), cierra el panel, suelta las referencias de UI y borra el globo, que vive en `document.body`.
-- **MVT y GeoTIFF en 3D**: el plugin registra `miPlugin_MVTLayer` y `miPlugin_geotiffLayer` en el mapa (no los crea el visualizador); los `idLayer` de las capas cargadas los regenera la API en cada swap, así que el estado guarda ids de catálogo, no de capa.
+- **MVT y GeoTIFF en 3D**: las extensiones `mvtLayer` y `geotiffLayer` se instalan solas (no las crea el visualizador); los `idLayer` de las capas cargadas los regenera la API en cada swap, así que el estado guarda ids de catálogo, no de capa.
 - **GLB e Imagen no se pueden cargar a ciegas**: un `.glb` es una malla y una foto no guarda coordenadas, así que el plugin no los carga hasta que el formulario tiene una posición válida. Si el recurso viene de un servicio de un catálogo, el botón «Cargar» lleva a la pestaña «Añadir capa» con el formulario ya relleno en vez de añadir la capa sin colocar.
 - **La vista previa es una capa más, pero fuera del selector**: se crea con `displayInLayerSwitcher:false` y se retira sola al cargar la capa real (también se cancela el temporizador pendiente, para que no aparezca una segunda capa de adelanto encima de la definitiva).
 - **El rectángulo dibujado solo existe en 2D**: en Cesium la cámara mira inclinada, así que el arrastre no define un rectángulo; allí quedan «Vista actual» (por rayos en las esquinas) y las coordenadas a mano.

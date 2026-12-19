@@ -780,11 +780,6 @@
       }
     };
 
-    // MVT en 3D requiere instalar su fachada antes de crear la capa.
-    if (ext === 'MVTLayer' && api.impl && api.impl.cesium && api.plugin && api.plugin.miPlugin_MVTLayer) {
-      try { map.addPlugin(new api.plugin.miPlugin_MVTLayer()); log('miPlugin_MVTLayer instalado (3D).'); } catch (e) { log('MVTLayer plugin: ' + (e && e.message ? e.message : e)); }
-    }
-
     // Ya están cargados los scripts: ahora sí se conoce la clase del plugin y
     // se puede pintar el formulario con su selector de posición.
     renderFormulario();

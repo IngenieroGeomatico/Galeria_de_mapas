@@ -69,7 +69,6 @@ test('LectorMVT: instancia y cache vacío', () => {
  * @returns {Object}
  */
 function entornoMVT3D() {
-  const constructorMVT = global.IDEE.plugin.miPlugin_MVTLayer;
   const viejoIDEE = global.IDEE;
   const viejoCesium = window.Cesium;
 
@@ -124,8 +123,9 @@ function entornoMVT3D() {
   };
   global.M = global.IDEE;
 
-  const plugin = new constructorMVT();
-  plugin.addTo({ getLayers() { return []; }, getMapImpl() { return { scene: escena }; } });
+  // La extension se instala sola; en el test se pide la instalacion con el
+  // entorno falso ya montado (equivale a lo que hace al cargar el script).
+  global.mvtLayer.instalar();
 
   function restaurar() {
     global.IDEE = viejoIDEE;

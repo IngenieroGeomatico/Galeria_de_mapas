@@ -42,7 +42,7 @@ Parche de arranque sin interfaz: sustituye `IDEE.layer.MapLibre` por una fachada
 
 | Archivo | Descripción |
 |---|---|
-| `maplibreLayer.js` | Todo el parche: la carga de la librería, la implementación (`MapLibreImplCesium`), la fachada (`FachadaMapLibre`), el enrutado del tipo en el impl del mapa y la instalación. Expone `window.maplibreLayer`. |
+| `maplibreLayer.js` | Todo el parche: la carga de la librería, la implementación (`MapLibreImplCesium`), la fachada (`FachadaMapLibre`), el enrutado del tipo en el impl del mapa y la instalación. Expone `window.maplibreLayer` (alias `window.miMapLibre`) con el API estándar: `instalar`, `cuandoInstalado`, `crearCapa`, `anadirCapa` y `clase`. |
 
 No hay hoja de estilos: el overlay no tiene interfaz (el CSS que necesita MapLibre lo carga la propia librería).
 
@@ -54,7 +54,17 @@ No se añade como plugin: es un parche de arranque y lo carga `cambioImpl` en `E
 { ruta: 'maplibreLayer/maplibreLayer.js' }
 ```
 
-La instalación es idempotente: se intenta al cargar el script, cada 10 ms mientras la build de Cesium no exista y al terminar de ejecutarse el `<script>` de la build (el cambio 2D/3D la reemplaza y `window.IDEE` es un objeto nuevo). En 3D hace falta que exista `IDEE.impl.cesium`.
+La instalación es idempotente: se intenta al cargar el script, se repite cada 10 ms y también al terminar de ejecutarse el `<script>` de la build de la API (el cambio 2D/3D la reemplaza y `window.IDEE` es un objeto nuevo). En 3D hace falta que exista `IDEE.impl.cesium`.
+
+API estándar expuesta en `window.maplibreLayer`:
+
+| Método | Descripción |
+|---|---|
+| `instalar()` | Instala o reinstala la fachada/parche en el bundle activo. En 2D parchea la reproyección. |
+| `cuandoInstalado(timeout)` | `Promise<boolean>` que espera a que esté lista (por defecto 5000 ms). |
+| `crearCapa(url, opts)` | Crea una capa MapLibre sin añadirla al mapa. |
+| `anadirCapa(mapa, url, opts)` | Crea la capa y la añade al mapa. |
+| `clase()` | Fachada instalada actualmente. |
 
 En 2D el script tiene que estar cargado **antes** de que se cree la capa, porque lo que se engancha es `IDEE.impl.layer.MapLibre.prototype.addTo` (para envolver el renderer y devolver el canvas reproyectado). En el visualizador de MapLibre se carga con el resto de `ext/`:
 

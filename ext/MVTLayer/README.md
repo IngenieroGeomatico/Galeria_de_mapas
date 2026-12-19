@@ -1,8 +1,8 @@
-# 🧩 MVT (miPlugin_MVTLayer)
+# 🧩 MVT (mvtLayer)
 
 > Da soporte 3D a `IDEE.layer.MVT` (Mapbox Vector Tiles), que en el bundle de Cesium está declarada pero sin implementación.
 
-Plugin sin interfaz que hace que la capa se cree con la misma definición en 2D y en 3D. En 3D sustituye la fachada de `IDEE.layer.MVT` por una propia que hereda de `IDEE.layer.Vector` y le pasa una implementación que sí lee teselas: descarga la tesela, la decodifica con `@mapbox/vector-tile` + `pbf`, la recorta a su `extent`, agrupa los anillos por el signo de su área y la rasteriza en un canvas que se entrega a Cesium como `ImageryProvider`, de modo que queda **drapeada sobre el MDT**. En 2D no hace nada: ahí la implementa OpenLayers.
+Extensión sin interfaz que hace que la capa se cree con la misma definición en 2D y en 3D. En 3D sustituye la fachada de `IDEE.layer.MVT` por una propia que hereda de `IDEE.layer.Vector` y le pasa una implementación que sí lee teselas: descarga la tesela, la decodifica con `@mapbox/vector-tile` + `pbf`, la recorta a su `extent`, agrupa los anillos por el signo de su área y la rasteriza en un canvas que se entrega a Cesium como `ImageryProvider`, de modo que queda **drapeada sobre el MDT**. En 2D no hace nada: ahí la implementa OpenLayers.
 
 ## ✨ Características
 
@@ -15,15 +15,15 @@ Plugin sin interfaz que hace que la capa se cree con la misma definición en 2D 
 - **Click resuelto a mano**: la API no dispara `evt.CLICK` en Cesium, y su `getFeaturesByLayer` haría `drillPick`, que solo ve `entities` (la coropleta es una capa de imágenes). El plugin saca el punto del rayo contra el globo y pregunta al lector de qué municipio es, y emite `IDEE.evt.SELECT_FEATURES` con el mismo contrato que en 2D.
 - **Aguanta las dos formas de tesela vacía** (21 bytes medidos): si el buffer no llega a 40 bytes se devuelve un canvas de 1x1 y no se pinta nada.
 - **Se trae sus dependencias**: `@mapbox/vector-tile@2.0.3/+esm` y `pbf@3.2.1/+esm` con importaciones dinámicas a URL absoluta. El sufijo `+esm` de jsDelivr es lo que hace innecesario el `import map` (el paquete viene reempaquetado con sus dependencias dentro). Se respeta el `window.Pbf` si la página lo carga.
-- **Contrato de estado 2D/3D** (`getState`/`setState`): sin UI que rehidratar; la instalación se vuelve a hacer en cada `addTo`.
+- **Instalación automática como el resto de extensiones de capa**: `instalar()` (síncrono, idempotente) se ejecuta al cargar el script y se repite cada 10 ms, más el evento `load` del bundle de la API, porque el bundle de Cesium reemplaza `window.IDEE` al terminar de cargar y la clase puesta antes se pierde.
 
 ## 📁 Archivos
 
 | Archivo | Descripción |
 |---|---|
-| `MVTLayer.js` | Todo el plugin: la fachada de la capa, la implementación (`MVTImplVector`), el lector (`LectorMVT`) y el renderizado (`RenderMVT` + `MVTImageryProvider`). Expone `window.miPlugin_MVTLayer` y `window.LectorMVT`. |
+| `MVTLayer.js` | Todo: la fachada de la capa, la implementación (`MVTImplVector`), el lector (`LectorMVT`) y el renderizado (`RenderMVT` + `MVTImageryProvider`). Expone `window.mvtLayer` (alias `window.miMVT`) con el API estándar: `instalar`, `cuandoInstalado`, `crearCapa`, `anadirCapa` y `clase`. Conserva `window.LectorMVT`. |
 
-No hay hoja de estilos: el plugin no tiene interfaz.
+No hay hoja de estilos: la extensión no tiene interfaz.
 
 ## 🔧 Integración en un visualizador
 
@@ -31,17 +31,21 @@ No hay hoja de estilos: el plugin no tiene interfaz.
 <script type="text/javascript" src="../../ext/MVTLayer/MVTLayer.js"></script>
 ```
 
-En el `index.html` no hace falta ni `pbf`, ni `proj4`, ni `import map`: el plugin se trae lo suyo.
+En el `index.html` no hace falta ni `pbf`, ni `proj4`, ni `import map`: la extensión se trae lo suyo. Al cargarse se instala sola; en un visualizador que vaya a crear una capa MVT justo tras un cambio 2D/3D conviene llamar a `window.mvtLayer.instalar()` (síncrono) o `await window.mvtLayer.cuandoInstalado()` antes de construirla.
 
 ## ⚙️ Parámetros de construcción
 
-### El plugin
+### La extensión (`window.mvtLayer`)
 
-`new IDEE.plugin.miPlugin_MVTLayer(options)`
+No se construye: se usa su objeto global.
 
-| Parámetro | Tipo | Por defecto | Descripción |
-|---|---|---|---|
-| `options` | `Object` | `{}` | **No se lee ninguna propiedad**: se guarda en `this.options` y nada más. La configuración va en la capa, no aquí. |
+| Método | Descripción |
+|---|---|
+| `instalar()` | Instala o reinstala la fachada en el bundle activo. En 2D devuelve `true` sin tocar nada. |
+| `cuandoInstalado(timeout)` | `Promise<boolean>` que espera a que la fachada esté puesta (por defecto 5000 ms). |
+| `crearCapa(url, opts)` | Crea una capa MVT sin añadirla al mapa; `opts` acepta las mismas claves que `IDEE.layer.MVT`. |
+| `anadirCapa(mapa, url, opts)` | Crea la capa y la añade al mapa. |
+| `clase()` | Fachada instalada actualmente (o `null` en 2D / antes de instalar). |
 
 ### La clase de capa
 
@@ -180,10 +184,7 @@ if (!es3D) {
 
 ## 🔄 Estado 2D/3D
 
-| Método | Contenido |
-|---|---|
-| `getState()` | `{}`. El plugin no tiene UI que rehidratar. |
-| `setState(state, map)` | Guarda el mapa si llega y llama a `_instalar()`. |
+La extensión no tiene UI ni estado que rehidratar. Se reinstala sola al recargarse el bundle de la API (cada 10 ms y en el evento `load` del script), y `cuandoInstalado()` permite esperar a que esté lista tras un cambio 2D/3D.
 
 ## ✅ Notas y limitaciones
 

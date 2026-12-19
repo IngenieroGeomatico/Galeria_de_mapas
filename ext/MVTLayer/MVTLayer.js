@@ -1,5 +1,5 @@
 /*
- * miPlugin_MVTLayer: da soporte 3D a `IDEE.layer.MVT`.
+ * MVTLayer: da soporte 3D a `IDEE.layer.MVT`.
  *
  * QUÉ HAY AQUÍ Y QUÉ NO
  *
@@ -111,6 +111,8 @@
  */
 (function () {
   'use strict';
+
+  var VERSION = '1.0.0';
 
   // Acceso a la API, patrón del repo: en 2D es M, en 3D IDEE.
   function api() {
@@ -1263,106 +1265,128 @@
   }
 
   /* ------------------------------------------------------------------ *
-   * El plugin
+   * Instalación
    * ------------------------------------------------------------------ */
 
-  class miPlugin_MVTLayer {
-    constructor(options) {
-      this.name = 'miPlugin_MVTLayer';
-      this.options = options || {};
-      this._map = null;
-      this._instalado = false;
-      this._fachada = null;
-    }
+  // Fachada instalada en el bundle activo (solo en Cesium). Se recrea en cada
+  // recarga del bundle porque la clase base cambia con la implementación.
+  let fachadaInstalada = null;
 
-    getHelp() {
-      const IDEE = api();
-      return {
-        title: 'MVT en 3D',
-        content: new Promise((resolve) => {
-          let html = '<div><p>Da soporte 3D a <code>IDEE.layer.MVT</code>. El bundle de '
-            + 'Cesium deja su implementación como un módulo vacío, así que el plugin '
-            + 'registra una fachada propia. La capa se crea con la misma definición '
-            + 'que en 2D.</p></div>';
-          if (IDEE && IDEE.utils && typeof IDEE.utils.stringToHtml === 'function') {
-            html = IDEE.utils.stringToHtml(html);
-          }
-          resolve(html);
-        }),
-      };
-    }
+  /**
+   * Instala (o reinstala) IDEE.layer.MVT sobre el bundle activo.
+   *
+   * En Cesium sustituye la clase del bundle (que deja la implementación como
+   * módulo vacío) por una fachada propia que hereda de la base de las capas y
+   * usa `crearImplementacion`. En 2D no hace nada: la API ya trae MVT con
+   * OpenLayers y la clase del bundle se deja intacta.
+   *
+   * Se sigue vigilando después porque el bundle de Cesium reemplaza todo
+   * `window.IDEE` cuando termina de cargar, y la clase puesta antes se pierde.
+   *
+   * @returns {boolean} Si ya está lista en la implementación activa.
+   */
+  function instalar() {
+    const IDEE = api();
+    if (!IDEE || !IDEE.layer) return false;
 
-    addTo(map) {
-      this._map = map;
-      this._instalar();
-    }
+    // En 2D no hay nada que instalar: MVT funciona con OpenLayers.
+    if (!(IDEE.impl && IDEE.impl.cesium)) return true;
 
-    // Se sustituye `IDEE.layer.MVT`, y solo en Cesium: en 2D la clase del
-    // bundle, que es la de OpenLayers, se deja intacta.
-    //
-    // Se sigue vigilando después porque el bundle de Cesium reemplaza todo
-    // `window.IDEE` cuando termina de cargar, y la clase puesta antes se pierde.
-    // Por eso no se da por instalada a la primera, sino que se comprueba.
-    _instalar(intentos) {
-      const n = intentos || 0;
-      const IDEE = api();
+    if (!IDEE.impl.layer) return false;
 
-      if (IDEE && IDEE.impl && IDEE.impl.cesium && IDEE.layer && IDEE.impl.layer) {
-        const Base = IDEE.layer.Vector;
-        const BaseImpl = IDEE.impl.layer.Vector;
-        if (typeof Base === 'function' && typeof BaseImpl === 'function' &&
-            IDEE.layer.MVT !== this._fachada) {
-          this._fachada = crearFachada(Base, crearImplementacion(BaseImpl));
+    const Base = IDEE.layer.Vector;
+    const BaseImpl = IDEE.impl.layer.Vector;
+    if (typeof Base === 'function' && typeof BaseImpl === 'function' &&
+        IDEE.layer.MVT !== fachadaInstalada) {
+      fachadaInstalada = crearFachada(Base, crearImplementacion(BaseImpl));
 
-          IDEE.layer.MVT = this._fachada;
-          if (window.M && window.M.layer && window.M.layer !== IDEE.layer) {
-            window.M.layer.MVT = this._fachada;
-          }
-        }
-
-        if (IDEE.layer.MVT === this._fachada) {
-          this._instalado = true;
-          return true;
-        }
+      IDEE.layer.MVT = fachadaInstalada;
+      if (window.M && window.M.layer && window.M.layer !== IDEE.layer) {
+        window.M.layer.MVT = fachadaInstalada;
       }
-
-      // Se sigue vigilando: si el namespace aún no existe o el bundle lo
-      // reemplaza, hay que volver a ponerla. ~3 s a base de 100 ms.
-      if (n < 30) setTimeout(() => this._instalar(n + 1), 100);
-      return false;
     }
 
-    destroy() {
-      this._map = null;
-    }
-
-    // Contrato de estado para el cambio 2D/3D. Este plugin no tiene UI que
-    // rehidratar: la instalación se vuelve a hacer en cada addTo.
-    getState() {
-      return {};
-    }
-
-    setState(state, map) {
-      if (map) this._map = map;
-      this._instalar();
-    }
+    return IDEE.layer.MVT === fachadaInstalada;
   }
 
-  // Exposición triple, como el resto de extensiones del proyecto: el
-  // coordinador de cambio de implementación reinicia IDEE.plugin al recargar el
-  // bundle, pero el global directo persiste en la ventana.
+  /**
+   * Espera a que la fachada de `IDEE.layer.MVT` esté instalada.
+   *
+   * Hace falta porque el bundle de Cesium sustituye `window.IDEE` al terminar
+   * de cargar y hay que volver a ponerla. En 2D resuelve de inmediato.
+   *
+   * @param {number} [timeout=5000] Tope de seguridad, en milisegundos.
+   * @returns {Promise<boolean>} `true` si quedó instalada.
+   */
+  function cuandoInstalado(timeout) {
+    const tope = typeof timeout === 'number' ? timeout : 5000;
+    return new Promise(function (resolve) {
+      const inicio = Date.now();
+      (function comprobar() {
+        if (instalar()) return resolve(true);
+        if (Date.now() - inicio >= tope) return resolve(false);
+        setTimeout(comprobar, 25);
+      })();
+    });
+  }
+
+  /**
+   * Crea una capa MVT sin añadirla al mapa.
+   * @param {string} url
+   * @param {Object} [opts]
+   * @returns {Object}
+   */
+  function crearCapa(url, opts) {
+    opts = opts || {};
+    instalar();
+    const IDEE = api();
+    if (!IDEE || !IDEE.layer || typeof IDEE.layer.MVT !== 'function') {
+      throw new Error('MVTLayer: IDEE.layer.MVT no esta instalada');
+    }
+    const params = Object.assign({}, opts, { url: url });
+    const estilo = params.style;
+    delete params.style;
+    return new IDEE.layer.MVT(params, estilo ? { style: estilo } : {});
+  }
+
+  /**
+   * Crea la capa y la añade al mapa.
+   * @param {Object} mapa
+   * @param {string} url
+   * @param {Object} [opts]
+   * @returns {Object}
+   */
+  function anadirCapa(mapa, url, opts) {
+    const capa = crearCapa(url, opts);
+    if (mapa && typeof mapa.addLayers === 'function') mapa.addLayers(capa);
+    return capa;
+  }
+
+  instalar();
+  setInterval(instalar, 10);
+
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('load', function (e) {
+      const objetivo = e && e.target;
+      if (objetivo && objetivo.tagName === 'SCRIPT' && /apiidee.*\.js/i.test(objetivo.src || '')) {
+        instalar();
+      }
+    }, true);
+  }
+
   if (typeof window !== 'undefined') {
-    window.miPlugin_MVTLayer = miPlugin_MVTLayer;
+    window.mvtLayer = {
+      version: VERSION,
+      crearCapa: crearCapa,
+      anadirCapa: anadirCapa,
+      instalar: instalar,
+      cuandoInstalado: cuandoInstalado,
+      clase: function () { return fachadaInstalada; },
+    };
+    window.miMVT = window.mvtLayer;
+
     window.LectorMVT = LectorMVT;
-    window.IDEE = window.IDEE || {};
-    window.IDEE.plugin = window.IDEE.plugin || {};
-    window.IDEE.plugin.miPlugin_MVTLayer = miPlugin_MVTLayer;
-    window.M = window.M || {};
-    window.M.plugin = window.M.plugin || {};
-    window.M.plugin.miPlugin_MVTLayer = miPlugin_MVTLayer;
-  }
 
-  if (typeof window !== 'undefined') {
     window.MVTTestables = window.MVTTestables || {};
     Object.assign(window.MVTTestables, {
       areaConSigno: (typeof areaConSigno === 'function') ? areaConSigno : undefined,

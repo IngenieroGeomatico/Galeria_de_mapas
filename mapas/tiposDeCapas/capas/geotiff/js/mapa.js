@@ -21,8 +21,10 @@ function mapa() {
   });
 
   const es3D = Boolean(IDEE.impl && IDEE.impl.cesium);
-  if (es3D) {
-    mapajs.addPlugin(new IDEE.plugin.miPlugin_geotiffLayer());
+  // La extension se instala al cargarse, pero se vuelve a pedir aqui por si el
+  // cambio 2D/3D acaba de recargar el bundle de la API.
+  if (window.geotiffLayer && typeof window.geotiffLayer.instalar === 'function') {
+    window.geotiffLayer.instalar();
   }
   anadirCapaGeoTIFF(mapajs, es3D);
 
@@ -37,8 +39,8 @@ function mapa() {
  * @param {boolean} es3D Si la implementacion es Cesium.
  */
 async function anadirCapaGeoTIFF(map, es3D) {
-  if (es3D && typeof window.geotiffLayerCuandoInstalado === 'function') {
-    await window.geotiffLayerCuandoInstalado();
+  if (es3D && window.geotiffLayer && typeof window.geotiffLayer.cuandoInstalado === 'function') {
+    await window.geotiffLayer.cuandoInstalado();
   }
 
   const capa = new IDEE.layer.GeoTIFF({

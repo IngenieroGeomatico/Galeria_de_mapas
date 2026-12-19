@@ -119,8 +119,8 @@
    * solo cuando hacen falta.
    */
   const EXTENSIONES_FORMATO = [
-    { clase: 'miPlugin_MVTLayer', fichero: '../MVTLayer/MVTLayer.js' },
-    { clase: 'miPlugin_geotiffLayer', fichero: '../geotiffLayer/geotiffLayer.js' },
+    { global: 'mvtLayer', fichero: '../MVTLayer/MVTLayer.js' },
+    { global: 'geotiffLayer', fichero: '../geotiffLayer/geotiffLayer.js' },
     { global: 'copcLayer', fichero: '../copcLayer/copcLayer.js' },
     { global: 'flatgeobufLayer', fichero: '../flatgeobufLayer/flatgeobufLayer.js' },
     { global: 'geoparquetLayer', fichero: '../geoparquetLayer/geoparquetLayer.js' },
@@ -1213,10 +1213,10 @@
      * desde otro turno porque aquí la API está iterando sus plugins, y meter uno
      * más en mitad de la vuelta es pedir que se lo salte.
      *
-     * Las entradas con `global` (COPC, FlatGeobuf, GeoParquet, IFC, PMTiles,
-     * GLB, Imagen) no son plugins: se instalan solas al cargarse y se
-     * reinstalan cuando cambioImpl recarga el bundle. Aquí solo se comprueba
-     * que están y se les pide `instalar()` por si acaso.
+     * Las entradas con `global` (MVT, GeoTIFF, COPC, FlatGeobuf, GeoParquet,
+     * IFC, PMTiles, GLB, Imagen) no son plugins: se instalan solas al cargarse
+     * y se reinstalan cuando cambioImpl recarga el bundle. Aquí solo se
+     * comprueba que están y se les pide `instalar()` por si acaso.
      *
      * @param {Object} map
      */

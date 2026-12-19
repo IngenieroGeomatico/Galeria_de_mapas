@@ -36,12 +36,12 @@ const BASE = 'http://localhost:8765';
 // `permitidos`: expresiones regulares de errores esperados y justificados.
 const EXTENSIONES = [
   // --- Capas y formatos -------------------------------------------------
-  { ext: 'MVTLayer', global: 'IDEE.layer.MVT', plugin: 'miPlugin_MVTLayer' },
+  { ext: 'MVTLayer', global: 'IDEE.layer.MVT' },
   { ext: 'alphanumericLayer', global: 'IDEE.layer.Alphanumeric' },
   { ext: 'copcLayer', global: 'IDEE.layer.COPC' },
   { ext: 'flatgeobufLayer', global: 'IDEE.layer.FlatGeobuf' },
   { ext: 'geoparquetLayer', global: 'IDEE.layer.GeoParquet' },
-  { ext: 'geotiffLayer', global: 'IDEE.layer.GeoTIFF', plugin: 'miPlugin_geotiffLayer' },
+  { ext: 'geotiffLayer', global: 'IDEE.layer.GeoTIFF' },
   { ext: 'glbLayer', global: 'IDEE.layer.GLB' },
   { ext: 'ifcLayer', global: 'IDEE.layer.IFC' },
   { ext: 'imageLayer', global: 'IDEE.layer.Image' },

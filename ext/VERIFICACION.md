@@ -86,7 +86,7 @@ Las 43 entradas del catálogo, en el mismo orden que `ext/index.html`.
 
 | # | Extensión | Registra | Muestra | Visualizador real | Qué comprobar |
 |---:|---|---|---|---|---|
-| 1 | **MVTLayer** | `IDEE.layer.MVT`, `IDEE.plugin.miPlugin_MVTLayer` | [muestra](./_comun/showcase.html?ext=MVTLayer) | [mvt](../mapas/tiposDeCapas/capas/mvt/index.html) · [paroEspMun](../mapas/paroEspMun/index.html) | Capa MVT en el selector y panel 3D; en 2D la capa vectorial se pinta. |
+| 1 | **MVTLayer** | `IDEE.layer.MVT`, `window.mvtLayer` | [muestra](./_comun/showcase.html?ext=MVTLayer) | [mvt](../mapas/tiposDeCapas/capas/mvt/index.html) · [paroEspMun](../mapas/paroEspMun/index.html) | Capa MVT en el selector y panel 3D; en 2D la capa vectorial se pinta. |
 | 2 | **alphanumericLayer** | `IDEE.layer.Alphanumeric`, `IDEE.layer.BigQuery` | [muestra](./_comun/showcase.html?ext=alphanumericLayer) | [CapaAlfanumerica](../mapas/CapaAlfanumerica/index.html) · [BigQuery](../mapas/BigQuery/index.html) | Capa alfanumérica en el selector; popup con la tabla al pinchar. |
 | 3 | **attribution** | `miPlugin_attribution` | [muestra](./_comun/showcase.html?ext=attribution) | [LucesdeBohemia](../mapas/LucesdeBohemia/index.html) | Botón de créditos; panel/barra con atribuciones estáticas y de capas, también en 3D. |
 | 4 | **bigqueryLayer** | `miPlugin_bigqueryLayer` | [muestra](./_comun/showcase.html?ext=bigqueryLayer) | [BigQuery](../mapas/BigQuery/index.html) | Panel del plugin añadido solo (no tiene README); sin errores. |
@@ -103,7 +103,7 @@ Las 43 entradas del catálogo, en el mismo orden que `ext/index.html`.
 | 15 | **geoparquetLayer** | `IDEE.layer.GeoParquet` | [muestra](./_comun/showcase.html?ext=geoparquetLayer) | [geoparquet](../mapas/tiposDeCapas/capas/geoparquet/index.html) | Capas GeoParquet remotas; respeta `minZoom` y `limit`. |
 | 16 | **geoprocesos** | `miPlugin_geoprocesos` | [muestra](./_comun/showcase.html?ext=geoprocesos) | [Geoprocesos](../mapas/Geoprocesos/index.html) | Panel de geoprocesos añadido solo (no tiene README); sin errores. |
 | 17 | **georrefTeselas** | `miPlugin_georrefTeselas` | [muestra](./_comun/showcase.html?ext=georrefTeselas) | [georrefGrids](../mapas/georrefGrids/index.html) | Panel de georreferenciación, rejilla y puntos de control. Su CSS es `georrefTeselas .css` (con espacio). |
-| 18 | **geotiffLayer** | `miPlugin_geotiffLayer`, `IDEE.layer.GeoTIFF` | [muestra](./_comun/showcase.html?ext=geotiffLayer) | [geotiff](../mapas/tiposDeCapas/capas/geotiff/index.html) · [GDAL_JS](../mapas/GDAL_JS/index.html) | Ráster GeoTIFF cargado y panel del plugin. |
+| 18 | **geotiffLayer** | `IDEE.layer.GeoTIFF`, `window.geotiffLayer` | [muestra](./_comun/showcase.html?ext=geotiffLayer) | [geotiff](../mapas/tiposDeCapas/capas/geotiff/index.html) · [GDAL_JS](../mapas/GDAL_JS/index.html) | Ráster GeoTIFF cargado y panel del plugin. |
 | 19 | **getWMC_cesium** | Parche, sin global | [muestra](./_comun/showcase.html?ext=getWMC_cesium) | — (parche interno) | Carga sin errores; solo actúa con la implementación Cesium. No tiene README. |
 | 20 | **glbLayer** | `IDEE.layer.GLB` | [muestra](./_comun/showcase.html?ext=glbLayer) | [glb](../mapas/tiposDeCapas/capas/glb/index.html) | Modelo GLB en 3D. |
 | 21 | **graphic** | `IDEE.graphic`, `IDEE.Graphic`, `miPlugin_graphic` | [muestra](./_comun/showcase.html?ext=graphic) | — (sin mapa propio) | Gráfica del README y panel del plugin; sin errores. |
@@ -247,10 +247,14 @@ que quede constancia de lo que ya se probó.
 - [x] 2026-12-17 · muestra MVTLayer, 3D (cambioImpl) · Al pasar a 3D con la extensión cambioImpl, no se muestra el servicio 3DTile, a no ser que le de a reconstruir · consola: sin errores; la capa del ejemplo no se volvía a ejecutar en el mapa nuevo hasta pulsar Reconstruir · corregido (cea8af0)
 - [x] 2026-12-17 · muestra MVTLayer y visor mvt, selector de capas · La extensión de selector de capa, tiene errores de CSS, no se muestra como el resto, sobre todo en m-panel-btn g-cartografia-flecha-izquierda que se muestra como con un borde transparente · consola: sin errores; medido: el panel abierto transparente conservaba la sombra de la API y la regla de la flecha no estaba limitada al plugin · corregido (cea8af0)
 - [x] 2026-12-17 · muestra MVTLayer, selector de capas base · las imágenes de las capas base en la extensión del selector de capa base no se ven · red: 404 en `../../img/IGNBase.jpg` (naturalWidth 0) · corregido (cea8af0)
+- No se ha añaddido una capa MVT como capa base para comprobar que funciona bien
 
 #### alphanumericLayer — [muestra](./_comun/showcase.html?ext=alphanumericLayer) · [CapaAlfanumerica](../mapas/CapaAlfanumerica/index.html)
 
-- Sin errores registrados.
+- al activar el plugin de información, no muestra la información de la capa alfanumérica
+- al pasar a 3D en la proyección mercator, aparecen volando las geometrías de los bojetos geográficos de la capa alfanumérica
+- No se ha añadido una capa base alfanumérica para comprobar que funciona bien
+- No se ha añadido una capa alfanumérica sin geometría para comprobar que funciona correctamente
 
 #### copcLayer — [muestra](./_comun/showcase.html?ext=copcLayer) · [copc](../mapas/tiposDeCapas/capas/copc/index.html)
 

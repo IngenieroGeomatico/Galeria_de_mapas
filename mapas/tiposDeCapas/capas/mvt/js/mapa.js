@@ -15,10 +15,10 @@ function mapa() {
     center: { x: -413064, y: 4927841 },
   });
 
-  // La fachada de MVT en Cesium la registra ext/MVTLayer. Se instala antes de
-  // crear la capa porque el constructor del bundle lanza si no esta puesta.
-  if (IDEE.impl && IDEE.impl.cesium) {
-    mapajs.addPlugin(new IDEE.plugin.miPlugin_MVTLayer());
+  // La extension se instala al cargarse, pero se vuelve a pedir aqui por si el
+  // cambio 2D/3D acaba de recargar el bundle de la API.
+  if (window.mvtLayer && typeof window.mvtLayer.instalar === 'function') {
+    window.mvtLayer.instalar();
   }
 
   const capa = new IDEE.layer.MVT({
