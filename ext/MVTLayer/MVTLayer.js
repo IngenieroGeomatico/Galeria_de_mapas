@@ -122,8 +122,9 @@
   const ZOOM_MIN = 5;
   const ZOOM_MAX = 14;
 
-  // Color por defecto de MVT en 3D: mismo morado por defecto que en 2D.
-  const COLOR_SIN_DATO = 'rgba(128, 0, 128, 0.40)';
+  // Estilo por defecto de MVT (igual que Generic.DEFAULT_NULL en 2D):
+  // fill rgba(255,255,255,0.4), stroke #3399CC, width 1.5, point radius 5.
+  const COLOR_SIN_DATO = 'rgba(255, 255, 255, 0.4)';
 
   /* ------------------------------------------------------------------ *
    * Dependencias: las trae el plugin, NO el visualizador
@@ -278,47 +279,15 @@
    * ------------------------------------------------------------------ */
 
 
-  function obtenerProxyUrl() {
-    try {
-      const api = (typeof window !== 'undefined') ? (window.IDEE || window.M) : null;
-      if (api) {
-        if (typeof api.config === 'function') {
-          const p = api.config('PROXY_URL') || api.config('proxy_url');
-          if (p && String(p) !== 'undefined') return p;
-        }
-        if (api.config && typeof api.config === 'object') {
-          const p = api.config.PROXY_URL || api.config.proxy_url;
-          if (p && String(p) !== 'undefined') return p;
-        }
-      }
-    } catch (e) { /* noop */ }
-    // Fallback al proxy público de API-IDEE (necesario para servicios sin CORS).
-    return 'https://componentes-desarrollo.idee.es/api-idee/api/proxy';
-  }
-
   async function fetchArrayBuffer(url) {
     try {
       const respuesta = await fetch(url);
       if (respuesta.status === 204 || respuesta.status === 404) return new ArrayBuffer(0);
-      if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status + ' en ' + url);
+      if (!respuesta.ok) return new ArrayBuffer(0);
       return await respuesta.arrayBuffer();
-    } catch (errDirecto) {
-      const proxy = obtenerProxyUrl();
-      if (!proxy) throw errDirecto;
-      const sep = proxy.indexOf('?') >= 0 ? '&' : '?';
-      const urlProxy = proxy + sep + 'url=' + encodeURIComponent(url);
-      const respuesta = await fetch(urlProxy);
-      if (respuesta.status === 204 || respuesta.status === 404) return new ArrayBuffer(0);
-      if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status + ' en ' + urlProxy);
-      const buffer = await respuesta.arrayBuffer();
-      // El proxy puede devolver JSON de error con 200; eso no es una tesela PBF.
-      if (buffer && buffer.byteLength > 0 && buffer.byteLength < 1024) {
-        try {
-          const head = String.fromCharCode.apply(null, Array.from(new Uint8Array(buffer.slice(0, 16))));
-          if (/^\s*[\{\[]/.test(head)) return new ArrayBuffer(0);
-        } catch (e) { /* noop */ }
-      }
-      return buffer;
+    } catch (e) {
+      // Tesela inexistente o error de red/CORS en 404: se ignora sin usar proxy.
+      return new ArrayBuffer(0);
     }
   }
   class LectorMVT {
@@ -751,8 +720,8 @@
    *    según la distancia de la cámara a cada parte del terreno.
    * ------------------------------------------------------------------ */
 
-  const ANCHO_BORDE = 1.2;
-  const COLOR_BORDE = '#800080';
+  const ANCHO_BORDE = 1.5;
+  const COLOR_BORDE = '#3399CC';
   let CANVAS_VACIO = null;
 
   function obtenerCanvasVacio() {
@@ -861,7 +830,7 @@
               ctx.stroke();
             } else if (tipo === 1) {
               ctx.fillStyle = st.pointFill || ((color && color !== COLOR_SIN_DATO) ? color : COLOR_BORDE);
-              const r = (st.pointRadius != null ? st.pointRadius : 2.2);
+              const r = (st.pointRadius != null ? st.pointRadius : 5);
               for (const punto of geom) {
                 const p = Array.isArray(punto) ? punto[0] : punto;
                 if (!p) continue;
@@ -1110,7 +1079,14 @@
         colorDe: (c, n) => this.lector._colorDe(c, n),
         mvtStyle: (this.impl && this.impl.mvtStyle_) || null,
       });
-      this.imageryLayer = this.scene.imageryLayers.addImageryProvider(provider);
+      const esBase = !!(this.impl && (this.impl.isBase === true
+        || (typeof this.impl.facadeVector_ !== 'undefined' && this.impl.facadeVector_ && this.impl.facadeVector_.isBase === true)));
+      if (esBase) {
+        // Capa base: siempre por debajo de las superpuestas.
+        this.imageryLayer = this.scene.imageryLayers.addImageryProvider(provider, 0);
+      } else {
+        this.imageryLayer = this.scene.imageryLayers.addImageryProvider(provider);
+      }
       this.imageryLayer.show = (this._visible !== false);
       this.imageryLayer.alpha = this._opacity;
       if (typeof this.scene.requestRender === 'function') {
@@ -1154,6 +1130,7 @@
           extent: p.extent || 4096,
         });
         this.mvtStyle_ = p.mvtStyle || (options && options.mvtStyle) || (vendorOptions && vendorOptions.mvtStyle) || null;
+        this.isBase = p.isBase === true || (options && options.isBase === true);
         this.render = new RenderMVT(this);
         this.featuresLeidas = [];
       }
