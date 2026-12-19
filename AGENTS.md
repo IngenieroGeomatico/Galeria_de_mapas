@@ -27,3 +27,9 @@
 - Comentarios y mensajes de commit en español.
 - No modificar `ext/layergroup_cesium/` salvo encargo explícito.
 - Validar con `node --check` cada `.js` tocado.
+
+## Referencias
+
+- API-IDEE: <https://github.com/Desarrollos-IDEE/API-IDEE>, <https://componentes.idee.es/api-idee/doc/> y DeepWiki <https://deepwiki.com/Desarrollos-IDEE/API-IDEE> (confirmar comportamiento/valores por defecto reales, p. ej. estilo por defecto de MVT).
+- OpenLayers: <https://openlayers.org/en/latest/apidoc/>
+- CesiumJS: <https://cesium.com/learn/cesiumjs/ref-doc/>
