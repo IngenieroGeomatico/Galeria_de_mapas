@@ -265,8 +265,17 @@ function crearCapasBaseTipos() {
         legend: 'BTN (MVT base)',
         isBase: true,
         extract: false,
-        maxZoom: 17,
-      }, {}))],
+        maxZoom: 16,
+        // Estilo para el render 3D (canvas MVT): líneas grises y áreas naranjas al 50%.
+        mvtStyle: { polygonFill: 'rgba(255, 165, 0, 0.5)', polygonStroke: '#808080', lineStroke: '#808080', pointFill: '#808080', lineWidth: 1, pointRadius: 2.2 },
+      }, {
+        // Estilo para 2D (OL).
+        style: (window.IDEE && IDEE.style && IDEE.style.Generic) ? new IDEE.style.Generic({
+          polygon: { fill: { color: 'orange', opacity: 0.5 }, stroke: { color: '#808080', width: 1 } },
+          line: { stroke: { color: '#808080', width: 1 } },
+          point: { radius: 3, fill: { color: '#808080' }, stroke: { color: '#808080', width: 1 } },
+        }) : undefined,
+      }))],
     });
   }
 

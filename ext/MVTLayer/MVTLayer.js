@@ -124,7 +124,7 @@
 
   // Color por defecto de relleno (aproximación al estilo genérico de OL en 2D).
   // También se usa como «sin dato» cuando no hay función de color.
-  const COLOR_SIN_DATO = 'rgba(51, 153, 204, 0.20)';
+  const COLOR_SIN_DATO = 'rgba(51, 153, 204, 0.40)';
 
   /* ------------------------------------------------------------------ *
    * Dependencias: las trae el plugin, NO el visualizador
@@ -774,6 +774,7 @@
       this.capas = o.capas || '';
       this.extent = o.extent || 4096;
       this.colorDe = o.colorDe || (() => COLOR_SIN_DATO);
+      this.mvtStyle = o.mvtStyle || null;
 
       this.tilingScheme = new Cesium.WebMercatorTilingScheme();
       this.tileWidth = 512;
@@ -824,6 +825,8 @@
             const color = this.colorDe(codigo, nombre) || COLOR_SIN_DATO;
             const geom = feature.loadGeometry();
             if (!geom || !geom.length) continue;
+            const st = this.mvtStyle || {};
+            const lineWidth = (st.lineWidth != null ? st.lineWidth : 1.2);
 
             if (tipo === 3) {
               ctx.beginPath();
@@ -836,11 +839,12 @@
                 }
                 ctx.closePath();
               }
-              ctx.fillStyle = color;
+              ctx.fillStyle = st.polygonFill || color;
               ctx.fill('evenodd');
-              if (ANCHO_BORDE > 0) {
-                ctx.strokeStyle = COLOR_BORDE;
-                ctx.lineWidth = ANCHO_BORDE;
+              const stroke = st.polygonStroke || ((ANCHO_BORDE > 0) ? COLOR_BORDE : null);
+              if (stroke) {
+                ctx.strokeStyle = stroke;
+                ctx.lineWidth = lineWidth;
                 ctx.stroke();
               }
             } else if (tipo === 2) {
@@ -853,18 +857,19 @@
                   else ctx.lineTo(rx, ry);
                 }
               }
-              ctx.strokeStyle = (color && color !== COLOR_SIN_DATO) ? color : COLOR_BORDE;
-              ctx.lineWidth = 1.2;
+              ctx.strokeStyle = st.lineStroke || ((color && color !== COLOR_SIN_DATO) ? color : COLOR_BORDE);
+              ctx.lineWidth = lineWidth;
               ctx.stroke();
             } else if (tipo === 1) {
-              ctx.fillStyle = (color && color !== COLOR_SIN_DATO) ? color : COLOR_BORDE;
+              ctx.fillStyle = st.pointFill || ((color && color !== COLOR_SIN_DATO) ? color : COLOR_BORDE);
+              const r = (st.pointRadius != null ? st.pointRadius : 2.2);
               for (const punto of geom) {
                 const p = Array.isArray(punto) ? punto[0] : punto;
                 if (!p) continue;
                 const rx = p.x * escala;
                 const ry = p.y * escala;
                 ctx.beginPath();
-                ctx.arc(rx, ry, 2.2, 0, Math.PI * 2);
+                ctx.arc(rx, ry, r, 0, Math.PI * 2);
                 ctx.fill();
               }
             }
@@ -1104,6 +1109,7 @@
         capas: this.lector.capas,
         extent: this.lector.extent,
         colorDe: (c, n) => this.lector._colorDe(c, n),
+        mvtStyle: (this.impl && this.impl.mvtStyle_) || null,
       });
       this.imageryLayer = this.scene.imageryLayers.addImageryProvider(provider);
       this.imageryLayer.show = (this._visible !== false);
@@ -1148,6 +1154,7 @@
           capas: p.layers,
           extent: p.extent || 4096,
         });
+        this.mvtStyle_ = p.mvtStyle || (options && options.mvtStyle) || (vendorOptions && vendorOptions.mvtStyle) || null;
         this.render = new RenderMVT(this);
         this.featuresLeidas = [];
       }
