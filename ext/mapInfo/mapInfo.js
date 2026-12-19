@@ -4515,9 +4515,6 @@
           ? (SM && SM.COLUMBUS_VIEW !== undefined ? SM.COLUMBUS_VIEW : 1)
           : 3;
         escena.mode = valor;
-        // En vista plana (Columbus) CLAMP_TO_GROUND puede colocar mal los puntos;
-        // se pasa a NONE en plano y se restaura a CLAMP_TO_GROUND al volver a globo.
-        this._ajustarClampEntidades(plano);
         return true;
       } catch (e) {
         // Si el modo de escena no se puede poner (versiones antiguas sin
