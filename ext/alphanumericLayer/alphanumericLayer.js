@@ -1040,8 +1040,14 @@
       this._renderVectorLayer();
 
       // Si cambia la proyección del mapa, recrear la capa visual para reproyectar.
+      // En 3D (Cesium) los datos deben seguir en 4326 aunque cambie la proyección de pantalla.
       this._onProjChange = () => {
-        try { this._renderVectorLayer(); } catch (e) { /* noop */ }
+        try {
+          const es3D = !!(this._map && typeof this._map.getMapImpl === 'function'
+            && this._map.getMapImpl() && this._map.getMapImpl().scene);
+          if (es3D) return;
+          this._renderVectorLayer();
+        } catch (e) { /* noop */ }
       };
       const evtProj = (api() && api().evt && (api().evt.CHANGE_PROJ || api().evt.CHANGE || 'change:proj')) || 'change:proj';
       try {
