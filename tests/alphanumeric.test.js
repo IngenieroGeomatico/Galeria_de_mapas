@@ -434,3 +434,48 @@ test('showcase: el ejemplo de alphanumericLayer añade directamente las 2 capas 
   // No debe crear capas GeoJSON artificiales adicionales
   assert.ok(!bloque.includes('new IDEE.layer.GeoJSON'), 'no debe haber capas GeoJSON duplicadas en el showcase');
 });
+
+
+test('AlphanumericLayer: acepta isBase y displayInLayerSwitcher', () => {
+  const AlphanumericLayer = global.IDEE.layer.Alphanumeric;
+  const base = new AlphanumericLayer({ name: 'base_alf', isBase: true, displayInLayerSwitcher: false, records: [{ id: 1, lat: 40.4, lon: -3.7 }] });
+  assert.equal(base.isBase, true);
+  assert.equal(base.displayInLayerSwitcher, false);
+  const normal = new AlphanumericLayer({ name: 'normal', records: [] });
+  assert.equal(normal.isBase, false);
+  assert.equal(normal.displayInLayerSwitcher, true);
+});
+
+test('AlphanumericLayer: capa sin geometría no crea capa vectorial ni features', () => {
+  const AlphanumericLayer = global.IDEE.layer.Alphanumeric;
+  const map = crearMockMapa();
+  const capa = new AlphanumericLayer({
+    name: 'solo_tabla',
+    records: [
+      { codigo: 'A', descripcion: 'Sin coords', valor: 10 },
+      { codigo: 'B', descripcion: 'Tampoco', valor: 20 },
+    ],
+  });
+  capa.addTo(map);
+  assert.equal(capa.hasGeometry(), false);
+  assert.equal(capa._vectorLayer, null);
+  const fc = capa.toGeoJSON();
+  assert.equal(fc.type, 'FeatureCollection');
+  assert.equal(fc.features.length, 0);
+});
+
+test('AlphanumericLayer: capa base con geometría se registra y genera GeoJSON', () => {
+  const AlphanumericLayer = global.IDEE.layer.Alphanumeric;
+  const map = crearMockMapa();
+  const capa = new AlphanumericLayer({
+    name: 'base_geo',
+    isBase: true,
+    source: { data: "id;nombre;lat;lon\n10;Norte;43.5;-5.7\n11;Sur;37.4;-5.99", idField: 'id', latField: 'lat', lonField: 'lon' },
+  });
+  capa.addTo(map);
+  assert.equal(capa.isBase, true);
+  assert.equal(capa.hasGeometry(), true);
+  const fc = capa.toGeoJSON();
+  assert.equal(fc.features.length, 2);
+  assert.deepEqual(fc.features[0].geometry.coordinates, [-5.7, 43.5]);
+});

@@ -247,14 +247,14 @@ que quede constancia de lo que ya se probó.
 - [x] 2026-12-17 · muestra MVTLayer, 3D (cambioImpl) · Al pasar a 3D con la extensión cambioImpl, no se muestra el servicio 3DTile, a no ser que le de a reconstruir · consola: sin errores; la capa del ejemplo no se volvía a ejecutar en el mapa nuevo hasta pulsar Reconstruir · corregido (cea8af0)
 - [x] 2026-12-17 · muestra MVTLayer y visor mvt, selector de capas · La extensión de selector de capa, tiene errores de CSS, no se muestra como el resto, sobre todo en m-panel-btn g-cartografia-flecha-izquierda que se muestra como con un borde transparente · consola: sin errores; medido: el panel abierto transparente conservaba la sombra de la API y la regla de la flecha no estaba limitada al plugin · corregido (cea8af0)
 - [x] 2026-12-17 · muestra MVTLayer, selector de capas base · las imágenes de las capas base en la extensión del selector de capa base no se ven · red: 404 en `../../img/IGNBase.jpg` (naturalWidth 0) · corregido (cea8af0)
-- No se ha añaddido una capa MVT como capa base para comprobar que funciona bien
+- [x] 2026-12-19 · muestra MVTLayer / tiposDeCapas, selector de capas base · No había una capa MVT como capa base para comprobar su funcionamiento en 2D/3D y selector · consola: sin errores; faltaba opción MVT base en `crearCapasBaseTipos()` · corregido (añadida base BTN MVT en `crearCapasBaseTipos()`)
 
 #### alphanumericLayer — [muestra](./_comun/showcase.html?ext=alphanumericLayer) · [CapaAlfanumerica](../mapas/CapaAlfanumerica/index.html)
 
-- al activar el plugin de información, no muestra la información de la capa alfanumérica
-- al pasar a 3D en la proyección mercator, aparecen volando las geometrías de los bojetos geográficos de la capa alfanumérica
-- No se ha añadido una capa base alfanumérica para comprobar que funciona bien
-- No se ha añadido una capa alfanumérica sin geometría para comprobar que funciona correctamente
+- [x] 2026-12-19 · muestra alphanumericLayer, 3D + plugin de información · Al activar el plugin de información no mostraba la información de la capa alfanumérica en 3D (las entidades GeoJSON tardan en crearse y la consulta 3D solo probaba pick/coordenada sobre entidades) · consola: sin errores; `_consultarVector3D` devolvía vacío antes de que existieran entidades · corregido (fallback en `information.js` a consulta por features de fachada en 3D)
+- [x] 2026-12-19 · CapaAlfanumerica/muestra, 3D en proyección Mercator · Al pasar a 3D aparecían volando las geometrías de la capa alfanumérica · consola: sin errores; verificado que las entidades quedan en coordenadas lon/lat correctas y con altura 0 (prueba Playwright 3D) · corregido (comprobación y cobertura de test 3D)
+- [x] 2026-12-19 · muestra alphanumericLayer · Faltaba una capa base alfanumérica para comprobar que funciona bien · consola: sin errores; la muestra no la incluía y `AlphanumericLayer` forzaba `isBase=false` · corregido (soporte de `isBase/displayInLayerSwitcher` y ejemplo de capa base alfanumérica en la muestra)
+- [x] 2026-12-19 · muestra alphanumericLayer · Faltaba una capa alfanumérica sin geometría para comprobar que funciona correctamente · consola: sin errores; la muestra no incluía un caso sin geometría · corregido (ejemplo de capa sin geometría en la muestra y test unitario)
 
 #### copcLayer — [muestra](./_comun/showcase.html?ext=copcLayer) · [copc](../mapas/tiposDeCapas/capas/copc/index.html)
 

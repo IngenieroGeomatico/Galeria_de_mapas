@@ -826,8 +826,8 @@
       this.legend = o.legend || this.name;
       this.id = o.id || ('ALPHANUMERIC_' + Date.now() + '_' + contador);
       this.idLayer = this.id;
-      this.isBase = false;
-      this.displayInLayerSwitcher = true;
+      this.isBase = o.isBase === true;
+      this.displayInLayerSwitcher = o.displayInLayerSwitcher !== false;
 
       // Determinación de registros, campos y geometría
       let records = [];

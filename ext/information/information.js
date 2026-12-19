@@ -4106,12 +4106,17 @@
     _consultarVector3D(capa, posicion, punto, mpp) {
       var porPick = this._consultarVector3DPorPick(capa, posicion);
       if (porPick.length) return porPick;
-      if (punto && this._reabriendo) {
+      if (punto) {
         try {
-          return this._consultarVector3DPorCoordenada(capa, punto, mpp);
-        } catch (e) {
-          return porPick;
-        }
+          var porCoord = this._consultarVector3DPorCoordenada(capa, punto, mpp);
+          if (porCoord.length) return porCoord;
+        } catch (e) { /* sin coincidencia por coordenada */ }
+      }
+      if (punto) {
+        try {
+          var porFeatures = this._consultarVector3DPorFeatures(capa, punto, mpp);
+          if (porFeatures.length) return porFeatures;
+        } catch (e) { /* sin coincidencia por features */ }
       }
       return porPick;
     }
@@ -4332,6 +4337,148 @@
       var x = a[0] + t * dx;
       var y = a[1] + t * dy;
       return Math.sqrt(Math.pow(p[0] - x, 2) + Math.pow(p[1] - y, 2));
+    }
+
+    _consultarVector3DPorFeatures(capa, punto, mpp) {
+      if (!punto || !capa || typeof capa.getFeatures !== 'function') return [];
+      var features = [];
+      try { features = capa.getFeatures() || []; } catch (e) { features = []; }
+      if (!features || !features.length) return [];
+      var tolerancia = Math.max(5 * (mpp || 1), 1);
+      var salida = [];
+      var self = this;
+      var tiempo = null;
+      try { if (global.Cesium && global.Cesium.JulianDate) tiempo = global.Cesium.JulianDate.now(); } catch (e) { tiempo = null; }
+
+      var proyectado = false;
+      try {
+        // Si la primera coordenada parece proyectada (metros), comparamos en XY.
+        var f0 = features[0];
+        var g0 = f0 && f0.getGeometry ? f0.getGeometry() : null;
+        var c0 = g0 && g0.getFlatCoordinates ? g0.getFlatCoordinates() : (g0 && g0.getCoordinates ? g0.getCoordinates() : null);
+        var p0 = Array.isArray(c0) ? c0 : null;
+        while (Array.isArray(p0) && Array.isArray(p0[0])) p0 = p0[0];
+        if (p0 && typeof p0[0] === 'number' && (Math.abs(p0[0]) > 180 || Math.abs(p0[1]) > 90)) proyectado = true;
+      } catch (e) { proyectado = false; }
+
+      var ref = proyectado ? [punto.x, punto.y] : [punto.lon, punto.lat];
+      var tol = proyectado ? tolerancia : tolerancia; // metros en ambos casos
+      var cercaPunto = function (c) {
+        if (!c || typeof c[0] !== 'number') return false;
+        if (proyectado) {
+          var dx = c[0] - ref[0];
+          var dy = c[1] - ref[1];
+          return Math.sqrt(dx * dx + dy * dy) <= tol;
+        }
+        return self._puntoCercaDeLonLat(c, punto, tol);
+      };
+      var puntoEnLinea = function (coords) {
+        if (!coords || coords.length < 2) return false;
+        for (var i = 0; i < coords.length - 1; i += 1) {
+          var a = coords[i], b = coords[i + 1];
+          if (!a || !b) continue;
+          var dx, dy, bx, by, px, py;
+          if (proyectado) {
+            px = ref[0] - a[0]; py = ref[1] - a[1]; bx = b[0] - a[0]; by = b[1] - a[1];
+          } else {
+            var cos = Math.cos(punto.lat * Math.PI / 180);
+            px = (punto.lon - a[0]) * 111320 * cos; py = (punto.lat - a[1]) * 110540;
+            bx = (b[0] - a[0]) * 111320 * cos; by = (b[1] - a[1]) * 110540;
+          }
+          var largo2 = bx * bx + by * by;
+          var t = largo2 === 0 ? 0 : Math.max(0, Math.min(1, (px * bx + py * by) / largo2));
+          dx = px - t * bx; dy = py - t * by;
+          if (Math.sqrt(dx * dx + dy * dy) <= tol) return true;
+        }
+        return false;
+      };
+      var puntoEnPoli = function (anillos) {
+        if (!anillos || !anillos.length) return false;
+        var rx = ref[0], ry = ref[1];
+        var dentro = false;
+        for (var a = 0; a < anillos.length; a += 1) {
+          var anillo = anillos[a] || [];
+          var enAnillo = false;
+          for (var i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
+            var xi = anillo[i][0], yi = anillo[i][1];
+            var xj = anillo[j][0], yj = anillo[j][1];
+            var intersecta = ((yi > ry) !== (yj > ry)) && (rx < (xj - xi) * (ry - yi) / ((yj - yi) || 1e-12) + xi);
+            if (intersecta) enAnillo = !enAnillo;
+          }
+          if (a === 0) dentro = enAnillo; else if (enAnillo) dentro = false;
+        }
+        return dentro;
+      };
+
+      features.forEach(function (feature) {
+        if (!feature) return;
+        var geom = null;
+        try { geom = feature.getGeometry ? feature.getGeometry() : null; } catch (e) { geom = null; }
+        if (!geom) return;
+        var tipo = '';
+        try { tipo = String((geom.getType ? geom.getType() : geom.type) || '').toLowerCase(); } catch (e) { tipo = ''; }
+        var coords = null;
+        try { coords = geom.getCoordinates ? geom.getCoordinates() : geom.coordinates; } catch (e) { coords = null; }
+        var coincide = false;
+        try {
+          if (tipo === 'point') {
+            coincide = cercaPunto(coords);
+          } else if (tipo === 'multipoint') {
+            (coords || []).forEach(function (c) { if (cercaPunto(c)) coincide = true; });
+          } else if (tipo === 'linestring') {
+            coincide = puntoEnLinea(coords);
+          } else if (tipo === 'multilinestring') {
+            (coords || []).forEach(function (l) { if (puntoEnLinea(l)) coincide = true; });
+          } else if (tipo === 'polygon') {
+            coincide = puntoEnPoli(coords);
+          } else if (tipo === 'multipolygon') {
+            (coords || []).forEach(function (p) { if (puntoEnPoli(p)) coincide = true; });
+          }
+        } catch (e) { coincide = false; }
+        if (!coincide) return;
+        var normalizado = self._normalizarFeatureOL(feature, capa);
+        if (normalizado) salida.push(normalizado);
+      });
+      return salida;
+    }
+
+    _puntoEnLineaCoords(coords, punto, tolerancia) {
+      if (!coords || coords.length < 2) return false;
+      for (var i = 0; i < coords.length - 1; i += 1) {
+        var a = coords[i];
+        var b = coords[i + 1];
+        if (!a || !b) continue;
+        // distancia aproximada en metros en coords lon/lat
+        var cos = Math.cos(punto.lat * Math.PI / 180);
+        var p = [(punto.lon - a[0]) * 111320 * cos, (punto.lat - a[1]) * 110540];
+        var bx = (b[0] - a[0]) * 111320 * cos;
+        var by = (b[1] - a[1]) * 110540;
+        var largo2 = bx * bx + by * by;
+        var t = largo2 === 0 ? 0 : Math.max(0, Math.min(1, (p[0] * bx + p[1] * by) / largo2));
+        var dx = p[0] - t * bx;
+        var dy = p[1] - t * by;
+        if (Math.sqrt(dx * dx + dy * dy) <= tolerancia) return true;
+      }
+      return false;
+    }
+
+    _puntoEnPoligonoCoords(anillos, lon, lat) {
+      if (!anillos || !anillos.length) return false;
+      var dentro = false;
+      for (var a = 0; a < anillos.length; a += 1) {
+        var anillo = anillos[a] || [];
+        var enAnillo = false;
+        for (var i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
+          var xi = anillo[i][0], yi = anillo[i][1];
+          var xj = anillo[j][0], yj = anillo[j][1];
+          var intersecta = ((yi > lat) !== (yj > lat))
+            && (lon < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi);
+          if (intersecta) enAnillo = !enAnillo;
+        }
+        if (a === 0) dentro = enAnillo;
+        else if (enAnillo) dentro = false;
+      }
+      return dentro;
     }
 
     _dataSourceDeCapa(capa) {
