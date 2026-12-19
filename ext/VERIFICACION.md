@@ -248,6 +248,9 @@ que quede constancia de lo que ya se probó.
 - [x] 2026-12-17 · muestra MVTLayer y visor mvt, selector de capas · La extensión de selector de capa, tiene errores de CSS, no se muestra como el resto, sobre todo en m-panel-btn g-cartografia-flecha-izquierda que se muestra como con un borde transparente · consola: sin errores; medido: el panel abierto transparente conservaba la sombra de la API y la regla de la flecha no estaba limitada al plugin · corregido (cea8af0)
 - [x] 2026-12-17 · muestra MVTLayer, selector de capas base · las imágenes de las capas base en la extensión del selector de capa base no se ven · red: 404 en `../../img/IGNBase.jpg` (naturalWidth 0) · corregido (cea8af0)
 - [x] 2026-12-19 · muestra MVTLayer / tiposDeCapas, selector de capas base · No había una capa MVT como capa base para comprobar su funcionamiento en 2D/3D y selector · consola: sin errores; faltaba opción MVT base en `crearCapasBaseTipos()` · corregido (añadida base BTN MVT en `crearCapasBaseTipos()`)
+- [x] 2026-12-19 · muestra MVTLayer, 3D selector de bases · No se mostraba MVT como capa base en 3D · consola: CORS/404 en teselas inexistentes y el fallback de proxy devolvía JSON de error que se intentaba parsear como PBF; además el render 3D solo dibujaba polígonos · corregido (MVTLayer 3D: `fetchArrayBuffer` con fallback a proxy y tratamiento de 404/respuesta JSON como tesela vacía; render de puntos y líneas en el canvas 3D)
+- [x] 2026-12-19 · muestra MVTLayer, 2D/3D · El estilo de las capas MVT debe ser el mismo en 2D y 3D · consola: sin errores; el renderizador 3D solo pintaba polígonos y ignoraba líneas/puntos · corregido (MVTLayer 3D: soporte de líneas y puntos en `requestImage`, con color de fallback visible)
+  
 
 #### alphanumericLayer — [muestra](./_comun/showcase.html?ext=alphanumericLayer) · [CapaAlfanumerica](../mapas/CapaAlfanumerica/index.html)
 

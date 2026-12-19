@@ -279,6 +279,50 @@
    * decide si los pasa a lon/lat.
    * ------------------------------------------------------------------ */
 
+
+  function obtenerProxyUrl() {
+    try {
+      const api = (typeof window !== 'undefined') ? (window.IDEE || window.M) : null;
+      if (api) {
+        if (typeof api.config === 'function') {
+          const p = api.config('PROXY_URL') || api.config('proxy_url');
+          if (p && String(p) !== 'undefined') return p;
+        }
+        if (api.config && typeof api.config === 'object') {
+          const p = api.config.PROXY_URL || api.config.proxy_url;
+          if (p && String(p) !== 'undefined') return p;
+        }
+      }
+    } catch (e) { /* noop */ }
+    // Fallback al proxy público de API-IDEE (necesario para servicios sin CORS).
+    return 'https://componentes-desarrollo.idee.es/api-idee/api/proxy';
+  }
+
+  async function fetchArrayBuffer(url) {
+    try {
+      const respuesta = await fetch(url);
+      if (respuesta.status === 204 || respuesta.status === 404) return new ArrayBuffer(0);
+      if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status + ' en ' + url);
+      return await respuesta.arrayBuffer();
+    } catch (errDirecto) {
+      const proxy = obtenerProxyUrl();
+      if (!proxy) throw errDirecto;
+      const sep = proxy.indexOf('?') >= 0 ? '&' : '?';
+      const urlProxy = proxy + sep + 'url=' + encodeURIComponent(url);
+      const respuesta = await fetch(urlProxy);
+      if (respuesta.status === 204 || respuesta.status === 404) return new ArrayBuffer(0);
+      if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status + ' en ' + urlProxy);
+      const buffer = await respuesta.arrayBuffer();
+      // El proxy puede devolver JSON de error con 200; eso no es una tesela PBF.
+      if (buffer && buffer.byteLength > 0 && buffer.byteLength < 1024) {
+        try {
+          const head = String.fromCharCode.apply(null, Array.from(new Uint8Array(buffer.slice(0, 16))));
+          if (/^\s*[\{\[]/.test(head)) return new ArrayBuffer(0);
+        } catch (e) { /* noop */ }
+      }
+      return buffer;
+    }
+  }
   class LectorMVT {
     /**
      * @param {Object} opciones
@@ -346,9 +390,7 @@
         throw new Error('La plantilla de URL no tiene {z}, {x} y {y}: ' + this.url);
       }
 
-      const respuesta = await fetch(url);
-      if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status + ' en ' + url);
-      const buffer = await respuesta.arrayBuffer();
+      const buffer = await fetchArrayBuffer(url);
       salida.bytes = buffer.byteLength;
 
       // Una tesela vacía son 21 bytes (medido): no hay nada que leer.
@@ -752,9 +794,8 @@
       const url = this.url
         .replace('{z}', z).replace('{x}', x).replace('{y}', y);
       try {
-        const respuesta = await fetch(url);
-        if (!respuesta.ok) return obtenerCanvasVacio();
-        const buffer = await respuesta.arrayBuffer();
+        const buffer = await fetchArrayBuffer(url).catch(() => null);
+        if (!buffer) return obtenerCanvasVacio();
         if (!buffer || buffer.byteLength < 40) return obtenerCanvasVacio();
 
         const VectorTile = await cargarVectorTile();
@@ -773,34 +814,58 @@
 
         for (let i = 0; i < capa.length; i++) {
           const feature = capa.feature(i);
-          if (feature.type !== 3) continue; // 3 = polígono
+          const tipo = feature.type; // 1 punto, 2 línea, 3 polígono
+          if (tipo !== 1 && tipo !== 2 && tipo !== 3) continue;
 
           const codigoNacional = feature.properties && feature.properties.nationalcode;
           const codigo = codigoNacional ? String(codigoNacional).slice(-5) : null;
           const nombre = feature.properties && feature.properties.nameunit;
-          const color = this.colorDe(codigo, nombre);
+          const color = this.colorDe(codigo, nombre) || COLOR_SIN_DATO;
+          const geom = feature.loadGeometry();
+          if (!geom || !geom.length) continue;
 
-          const anillos = feature.loadGeometry();
-          if (!anillos || !anillos.length) continue;
-
-          ctx.beginPath();
-          for (const anillo of anillos) {
-            for (let j = 0; j < anillo.length; j++) {
-              const rx = anillo[j].x * escala;
-              const ry = anillo[j].y * escala;
-              if (j === 0) ctx.moveTo(rx, ry);
-              else ctx.lineTo(rx, ry);
+          if (tipo === 3) {
+            ctx.beginPath();
+            for (const anillo of geom) {
+              for (let j = 0; j < anillo.length; j++) {
+                const rx = anillo[j].x * escala;
+                const ry = anillo[j].y * escala;
+                if (j === 0) ctx.moveTo(rx, ry);
+                else ctx.lineTo(rx, ry);
+              }
+              ctx.closePath();
             }
-            ctx.closePath();
-          }
-
-          ctx.fillStyle = color;
-          ctx.fill('evenodd');
-
-          if (ANCHO_BORDE > 0) {
-            ctx.strokeStyle = COLOR_BORDE;
-            ctx.lineWidth = ANCHO_BORDE;
+            ctx.fillStyle = color;
+            ctx.fill('evenodd');
+            if (ANCHO_BORDE > 0) {
+              ctx.strokeStyle = COLOR_BORDE;
+              ctx.lineWidth = ANCHO_BORDE;
+              ctx.stroke();
+            }
+          } else if (tipo === 2) {
+            ctx.beginPath();
+            for (const linea of geom) {
+              for (let j = 0; j < linea.length; j++) {
+                const rx = linea[j].x * escala;
+                const ry = linea[j].y * escala;
+                if (j === 0) ctx.moveTo(rx, ry);
+                else ctx.lineTo(rx, ry);
+              }
+            }
+            ctx.strokeStyle = (color && color !== COLOR_SIN_DATO) ? color : '#4a90e2';
+            ctx.lineWidth = 1.2;
             ctx.stroke();
+          } else if (tipo === 1) {
+            ctx.fillStyle = (color && color !== COLOR_SIN_DATO) ? color : '#4a90e2';
+            for (const punto of geom) {
+              const p = Array.isArray(punto) ? punto[0] : punto;
+              if (!p) continue;
+              const rx = p.x * escala;
+              const ry = p.y * escala;
+              ctx.beginPath();
+              ctx.arc(rx, ry, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
         }
 
