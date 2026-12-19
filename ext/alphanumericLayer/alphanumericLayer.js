@@ -170,7 +170,8 @@
       return fam + ':' + code;
     }
     if (/^\d+$/.test(c)) return 'EPSG:' + c;
-    if (/^epsg:\d+$/i.test(c)) return 'EPSG:' + c.split(':')[1];
+    const epsg = /^epsg:(\d+)/i.exec(c);
+    if (epsg) return 'EPSG:' + epsg[1];
     return c;
   }
 
@@ -1003,7 +1004,7 @@
       };
 
       try {
-        this._vectorLayer = new IDEE.layer.GeoJSON(optsGeoJSON, estilo ? { style: estilo } : undefined);
+        this._vectorLayer = new IDEE.layer.GeoJSON(optsGeoJSON, estilo ? { style: estilo, clampToGround: true } : { clampToGround: true });
         this._vectorLayer.displayInLayerSwitcher = false;
         if (typeof this._map.addLayers === 'function') {
           this._map.addLayers(this._vectorLayer);
