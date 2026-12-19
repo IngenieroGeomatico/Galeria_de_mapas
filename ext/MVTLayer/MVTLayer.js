@@ -122,10 +122,9 @@
   const ZOOM_MIN = 5;
   const ZOOM_MAX = 14;
 
-  // Color de las entidades sin fila en el CSV. Medido: son 84 de 9 199 y todas
-  // tienen código 53xxx, o sea mancomunidades y entidades singulares, que el INE
-  // no publica como municipios. No son municipios sin dato: no son municipios.
-  const COLOR_SIN_DATO = 'rgba(150, 150, 150, 0.75)';
+  // Color por defecto de relleno (aproximación al estilo genérico de OL en 2D).
+  // También se usa como «sin dato» cuando no hay función de color.
+  const COLOR_SIN_DATO = 'rgba(51, 153, 204, 0.20)';
 
   /* ------------------------------------------------------------------ *
    * Dependencias: las trae el plugin, NO el visualizador
@@ -753,8 +752,8 @@
    *    según la distancia de la cámara a cada parte del terreno.
    * ------------------------------------------------------------------ */
 
-  const ANCHO_BORDE = 1.0;
-  const COLOR_BORDE = '#222222';
+  const ANCHO_BORDE = 1.2;
+  const COLOR_BORDE = '#3399CC';
   let CANVAS_VACIO = null;
 
   function obtenerCanvasVacio() {
@@ -772,7 +771,7 @@
       const Cesium = window.Cesium;
       this.Cesium = Cesium;
       this.url = o.url;
-      this.capas = o.capas || 'municipio';
+      this.capas = o.capas || '';
       this.extent = o.extent || 4096;
       this.colorDe = o.colorDe || (() => COLOR_SIN_DATO);
 
@@ -801,70 +800,73 @@
         const VectorTile = await cargarVectorTile();
         const Pbf = await cargarPbf();
         const tesela = new VectorTile(new Pbf(new Uint8Array(buffer)));
-        const capa = this.capas
-          ? tesela.layers[this.capas]
-          : tesela.layers[Object.keys(tesela.layers)[0]];
-        if (!capa || !capa.length) return obtenerCanvasVacio();
+        const nombresCapas = this.capas
+          ? [this.capas]
+          : Object.keys(tesela.layers || {});
+        const capas = nombresCapas.map((n) => tesela.layers[n]).filter((c) => c && c.length);
+        if (!capas.length) return obtenerCanvasVacio();
 
         const canvas = document.createElement('canvas');
         canvas.width = this.tileWidth;
         canvas.height = this.tileHeight;
         const ctx = canvas.getContext('2d');
-        const escala = this.tileWidth / (capa.extent || this.extent);
 
-        for (let i = 0; i < capa.length; i++) {
-          const feature = capa.feature(i);
-          const tipo = feature.type; // 1 punto, 2 línea, 3 polígono
-          if (tipo !== 1 && tipo !== 2 && tipo !== 3) continue;
+        for (const capa of capas) {
+          const escala = this.tileWidth / (capa.extent || this.extent);
+          for (let i = 0; i < capa.length; i++) {
+            const feature = capa.feature(i);
+            const tipo = feature.type; // 1 punto, 2 línea, 3 polígono
+            if (tipo !== 1 && tipo !== 2 && tipo !== 3) continue;
 
-          const codigoNacional = feature.properties && feature.properties.nationalcode;
-          const codigo = codigoNacional ? String(codigoNacional).slice(-5) : null;
-          const nombre = feature.properties && feature.properties.nameunit;
-          const color = this.colorDe(codigo, nombre) || COLOR_SIN_DATO;
-          const geom = feature.loadGeometry();
-          if (!geom || !geom.length) continue;
+            const codigoNacional = feature.properties && feature.properties.nationalcode;
+            const codigo = codigoNacional ? String(codigoNacional).slice(-5) : null;
+            const nombre = feature.properties && feature.properties.nameunit;
+            const color = this.colorDe(codigo, nombre) || COLOR_SIN_DATO;
+            const geom = feature.loadGeometry();
+            if (!geom || !geom.length) continue;
 
-          if (tipo === 3) {
-            ctx.beginPath();
-            for (const anillo of geom) {
-              for (let j = 0; j < anillo.length; j++) {
-                const rx = anillo[j].x * escala;
-                const ry = anillo[j].y * escala;
-                if (j === 0) ctx.moveTo(rx, ry);
-                else ctx.lineTo(rx, ry);
-              }
-              ctx.closePath();
-            }
-            ctx.fillStyle = color;
-            ctx.fill('evenodd');
-            if (ANCHO_BORDE > 0) {
-              ctx.strokeStyle = COLOR_BORDE;
-              ctx.lineWidth = ANCHO_BORDE;
-              ctx.stroke();
-            }
-          } else if (tipo === 2) {
-            ctx.beginPath();
-            for (const linea of geom) {
-              for (let j = 0; j < linea.length; j++) {
-                const rx = linea[j].x * escala;
-                const ry = linea[j].y * escala;
-                if (j === 0) ctx.moveTo(rx, ry);
-                else ctx.lineTo(rx, ry);
-              }
-            }
-            ctx.strokeStyle = (color && color !== COLOR_SIN_DATO) ? color : '#4a90e2';
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
-          } else if (tipo === 1) {
-            ctx.fillStyle = (color && color !== COLOR_SIN_DATO) ? color : '#4a90e2';
-            for (const punto of geom) {
-              const p = Array.isArray(punto) ? punto[0] : punto;
-              if (!p) continue;
-              const rx = p.x * escala;
-              const ry = p.y * escala;
+            if (tipo === 3) {
               ctx.beginPath();
-              ctx.arc(rx, ry, 2.2, 0, Math.PI * 2);
-              ctx.fill();
+              for (const anillo of geom) {
+                for (let j = 0; j < anillo.length; j++) {
+                  const rx = anillo[j].x * escala;
+                  const ry = anillo[j].y * escala;
+                  if (j === 0) ctx.moveTo(rx, ry);
+                  else ctx.lineTo(rx, ry);
+                }
+                ctx.closePath();
+              }
+              ctx.fillStyle = color;
+              ctx.fill('evenodd');
+              if (ANCHO_BORDE > 0) {
+                ctx.strokeStyle = COLOR_BORDE;
+                ctx.lineWidth = ANCHO_BORDE;
+                ctx.stroke();
+              }
+            } else if (tipo === 2) {
+              ctx.beginPath();
+              for (const linea of geom) {
+                for (let j = 0; j < linea.length; j++) {
+                  const rx = linea[j].x * escala;
+                  const ry = linea[j].y * escala;
+                  if (j === 0) ctx.moveTo(rx, ry);
+                  else ctx.lineTo(rx, ry);
+                }
+              }
+              ctx.strokeStyle = (color && color !== COLOR_SIN_DATO) ? color : COLOR_BORDE;
+              ctx.lineWidth = 1.2;
+              ctx.stroke();
+            } else if (tipo === 1) {
+              ctx.fillStyle = (color && color !== COLOR_SIN_DATO) ? color : COLOR_BORDE;
+              for (const punto of geom) {
+                const p = Array.isArray(punto) ? punto[0] : punto;
+                if (!p) continue;
+                const rx = p.x * escala;
+                const ry = p.y * escala;
+                ctx.beginPath();
+                ctx.arc(rx, ry, 2.2, 0, Math.PI * 2);
+                ctx.fill();
+              }
             }
           }
         }
