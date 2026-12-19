@@ -122,9 +122,8 @@
   const ZOOM_MIN = 5;
   const ZOOM_MAX = 14;
 
-  // Color por defecto de relleno (aproximación al estilo genérico de OL en 2D).
-  // También se usa como «sin dato» cuando no hay función de color.
-  const COLOR_SIN_DATO = 'rgba(51, 153, 204, 0.40)';
+  // Color por defecto de MVT en 3D: mismo morado por defecto que en 2D.
+  const COLOR_SIN_DATO = 'rgba(128, 0, 128, 0.40)';
 
   /* ------------------------------------------------------------------ *
    * Dependencias: las trae el plugin, NO el visualizador
@@ -753,7 +752,7 @@
    * ------------------------------------------------------------------ */
 
   const ANCHO_BORDE = 1.2;
-  const COLOR_BORDE = '#3399CC';
+  const COLOR_BORDE = '#800080';
   let CANVAS_VACIO = null;
 
   function obtenerCanvasVacio() {
