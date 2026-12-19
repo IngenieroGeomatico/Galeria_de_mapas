@@ -122,9 +122,9 @@
   const ZOOM_MIN = 5;
   const ZOOM_MAX = 14;
 
-  // Estilo por defecto de MVT (igual que Generic.DEFAULT_NULL en 2D):
-  // fill rgba(255,255,255,0.4), stroke #3399CC, width 1.5, point radius 5.
-  const COLOR_SIN_DATO = 'rgba(255, 255, 255, 0.4)';
+  // Estilo por defecto de MVT en 2D (IDEE.layer.MVT.DEFAULT_PARAMS_STYLE/DEFAULT_OPTIONS_STYLE):
+  // fill #fff opacity 0.6, stroke #827ec5 width 2, point radius 5.
+  const COLOR_SIN_DATO = 'rgba(255, 255, 255, 0.6)';
 
   /* ------------------------------------------------------------------ *
    * Dependencias: las trae el plugin, NO el visualizador
@@ -720,8 +720,8 @@
    *    según la distancia de la cámara a cada parte del terreno.
    * ------------------------------------------------------------------ */
 
-  const ANCHO_BORDE = 1.5;
-  const COLOR_BORDE = '#3399CC';
+  const ANCHO_BORDE = 2;
+  const COLOR_BORDE = '#827ec5';
   let CANVAS_VACIO = null;
 
   function obtenerCanvasVacio() {
@@ -794,7 +794,7 @@
             const geom = feature.loadGeometry();
             if (!geom || !geom.length) continue;
             const st = this.mvtStyle || {};
-            const lineWidth = (st.lineWidth != null ? st.lineWidth : 1.2);
+            const lineWidth = (st.lineWidth != null ? st.lineWidth : ANCHO_BORDE);
 
             if (tipo === 3) {
               ctx.beginPath();
