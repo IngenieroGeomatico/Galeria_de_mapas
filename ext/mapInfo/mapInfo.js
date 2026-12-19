@@ -4479,13 +4479,6 @@
           'geográficas (EPSG:4326) o la Mercator plana (EPSG:3857).', 'error');
         return false;
       }
-      // El modo plano (COLUMBUS_VIEW/SCENE2D) descoloca visualmente las capas en 3D.
-      // Se mantiene la vista globo (EPSG:4326/4979) para no romper la georreferenciación.
-      if (modo === 'plano') {
-        this._rechazar(this._selector);
-        this._avisoAlta('La vista plana (EPSG:3857) no está disponible en modo 3D porque descoloca las capas. Usa EPSG:4326 en 3D o cambia a 2D para usar 3857.', 'error');
-        return false;
-      }
       this._epsg3D = codigo;
       const aplicada = this._aplicarModo3D(modo);
       this._ajustarSelector();
@@ -4522,6 +4515,9 @@
           ? (SM && SM.COLUMBUS_VIEW !== undefined ? SM.COLUMBUS_VIEW : 1)
           : 3;
         escena.mode = valor;
+        // En vista plana (Columbus) CLAMP_TO_GROUND puede colocar mal los puntos;
+        // se pasa a NONE en plano y se restaura a CLAMP_TO_GROUND al volver a globo.
+        this._ajustarClampEntidades(plano);
         return true;
       } catch (e) {
         // Si el modo de escena no se puede poner (versiones antiguas sin
@@ -4539,6 +4535,43 @@
           return false;
         }
       }
+    }
+
+    /**
+     * Ajusta heightReference de entidades al cambiar entre globo y vista plana.
+     * En Columbus/2D, CLAMP_TO_GROUND puede descolocar puntos; se usa NONE en plano
+     * y se restaura el valor original al volver a globo.
+     * @param {boolean} plano true si se pasa a vista plana.
+     */
+    _ajustarClampEntidades(plano) {
+      try {
+        const C = window.Cesium;
+        if (!C || !C.HeightReference) return;
+        const mapImpl = this._map && typeof this._map.getMapImpl === 'function' ? this._map.getMapImpl() : null;
+        const dss = mapImpl && mapImpl.dataSources;
+        if (!dss || typeof dss.length !== 'number') return;
+        for (let i = 0; i < dss.length; i++) {
+          const ds = dss.get(i);
+          const vals = (ds && ds.entities && ds.entities.values) || [];
+          for (let j = 0; j < vals.length; j++) {
+            const e = vals[j];
+            const objs = [e.point, e.billboard, e.label, e.model].filter(Boolean);
+            objs.forEach((obj) => {
+              if (!obj.heightReference) return;
+              if (plano) {
+                if (obj.heightReference._value === C.HeightReference.CLAMP_TO_GROUND
+                  || obj.heightReference._value === C.HeightReference.RELATIVE_TO_GROUND) {
+                  obj.__prevHeightReference = obj.heightReference._value;
+                  obj.heightReference = C.HeightReference.NONE;
+                }
+              } else if (obj.__prevHeightReference !== undefined) {
+                obj.heightReference = obj.__prevHeightReference;
+                delete obj.__prevHeightReference;
+              }
+            });
+          }
+        }
+      } catch (e) { /* noop */ }
     }
 
     /**
