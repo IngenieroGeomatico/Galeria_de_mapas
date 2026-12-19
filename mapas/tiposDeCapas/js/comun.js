@@ -263,6 +263,7 @@ function crearCapasBaseTipos() {
         url: 'https://vt-btn.idee.es/1.0.0/btn/tile/{z}/{y}/{x}.pbf',
         name: '__base_MVT_BTN',
         legend: 'BTN (MVT base)',
+        layers: 'pais',
         isBase: true,
         extract: false,
         maxZoom: 16,
