@@ -1039,6 +1039,15 @@
       // Si tiene geometría, pintar en el mapa
       this._renderVectorLayer();
 
+      // Si cambia la proyección del mapa, recrear la capa visual para reproyectar.
+      this._onProjChange = () => {
+        try { this._renderVectorLayer(); } catch (e) { /* noop */ }
+      };
+      const evtProj = (api() && api().evt && (api().evt.CHANGE_PROJ || api().evt.CHANGE || 'change:proj')) || 'change:proj';
+      try {
+        if (typeof map.on === 'function') map.on(evtProj, this._onProjChange);
+      } catch (e) { /* noop */ }
+
       // Avisa al selector de capas para que se repinte.
       try {
         if (typeof window !== 'undefined' && typeof window.renderLayerList === 'function') {
@@ -1054,6 +1063,14 @@
      */
     destroy() {
       if (this._map) {
+        if (this._onProjChange) {
+          try {
+            const evtProj = (api() && api().evt && (api().evt.CHANGE_PROJ || api().evt.CHANGE || 'change:proj')) || 'change:proj';
+            if (typeof this._map.un === 'function') this._map.un(evtProj, this._onProjChange);
+            else if (typeof this._map.off === 'function') this._map.off(evtProj, this._onProjChange);
+          } catch (e) { /* noop */ }
+          this._onProjChange = null;
+        }
         if (this._vectorLayer) {
           try {
             if (typeof this._map.removeLayers === 'function') {
