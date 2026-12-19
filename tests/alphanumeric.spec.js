@@ -15,7 +15,7 @@ async function cambiaA3D(page) {
 }
 
 test.describe('AlphanumericLayer (muestra)', () => {
-  test('muestra incluye capa base alfanumérica y capa sin geometría', async ({ page }) => {
+  test('muestra incluye una capa de cada tipo (CSV, JSON, GeoJSON, sin geometría y base)', async ({ page }) => {
     await page.goto(`${BASE}/ext/_comun/showcase.html?ext=alphanumericLayer`, { waitUntil: 'domcontentloaded' });
     await esperaMapa(page);
     await page.waitForTimeout(3000);
@@ -30,14 +30,30 @@ test.describe('AlphanumericLayer (muestra)', () => {
       return { alphas };
     });
     const nombres = info.alphas.map(a => a.name);
-    expect(nombres).toContain('capa_municipios_csv');
-    expect(nombres).toContain('capa_lugares_json');
-    expect(nombres).toContain('capa_sin_geometria');
-    expect(nombres).toContain('capa_base_alfanumerica');
-    const sinGeom = info.alphas.find(a => a.name === 'capa_sin_geometria');
+    expect(nombres).toContain('alf_csv');
+    expect(nombres).toContain('alf_json');
+    expect(nombres).toContain('alf_geojson');
+    expect(nombres).toContain('alf_sin_geometria');
+    expect(nombres).toContain('alf_fromcsv');
+    expect(nombres).toContain('alf_base');
+
+    const csv = info.alphas.find(a => a.name === 'alf_csv');
+    const json = info.alphas.find(a => a.name === 'alf_json');
+    const geojson = info.alphas.find(a => a.name === 'alf_geojson');
+    const sinGeom = info.alphas.find(a => a.name === 'alf_sin_geometria');
+    const fromcsv = info.alphas.find(a => a.name === 'alf_fromcsv');
+    const base = info.alphas.find(a => a.name === 'alf_base');
+
+    expect(csv.hasGeometry).toBe(true);
+    expect(csv.records).toBe(2);
+    expect(json.hasGeometry).toBe(true);
+    expect(json.records).toBe(2);
+    expect(geojson.hasGeometry).toBe(true);
+    expect(geojson.records).toBe(2);
     expect(sinGeom.hasGeometry).toBe(false);
     expect(sinGeom.records).toBe(2);
-    const base = info.alphas.find(a => a.name === 'capa_base_alfanumerica');
+    expect(fromcsv.hasGeometry).toBe(true);
+    expect(fromcsv.records).toBe(2);
     expect(base.isBase).toBe(true);
     expect(base.hasGeometry).toBe(true);
   });
@@ -49,16 +65,14 @@ test.describe('AlphanumericLayer (muestra)', () => {
     await page.waitForTimeout(3000);
     await cambiaA3D(page);
 
-    // Esperar a que las entidades o features estén disponibles
     await page.waitForFunction(() => {
       const m = window.mapajs;
       if (!m) return false;
-      const capas = m.getLayers().filter(l => l && l.type === 'GeoJSON' && /capa_municipios_csv__visual/.test(l.name || ''));
+      const capas = m.getLayers().filter(l => l && l.type === 'GeoJSON' && /alf_csv__visual/.test(l.name || ''));
       if (!capas.length) return false;
       const impl = capas[0].getImpl && capas[0].getImpl();
       const ds = impl && impl.cesiumLayer;
       const n = ds && ds.entities && ds.entities.values ? ds.entities.values.length : 0;
-      // Acepta también si hay features de fachada (fallback de información)
       const feats = capas[0].getFeatures ? capas[0].getFeatures() : [];
       return n > 0 || (feats && feats.length > 0);
     }, null, { timeout: 45000 });
@@ -66,7 +80,7 @@ test.describe('AlphanumericLayer (muestra)', () => {
     const coords = await page.evaluate(() => {
       const m = window.mapajs;
       const C = window.Cesium;
-      const layer = m.getLayers().find(l => l && l.name === 'capa_municipios_csv__visual');
+      const layer = m.getLayers().find(l => l && l.name === 'alf_csv__visual');
       const ents = (layer.getImpl().cesiumLayer.entities.values || []).map(e => {
         const p = e.position.getValue(C.JulianDate.now());
         const c = C.Cartographic.fromCartesian(p);
@@ -81,7 +95,6 @@ test.describe('AlphanumericLayer (muestra)', () => {
     expect(Math.abs(cercedilla.lat - 40.7388)).toBeLessThan(0.01);
     expect(Math.abs(cercedilla.h)).toBeLessThan(5000);
 
-    // Consultar información por API interna sobre coordenada conocida
     const resultado = await page.evaluate(async () => {
       const m = window.mapajs;
       const info = (m.getPlugins() || []).find(p => p && p.name === 'miPlugin_information');
@@ -91,10 +104,10 @@ test.describe('AlphanumericLayer (muestra)', () => {
       const cart = C.Cartesian3.fromDegrees(punto.lon, punto.lat, 0);
       const win = C.SceneTransforms.worldToWindowCoordinates(impl.scene, cart);
       const pixel = win ? [win.x, win.y] : null;
-      const capa = m.getLayers().find(l => l && l.name === 'capa_municipios_csv__visual');
+      const capa = m.getLayers().find(l => l && l.name === 'alf_csv__visual');
       const out = await info._consultarCapa(capa, 'vector', punto, pixel, cart, 1, 999);
       const features = out && out.porFormato && out.porFormato.vector && out.porFormato.vector.features ? out.porFormato.vector.features : [];
-      return { omitida: !!(out && out.omitida), n: features.length, props: features[0] ? features[0].propiedades || features[0].properties || features[0].attributes : null };
+      return { omitida: !!(out && out.omitida), n: features.length };
     });
     expect(resultado.omitida).toBe(false);
     expect(resultado.n).toBeGreaterThan(0);
