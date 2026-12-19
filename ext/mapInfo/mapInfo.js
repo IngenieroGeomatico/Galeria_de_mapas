@@ -4511,28 +4511,10 @@
       try {
         const C = window.Cesium;
         const SM = (C && C.SceneMode) ? C.SceneMode : null;
-        // SCENE2D (2) es vista plana cenital sin inclinación; evita el efecto
-        // "mapa inclinado / puntos volando" que provoca COLUMBUS_VIEW en este flujo.
         const valor = plano
-          ? (SM && SM.SCENE2D !== undefined ? SM.SCENE2D : 2)
+          ? (SM && SM.COLUMBUS_VIEW !== undefined ? SM.COLUMBUS_VIEW : 1)
           : 3;
         escena.mode = valor;
-        // Al pasar a plano (Columbus) la cámara queda inclinada y los puntos parecen
-        // descolocados; se fuerza vista cenital (norte arriba, mirando abajo).
-        if (plano && escena.camera) {
-          try {
-            const cam = escena.camera;
-            const cart = cam.positionCartographic;
-            if (cart && C && C.Math) {
-              cam.setView({
-                destination: C.Cartesian3.fromRadians(cart.longitude, cart.latitude, cart.height),
-                orientation: { heading: 0, pitch: -C.Math.PI_OVER_TWO, roll: 0 },
-              });
-            } else {
-              cam.setView({ orientation: { heading: 0, pitch: -Math.PI / 2, roll: 0 } });
-            }
-          } catch (eCam) { /* noop */ }
-        }
         return true;
       } catch (e) {
         // Si el modo de escena no se puede poner (versiones antiguas sin
