@@ -4479,6 +4479,13 @@
           'geográficas (EPSG:4326) o la Mercator plana (EPSG:3857).', 'error');
         return false;
       }
+      // El modo plano (COLUMBUS_VIEW/SCENE2D) descoloca visualmente las capas en 3D.
+      // Se mantiene la vista globo (EPSG:4326/4979) para no romper la georreferenciación.
+      if (modo === 'plano') {
+        this._rechazar(this._selector);
+        this._avisoAlta('La vista plana (EPSG:3857) no está disponible en modo 3D porque descoloca las capas. Usa EPSG:4326 en 3D o cambia a 2D para usar 3857.', 'error');
+        return false;
+      }
       this._epsg3D = codigo;
       const aplicada = this._aplicarModo3D(modo);
       this._ajustarSelector();
