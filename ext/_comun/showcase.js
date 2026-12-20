@@ -496,6 +496,29 @@
     return false;
   }
 
+  // En Cesium, algunos GeoJSON se cargan sin clamp pese a pasar la opción;
+  // se fuerza sobre las entidades para que los polígonos no queden bajo el terreno.
+  function aplicarClampCesiumCapa(capa) {
+    try {
+      const impl = capa && typeof capa.getImpl === 'function' ? capa.getImpl() : null;
+      const ds = impl && impl.cesiumLayer;
+      const C = window.Cesium;
+      if (!ds || !C || !ds.entities || !ds.entities.values) return;
+      if (typeof ds.clampToGround === 'boolean') ds.clampToGround = true;
+      const now = C.JulianDate.now();
+      ds.entities.values.forEach(function (e) {
+        try {
+          if (e.polygon) {
+            if (C.HeightReference) e.polygon.heightReference = C.HeightReference.CLAMP_TO_GROUND;
+          }
+          if (e.polyline && typeof e.polyline.clampToGround !== 'undefined') e.polyline.clampToGround = true;
+          if (e.billboard && C.HeightReference) e.billboard.heightReference = C.HeightReference.CLAMP_TO_GROUND;
+          if (e.point && C.HeightReference) e.point.heightReference = C.HeightReference.CLAMP_TO_GROUND;
+        } catch (err) { /* noop */ }
+      });
+    } catch (e) { /* noop */ }
+  }
+
   // Marca la capa como base SOLO cuando ha cargado. La API no pinta una capa
   // GeoJSON que nace con isBase=true (0 features en OpenLayers), pero una vez
   // cargada sí se puede marcar: así `getOverlayLayers()` no la transfiere al
@@ -535,6 +558,7 @@
         if (--intentos > 0) setTimeout(comprobar, 150);
         return;
       }
+      aplicarClampCesiumCapa(capa);
       try {
         if (capa.isBase !== true) capa.isBase = true;
       } catch (e) { /* noop */ }
@@ -566,9 +590,11 @@
           setTimeout(function () {
             try {
               if (mapaRef && typeof mapaRef.getLayers === 'function'
-                && mapaRef.getLayers().indexOf(capaSelector) !== -1
-                && capaGeoJSONCargada(capaSelector)) {
-                capaSelector.isBase = true;
+                && mapaRef.getLayers().indexOf(capaSelector) !== -1) {
+                aplicarClampCesiumCapa(capaSelector);
+                if (capaGeoJSONCargada(capaSelector)) {
+                  capaSelector.isBase = true;
+                }
               }
             } catch (e) { /* noop */ }
           }, 0);
