@@ -112,4 +112,114 @@ test.describe('AlphanumericLayer (muestra)', () => {
     expect(resultado.omitida).toBe(false);
     expect(resultado.n).toBeGreaterThan(0);
   });
+
+  test('al pasar a 3857/plano desde mapInfo los puntos siguen clavados al MDT y al volver a globo recuperan el clamp', async ({ page }) => {
+    test.setTimeout(120000);
+    await page.goto(`${BASE}/ext/_comun/showcase.html?ext=alphanumericLayer`, { waitUntil: 'domcontentloaded' });
+    await esperaMapa(page);
+    await page.waitForTimeout(3000);
+    await cambiaA3D(page);
+
+    await page.waitForFunction(() => {
+      const m = window.mapajs;
+      if (!m) return false;
+      const capa = m.getLayers().find(l => l && l.name === 'alf_csv__visual');
+      const ds = capa && capa.getImpl && capa.getImpl() && capa.getImpl().cesiumLayer;
+      return ds && ds.entities && ds.entities.values.length > 0;
+    }, null, { timeout: 45000 });
+
+    // Cambio real desde la ventana del selector de mapInfo a la vista plana.
+    await page.locator('.g-mapInfo-selector').click();
+    await page.waitForFunction(() => {
+      const modal = document.querySelector('.g-mapInfo-modal-capa');
+      return !!(modal && !modal.hidden);
+    }, null, { timeout: 5000 });
+    await page.locator('input.g-mapInfo-modal-radio[value="EPSG:3857"]').check();
+    await page.waitForFunction(() => {
+      const m = window.mapajs;
+      const S = m && m.getMapImpl && m.getMapImpl().scene;
+      return !!(S && S.mode === 1);
+    }, null, { timeout: 15000 });
+    await page.keyboard.press('Escape');
+
+    await page.waitForFunction(() => {
+      const C = window.Cesium;
+      const m = window.mapajs;
+      const capa = m.getLayers().find(l => l && l.name === 'alf_csv__visual');
+      const ds = capa && capa.getImpl && capa.getImpl().cesiumLayer;
+      const e = ds && ds.entities && ds.entities.values.find(x => Number(x.id) === 1);
+      if (!e || !e.point) return false;
+      const hr = e.point.heightReference;
+      const valor = hr && (typeof hr.getValue === 'function' ? hr.getValue(C.JulianDate.now()) : hr);
+      return valor === C.HeightReference.NONE;
+    }, null, { timeout: 15000 });
+
+    const plano = await page.evaluate(() => {
+      const C = window.Cesium;
+      const m = window.mapajs;
+      const S = m.getMapImpl().scene;
+      const capa = m.getLayers().find(l => l && l.name === 'alf_csv__visual');
+      const ents = capa.getImpl().cesiumLayer.entities.values;
+      const e = ents.find(x => Number(x.id) === 1);
+      const p = e.position.getValue(C.JulianDate.now());
+      const c = C.Cartographic.fromCartesian(p);
+      const hr = e.point.heightReference;
+      const valor = (hr && typeof hr.getValue === 'function') ? hr.getValue(C.JulianDate.now()) : hr;
+      const terreno = S.getHeight(C.Cartographic.fromDegrees(-4.0628, 40.7388), C.HeightReference.CLAMP_TO_GROUND);
+      const win = C.SceneTransforms.worldToWindowCoordinates(S, p);
+      const pick = win ? S.pick(new C.Cartesian2(win.x, win.y)) : null;
+      return {
+        hr: valor,
+        lon: C.Math.toDegrees(c.longitude),
+        lat: C.Math.toDegrees(c.latitude),
+        h: c.height,
+        terreno: terreno,
+        win: win ? [win.x, win.y] : null,
+        ancho: S.canvas ? S.canvas.clientWidth : 0,
+        alto: S.canvas ? S.canvas.clientHeight : 0,
+        pickId: pick && pick.id && pick.id.id,
+      };
+    });
+
+    expect(plano.hr).toBe(0);
+    expect(Math.abs(plano.lon - (-4.0628))).toBeLessThan(0.01);
+    expect(Math.abs(plano.lat - 40.7388)).toBeLessThan(0.01);
+    expect(typeof plano.terreno).toBe('number');
+    expect(Math.abs(plano.h - plano.terreno)).toBeLessThan(1);
+    expect(plano.h).toBeGreaterThan(100);
+    expect(plano.win).toBeTruthy();
+    expect(plano.win[0]).toBeGreaterThan(0);
+    expect(plano.win[0]).toBeLessThan(plano.ancho);
+    expect(plano.win[1]).toBeGreaterThan(0);
+    expect(plano.win[1]).toBeLessThan(plano.alto);
+    expect(String(plano.pickId)).toBe('1');
+
+    // Vuelta al globo desde la misma ventana: se restaura el clamp al MDT.
+    await page.locator('.g-mapInfo-selector').click();
+    await page.waitForFunction(() => {
+      const modal = document.querySelector('.g-mapInfo-modal-capa');
+      return !!(modal && !modal.hidden);
+    }, null, { timeout: 5000 });
+    await page.locator('input.g-mapInfo-modal-radio[value="EPSG:4326"]').check();
+    await page.waitForFunction(() => {
+      const S = window.mapajs.getMapImpl().scene;
+      return S && S.mode === 3;
+    }, null, { timeout: 15000 });
+
+    const globo = await page.evaluate(() => {
+      const C = window.Cesium;
+      const m = window.mapajs;
+      const capa = m.getLayers().find(l => l && l.name === 'alf_csv__visual');
+      const e = capa.getImpl().cesiumLayer.entities.values.find(x => Number(x.id) === 1);
+      const p = e.position.getValue(C.JulianDate.now());
+      const c = C.Cartographic.fromCartesian(p);
+      const hr = e.point.heightReference;
+      const valor = (hr && typeof hr.getValue === 'function') ? hr.getValue(C.JulianDate.now()) : hr;
+      return { hr: valor, h: c.height, lon: C.Math.toDegrees(c.longitude), lat: C.Math.toDegrees(c.latitude) };
+    });
+    expect(globo.hr).toBe(1);
+    expect(Math.abs(globo.h)).toBeLessThan(1);
+    expect(Math.abs(globo.lon - (-4.0628))).toBeLessThan(0.01);
+    expect(Math.abs(globo.lat - 40.7388)).toBeLessThan(0.01);
+  });
 });

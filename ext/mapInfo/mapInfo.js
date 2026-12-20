@@ -675,6 +675,13 @@
       this._listenersApi = [];
       this._listenersCesium = [];
       this._esperaEscena = null;
+      // Estado del ajuste de entidades con heightReference al pasar a la vista
+      // plana de Cesium (ver _ajustarClampEntidades).
+      this._modoPlanoClamp = false;
+      this._ajustesClamp = (typeof WeakMap !== 'undefined') ? new WeakMap() : null;
+      this._listenersClamp = [];
+      this._dssClamp = [];
+      this._timerClamp = null;
 
       // Estado de la edición a mano: qué campo se está escribiendo y si el
       // último cambio de foco debe descartarse en vez de aplicarse.
@@ -4515,6 +4522,12 @@
           ? (SM && SM.COLUMBUS_VIEW !== undefined ? SM.COLUMBUS_VIEW : 1)
           : 3;
         escena.mode = valor;
+        // En Columbus/2D Cesium devuelve la posición "clampada" en coordenadas
+        // ECEF sin pasarla al espacio de la escena plana, así que las entidades
+        // con CLAMP_TO_GROUND/RELATIVE_TO_GROUND se van fuera de sitio. Se
+        // hornea la altura del terreno en la posición y se pone NONE mientras
+        // dure el modo plano; al volver al globo se restaura el original.
+        this._ajustarClampEntidades(plano);
         return true;
       } catch (e) {
         // Si el modo de escena no se puede poner (versiones antiguas sin
@@ -4535,40 +4548,277 @@
     }
 
     /**
-     * Ajusta heightReference de entidades al cambiar entre globo y vista plana.
-     * En Columbus/2D, CLAMP_TO_GROUND puede descolocar puntos; se usa NONE en plano
-     * y se restaura el valor original al volver a globo.
+     * Indica si la escena de Cesium está en una vista plana (Columbus o 2D).
+     * @param {Object} escena Escena de Cesium.
+     * @returns {boolean} true si no es el globo 3D.
+     */
+    _escenaEsPlana(escena) {
+      if (!escena) return false;
+      const SM = (window.Cesium && window.Cesium.SceneMode) ? window.Cesium.SceneMode : {};
+      const modulo = escena.mode;
+      if (modulo === (SM.SCENE3D !== undefined ? SM.SCENE3D : 3)) return false;
+      const columbus = (SM.COLUMBUS_VIEW !== undefined) ? SM.COLUMBUS_VIEW : 1;
+      const dosD = (SM.SCENE2D !== undefined) ? SM.SCENE2D : 2;
+      return modulo === columbus || modulo === dosD;
+    }
+
+    /**
+     * Lee el valor efectivo de un heightReference (número o ConstantProperty).
+     * @param {Object} objeto Gráfico de entidad (point, billboard, label...).
+     * @param {Object} tiempo Instante de Cesium.
+     * @returns {number|undefined} Valor del heightReference.
+     */
+    _valorHeightRef(objeto, tiempo) {
+      if (!objeto) return undefined;
+      const prop = objeto.heightReference;
+      if (prop === undefined || prop === null) return undefined;
+      if (typeof prop.getValue === 'function') {
+        try { return prop.getValue(tiempo); } catch (e) { return undefined; }
+      }
+      return prop;
+    }
+
+    /**
+     * Recorre las entidades de todas las fuentes de datos del mapa.
+     * @param {Object} dss Colección de fuentes de datos de Cesium.
+     * @param {Function} fn Función a aplicar a cada entidad.
+     */
+    _recorrerEntidadesClamp(dss, fn) {
+      if (!dss || typeof dss.length !== 'number') return;
+      const n = dss.length;
+      for (let i = 0; i < n; i++) {
+        let ds = null;
+        try { ds = dss.get(i); } catch (e) { ds = null; }
+        const valores = (ds && ds.entities && ds.entities.values) || [];
+        for (let j = 0; j < valores.length; j++) {
+          try { fn(valores[j]); } catch (e) { /* noop */ }
+        }
+      }
+    }
+
+    /**
+     * Hornea la cota del terreno en una entidad con clamp y le quita el
+     * heightReference para que Cesium la dibuje bien en vista plana.
+     * @param {Object} entidad Entidad de Cesium.
+     * @param {Object} escena Escena de Cesium.
+     * @param {Object} tiempo Instante de Cesium.
+     */
+    _ajustarEntidadClampPlano(entidad, escena, tiempo) {
+      const C = window.Cesium;
+      if (!C || !C.HeightReference || !entidad) return;
+      if (this._ajustesClamp && this._ajustesClamp.has(entidad)) return;
+      const refs = C.HeightReference;
+      const candidatos = [entidad.point, entidad.billboard, entidad.label, entidad.model];
+      const objetos = [];
+      for (let i = 0; i < candidatos.length; i++) {
+        const obj = candidatos[i];
+        if (!obj || !obj.heightReference) continue;
+        const valor = this._valorHeightRef(obj, tiempo);
+        if (valor === refs.CLAMP_TO_GROUND || valor === refs.RELATIVE_TO_GROUND) {
+          objetos.push({ obj: obj, prop: obj.heightReference, valor: valor });
+        }
+      }
+      if (!objetos.length) return;
+      const posProp = entidad.position;
+      if (!posProp) return;
+      let pos = posProp;
+      if (typeof posProp.getValue === 'function') {
+        try { pos = posProp.getValue(tiempo); } catch (e) { pos = null; }
+      }
+      if (!pos || !C.Cartographic || !C.Cartesian3) return;
+      const elipsoide = C.Ellipsoid && C.Ellipsoid.WGS84 ? C.Ellipsoid.WGS84 : undefined;
+      let carto = null;
+      try { carto = C.Cartographic.fromCartesian(pos, elipsoide); } catch (e) { carto = null; }
+      if (!carto || !isFinite(carto.longitude) || !isFinite(carto.latitude)) return;
+      // Altura del terreno en el punto. scene.getHeight ya consulta el MDT y,
+      // si no hay dato todavía, se prueba el globo y por último 0.
+      let alturaTerreno = null;
+      try {
+        if (typeof escena.getHeight === 'function') {
+          alturaTerreno = escena.getHeight(carto, refs.CLAMP_TO_GROUND);
+        }
+      } catch (e) { alturaTerreno = null; }
+      if (typeof alturaTerreno !== 'number' || !isFinite(alturaTerreno)) {
+        try {
+          if (escena.globe && typeof escena.globe.getHeight === 'function') {
+            alturaTerreno = escena.globe.getHeight(carto);
+          }
+        } catch (e) { alturaTerreno = null; }
+      }
+      if (typeof alturaTerreno !== 'number' || !isFinite(alturaTerreno)) alturaTerreno = 0;
+      // En RELATIVE_TO_GROUND la altura original es el desnivel sobre el suelo.
+      let desnivel = 0;
+      for (let i = 0; i < objetos.length; i++) {
+        if (objetos[i].valor === refs.RELATIVE_TO_GROUND && isFinite(carto.height)) {
+          desnivel = Math.max(desnivel, carto.height);
+        }
+      }
+      const nuevaPos = C.Cartesian3.fromRadians(
+        carto.longitude, carto.latitude, alturaTerreno + desnivel, elipsoide
+      );
+      if (!nuevaPos) return;
+      const guardado = { posProp: posProp, objetos: [] };
+      try {
+        for (let i = 0; i < objetos.length; i++) {
+          guardado.objetos.push({ obj: objetos[i].obj, prop: objetos[i].prop });
+          objetos[i].obj.heightReference = refs.NONE;
+        }
+        entidad.position = (typeof C.ConstantPositionProperty === 'function')
+          ? new C.ConstantPositionProperty(nuevaPos)
+          : nuevaPos;
+        if (this._ajustesClamp) this._ajustesClamp.set(entidad, guardado);
+      } catch (e) {
+        // Si algo falló a medias, se devuelve el heightReference original.
+        for (let i = 0; i < guardado.objetos.length; i++) {
+          try { guardado.objetos[i].obj.heightReference = guardado.objetos[i].prop; } catch (e2) { /* noop */ }
+        }
+      }
+    }
+
+    /**
+     * Devuelve una entidad a su posición y heightReference originales.
+     * @param {Object} entidad Entidad de Cesium.
+     */
+    _restaurarEntidadClamp(entidad) {
+      if (!entidad || !this._ajustesClamp) return;
+      const guardado = this._ajustesClamp.get(entidad);
+      if (!guardado) return;
+      try { entidad.position = guardado.posProp; } catch (e) { /* noop */ }
+      for (let i = 0; i < guardado.objetos.length; i++) {
+        try { guardado.objetos[i].obj.heightReference = guardado.objetos[i].prop; } catch (e) { /* noop */ }
+      }
+      this._ajustesClamp.delete(entidad);
+    }
+
+    /**
+     * Registra un listener de Cesium del ajuste de clamp (se sueltan con
+     * _soltarListenersClamp, no en destroy directamente).
+     * @param {Object} destino Evento de Cesium.
+     * @param {Function} fn Función escuchada.
+     */
+    _escucharClamp(destino, fn) {
+      if (!destino || typeof destino.addEventListener !== 'function') return;
+      try {
+        destino.addEventListener(fn);
+        this._listenersClamp.push({ destino: destino, fn: fn });
+      } catch (e) { /* noop */ }
+    }
+
+    /**
+     * Escucha las fuentes de datos que se añadan mientras se está en plano para
+     * ajustar también las entidades que lleguen después del cambio de modo.
+     * @param {Object} mapImpl Implementación de Cesium del mapa.
+     */
+    _engancharClamp(mapImpl) {
+      const dss = mapImpl && mapImpl.dataSources;
+      if (!dss) return;
+      if (!this._listenersClamp.length) {
+        const self = this;
+        this._escucharClamp(dss.dataSourceAdded, function () {
+          self._vincularDatasourcesClamp();
+          self._programarAjusteClamp();
+        });
+        this._escucharClamp(dss.dataSourceRemoved, function () {
+          self._vincularDatasourcesClamp();
+          self._programarAjusteClamp();
+        });
+      }
+      this._vincularDatasourcesClamp();
+    }
+
+    /**
+     * Engancha el evento collectionChanged de cada fuente de datos actual.
+     */
+    _vincularDatasourcesClamp() {
+      const mapImpl = this._impl ? this._impl() : null;
+      const dss = mapImpl && mapImpl.dataSources;
+      if (!dss || typeof dss.length !== 'number') return;
+      const self = this;
+      for (let i = 0; i < dss.length; i++) {
+        let ds = null;
+        try { ds = dss.get(i); } catch (e) { ds = null; }
+        if (!ds || !ds.entities || !ds.entities.collectionChanged) continue;
+        if (this._dssClamp.indexOf(ds) !== -1) continue;
+        this._dssClamp.push(ds);
+        this._escucharClamp(ds.entities.collectionChanged, function () {
+          self._programarAjusteClamp();
+        });
+      }
+    }
+
+    /**
+     * Programa una pasada de ajuste para las entidades recién añadidas.
+     */
+    _programarAjusteClamp() {
+      if (!this._modoPlanoClamp || this._timerClamp) return;
+      const self = this;
+      this._timerClamp = window.setTimeout(function () {
+        self._timerClamp = null;
+        if (!self._modoPlanoClamp) return;
+        const escena = self._escenaCesium();
+        if (!escena || !self._escenaEsPlana(escena)) return;
+        const mapImpl = (self._map && typeof self._map.getMapImpl === 'function') ? self._map.getMapImpl() : null;
+        const C = window.Cesium;
+        const tiempo = (C && C.JulianDate && C.JulianDate.now) ? C.JulianDate.now() : undefined;
+        self._recorrerEntidadesClamp(mapImpl && mapImpl.dataSources, function (entidad) {
+          self._ajustarEntidadClampPlano(entidad, escena, tiempo);
+        });
+      }, 0);
+    }
+
+    /**
+     * Suelta los listeners del ajuste de clamp y cancela la pasada pendiente.
+     */
+    _soltarListenersClamp() {
+      for (let i = 0; i < this._listenersClamp.length; i++) {
+        const l = this._listenersClamp[i];
+        try {
+          if (l.destino && typeof l.destino.removeEventListener === 'function') {
+            l.destino.removeEventListener(l.fn);
+          }
+        } catch (e) { /* noop */ }
+      }
+      this._listenersClamp = [];
+      this._dssClamp = [];
+      if (this._timerClamp) {
+        try { window.clearTimeout(this._timerClamp); } catch (e) { /* noop */ }
+        this._timerClamp = null;
+      }
+    }
+
+    /**
+     * Ajusta las entidades con heightReference al cambiar entre globo y vista
+     * plana. En Columbus/2D Cesium dibuja mal CLAMP_TO_GROUND y
+     * RELATIVE_TO_GROUND (usa la posición clampada ECEF como si fuera la
+     * posición de la escena plana), así que en plano se hornea la cota del
+     * terreno en la posición de la entidad y se pone NONE; al volver al globo
+     * se restaura la posición y el heightReference originales para mantener el
+     * clamp dinámico al MDT.
      * @param {boolean} plano true si se pasa a vista plana.
      */
     _ajustarClampEntidades(plano) {
-      try {
-        const C = window.Cesium;
-        if (!C || !C.HeightReference) return;
-        const mapImpl = this._map && typeof this._map.getMapImpl === 'function' ? this._map.getMapImpl() : null;
-        const dss = mapImpl && mapImpl.dataSources;
-        if (!dss || typeof dss.length !== 'number') return;
-        for (let i = 0; i < dss.length; i++) {
-          const ds = dss.get(i);
-          const vals = (ds && ds.entities && ds.entities.values) || [];
-          for (let j = 0; j < vals.length; j++) {
-            const e = vals[j];
-            const objs = [e.point, e.billboard, e.label, e.model].filter(Boolean);
-            objs.forEach((obj) => {
-              if (!obj.heightReference) return;
-              if (plano) {
-                if (obj.heightReference._value === C.HeightReference.CLAMP_TO_GROUND
-                  || obj.heightReference._value === C.HeightReference.RELATIVE_TO_GROUND) {
-                  obj.__prevHeightReference = obj.heightReference._value;
-                  obj.heightReference = C.HeightReference.NONE;
-                }
-              } else if (obj.__prevHeightReference !== undefined) {
-                obj.heightReference = obj.__prevHeightReference;
-                delete obj.__prevHeightReference;
-              }
-            });
-          }
-        }
-      } catch (e) { /* noop */ }
+      const C = window.Cesium;
+      if (!C || !C.HeightReference) return;
+      const mapImpl = this._map && typeof this._map.getMapImpl === 'function' ? this._map.getMapImpl() : null;
+      const dss = mapImpl && mapImpl.dataSources;
+      if (plano) {
+        this._modoPlanoClamp = true;
+        this._engancharClamp(mapImpl);
+        const escena = this._escenaCesium() || (mapImpl && mapImpl.scene);
+        if (!escena) return;
+        const tiempo = (C.JulianDate && C.JulianDate.now) ? C.JulianDate.now() : undefined;
+        const self = this;
+        this._recorrerEntidadesClamp(dss, function (entidad) {
+          self._ajustarEntidadClampPlano(entidad, escena, tiempo);
+        });
+      } else {
+        this._modoPlanoClamp = false;
+        this._soltarListenersClamp();
+        const self = this;
+        this._recorrerEntidadesClamp(dss, function (entidad) {
+          self._restaurarEntidadClamp(entidad);
+        });
+      }
     }
 
     /**
@@ -5475,6 +5725,8 @@
      * Suelta todos los listeners registrados (DOM, API y Cesium).
      */
     _offAll() {
+      this._modoPlanoClamp = false;
+      this._soltarListenersClamp();
       for (let i = 0; i < this._listeners.length; i++) {
         const l = this._listeners[i];
         try {
