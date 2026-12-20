@@ -805,6 +805,65 @@
     return filas;
   }
 
+  /**
+   * Lee una hoja ODS (content.xml) y devuelve la matriz de celdas.
+   * Soporta office:value-type, celdas repetidas y filas repetidas.
+   * @param {string} xml Contenido de content.xml.
+   * @param {Object} [opciones]
+   * @returns {Array<Array<*>>}
+   */
+  function leerODS(xml, opciones) {
+    const o = opciones || {};
+    const doc = parsearXml(xml);
+    const tablas = Array.from(doc.getElementsByTagName('table:table'));
+    if (!tablas.length) return [];
+    let tabla = tablas[0];
+    if (o.sheet) {
+      const buscada = String(o.sheet);
+      const porNombre = tablas.filter(function (t) { return t.getAttribute('table:name') === buscada; })[0];
+      if (porNombre) tabla = porNombre;
+    } else if (Number.isFinite(Number(o.sheetIndex))) {
+      tabla = tablas[Math.max(0, Number(o.sheetIndex))] || tabla;
+    }
+
+    const filas = [];
+    const filasXml = Array.from(tabla.getElementsByTagName('table:table-row'));
+    const MAX_REPETICION = 10000; // evita expandir filas vacías repetidas al millón
+    filasXml.forEach(function (row) {
+      const repFila = Math.min(MAX_REPETICION, Math.max(1, Number(row.getAttribute('table:number-rows-repeated')) || 1));
+      const celdas = [];
+      const celdasXml = Array.from(row.getElementsByTagName('table:table-cell'));
+      celdasXml.forEach(function (cell) {
+        const repCol = Math.min(MAX_REPETICION, Math.max(1, Number(cell.getAttribute('table:number-columns-repeated')) || 1));
+        const tipo = cell.getAttribute('office:value-type') || '';
+        let valor = '';
+        if (tipo === 'float' || tipo === 'currency' || tipo === 'percentage') {
+          const n = cell.getAttribute('office:value');
+          valor = n !== null && n !== undefined && n !== '' ? Number(n) : '';
+        } else if (tipo === 'boolean') {
+          valor = cell.getAttribute('office:boolean-value') === 'true';
+        } else if (tipo === 'date') {
+          valor = cell.getAttribute('office:date-value') || '';
+        } else {
+          const ps = Array.from(cell.getElementsByTagName('text:p'));
+          valor = ps.map(function (p) { return p.textContent || ''; }).join('\n');
+        }
+        for (let i = 0; i < repCol; i++) celdas.push(valor);
+      });
+      // Recorta celdas vacías finales de la fila.
+      let fin = celdas.length;
+      while (fin > 0 && (celdas[fin - 1] === '' || celdas[fin - 1] === null || celdas[fin - 1] === undefined)) fin--;
+      const filaRecortada = celdas.slice(0, fin);
+      // Si la fila está vacía y se repite mucho, es relleno final: no la expandas.
+      if (filaRecortada.length === 0 && repFila > 100) return;
+      for (let i = 0; i < repFila; i++) filas.push(filaRecortada.slice());
+    });
+    // Recorta filas vacías finales.
+    let finFila = filas.length;
+    while (finFila > 0 && (!filas[finFila - 1] || filas[finFila - 1].length === 0)) finFila--;
+    return filas.slice(0, finFila);
+  }
+
   // -------------------------------------------------------------------
   // Clase
   // -------------------------------------------------------------------
@@ -938,7 +997,17 @@
         }).then(function (capaInstancia) {
           self._records = capaInstancia.getRecords();
           self._fields = capaInstancia.getFields();
-          if (capaInstancia.getGeometryField()) self._geometryField = capaInstancia.getGeometryField();
+          // Copiar las columnas de geometría detectadas en la instancia
+          // temporal; si no, toGeoJSON no encuentra el WKT/GeoJSON del CSV.
+          if (capaInstancia._geometryField) self._geometryField = capaInstancia._geometryField;
+          if (capaInstancia._wktField) self._wktField = capaInstancia._wktField;
+          if (capaInstancia._wkbField) self._wkbField = capaInstancia._wkbField;
+          if (capaInstancia._latField) self._latField = capaInstancia._latField;
+          if (capaInstancia._lonField) self._lonField = capaInstancia._lonField;
+          if (capaInstancia._xField) self._xField = capaInstancia._xField;
+          if (capaInstancia._yField) self._yField = capaInstancia._yField;
+          if (capaInstancia._idField) self._idField = capaInstancia._idField;
+          if (capaInstancia._crs) self._crs = capaInstancia._crs;
           try {
             if (self._map) {
               self._renderVectorLayer();
@@ -1002,10 +1071,14 @@
         extract: true,
         source: fc
       };
+      if (this.isBase === true) {
+        optsGeoJSON.isBase = true;
+      }
 
       try {
         this._vectorLayer = new IDEE.layer.GeoJSON(optsGeoJSON, estilo ? { style: estilo, clampToGround: true } : { clampToGround: true });
         this._vectorLayer.displayInLayerSwitcher = false;
+        if (this.isBase === true) this._vectorLayer.isBase = true;
         if (typeof this._map.addLayers === 'function') {
           this._map.addLayers(this._vectorLayer);
         }
@@ -1931,9 +2004,9 @@
     }
 
     /**
-     * Crea una capa desde un XLSX (primera hoja o la indicada).
+     * Crea una capa desde un XLSX u ODS (primera hoja o la indicada).
      * Necesita JSZip cargado en la página (`window.JSZip`).
-     * @param {ArrayBuffer|Blob} fichero Contenido del .xlsx.
+     * @param {ArrayBuffer|Blob} fichero Contenido del .xlsx/.ods.
      * @param {Object} [opciones]
      * @returns {Promise<AlphanumericLayer>}
      */
@@ -1941,7 +2014,7 @@
       const o = opciones || {};
       const JSZip = window.JSZip;
       if (!JSZip) {
-        return Promise.reject(new Error('Falta JSZip: carga js/jsZIP/jszip.min.js para leer XLSX'));
+        return Promise.reject(new Error('Falta JSZip: carga js/jsZIP/jszip.min.js para leer XLSX/ODS'));
       }
       const promesaBuffer = (fichero instanceof Blob)
         ? fichero.arrayBuffer()
@@ -1950,6 +2023,14 @@
       return promesaBuffer.then(function (buffer) {
         return JSZip.loadAsync(buffer);
       }).then(function (zip) {
+        // ODS: content.xml. XLSX: xl/workbook.xml / xl/worksheets/*.xml
+        const tareaODS = zip.file('content.xml');
+        if (tareaODS) {
+          return tareaODS.async('string').then(function (xml) {
+            return leerODS(xml, o);
+          });
+        }
+
         // Hoja: por nombre/ruta si se indica, si no la primera del libro.
         let rutaHoja = o.sheet ? String(o.sheet) : null;
         const tareaWorkbook = zip.file('xl/workbook.xml');
@@ -1992,13 +2073,14 @@
             tareaShared ? tareaShared.async('string') : Promise.resolve(''),
             tareaHoja.async('string'),
           ]);
+        }).then(function (partes) {
+          const shared = leerSharedStrings(partes[0]);
+          return leerHoja(partes[1], shared);
         });
-      }).then(function (partes) {
-        const shared = leerSharedStrings(partes[0]);
-        const filas = leerHoja(partes[1], shared);
+      }).then(function (filas) {
         const res = matrizARegistros(filas, convertirValor);
         if (!res.registros.length) {
-          throw new Error('El XLSX no contiene filas de datos');
+          throw new Error('La hoja de cálculo no contiene filas de datos');
         }
         return new AlphanumericLayer({
           name: o.name,
@@ -2016,6 +2098,16 @@
           source: o.source,
         });
       });
+    }
+
+    /**
+     * Crea una capa desde un ODS (alias de fromXLSX, que detecta ODS).
+     * @param {ArrayBuffer|Blob} fichero Contenido del .ods.
+     * @param {Object} [opciones]
+     * @returns {Promise<AlphanumericLayer>}
+     */
+    static fromODS(fichero, opciones) {
+      return AlphanumericLayer.fromXLSX(fichero, opciones);
     }
 
     /**

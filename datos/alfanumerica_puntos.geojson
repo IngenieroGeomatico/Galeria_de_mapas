@@ -1,0 +1,7 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    { "type": "Feature", "properties": { "nombre": "Sevilla" }, "geometry": { "type": "Point", "coordinates": [-5.9845, 37.3891] } },
+    { "type": "Feature", "properties": { "nombre": "Valencia" }, "geometry": { "type": "Point", "coordinates": [-0.3763, 39.4699] } }
+  ]
+}

@@ -1,0 +1,4 @@
+[
+  { "nombre": "Madrid (Sol)", "categoria": "Monumento", "geometry": { "type": "Point", "coordinates": [-3.7037, 40.4167] } },
+  { "nombre": "Barcelona (Ramblas)", "categoria": "Paseo", "geometry": "POINT(2.1734 41.3851)" }
+]

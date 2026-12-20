@@ -149,66 +149,85 @@
         '  try { c.destroy(); } catch (e) {}',
         '});',
         '',
-        '// 1. CSV (lat/lon) -> Alphanumeric con geometría de puntos',
-        'const csv = "id;municipio;poblacion;lat;lon\\n1;Cercedilla;7526;40.7388;-4.0628\\n2;Rascafría;1736;40.9056;-3.8781";',
+        '// Los ficheros de ejemplo están en ./datos y se consumen por HTTP.',
+        '// 1. CSV por URL (lat/lon) -> Alphanumeric con geometría de puntos',
         'const capaCSV = new IDEE.layer.Alphanumeric({',
         '  name: "alf_csv",',
-        '  legend: "CSV (lat/lon)",',
-        '  source: { data: csv, idField: "id", latField: "lat", lonField: "lon" },',
+        '  legend: "CSV por URL (lat/lon)",',
+        '  url: "../../datos/alfanumerica_puntos.csv",',
+        '  idField: "id",',
+        '  latField: "lat",',
+        '  lonField: "lon",',
         '  style: new IDEE.style.Generic({ point: { radius: 7, fill: { color: "#2e7d32" }, stroke: { color: "#fff", width: 2 } } })',
         '});',
         'capaCSV.addTo(mapajs);',
         '',
-        '// 2. JSON (array de objetos) con campo geometry GeoJSON/WKT',
+        '// 2. JSON por URL (array con geometry GeoJSON/WKT)',
         'const capaJSON = new IDEE.layer.Alphanumeric({',
         '  name: "alf_json",',
-        '  legend: "JSON (array + geometry)",',
-        '  source: [',
-        '    { nombre: "Madrid (Sol)", categoria: "Monumento", geometry: { type: "Point", coordinates: [-3.7037, 40.4167] } },',
-        '    { nombre: "Barcelona (Ramblas)", categoria: "Paseo", geometry: "POINT(2.1734 41.3851)" }',
-        '  ],',
+        '  legend: "JSON por URL (array + geometry)",',
+        '  url: "../../datos/alfanumerica_puntos.json",',
         '  style: new IDEE.style.Generic({ point: { radius: 7, fill: { color: "#0078d4" }, stroke: { color: "#fff", width: 2 } } })',
         '});',
         'capaJSON.addTo(mapajs);',
         '',
-        '// 3. GeoJSON FeatureCollection',
+        '// 3. GeoJSON FeatureCollection por URL',
         'const capaGeoJSON = new IDEE.layer.Alphanumeric({',
         '  name: "alf_geojson",',
-        '  legend: "GeoJSON FeatureCollection",',
-        '  source: {',
-        '    type: "FeatureCollection",',
-        '    features: [',
-        '      { type: "Feature", properties: { nombre: "Sevilla" }, geometry: { type: "Point", coordinates: [-5.9845, 37.3891] } },',
-        '      { type: "Feature", properties: { nombre: "Valencia" }, geometry: { type: "Point", coordinates: [-0.3763, 39.4699] } }',
-        '    ]',
-        '  },',
+        '  legend: "GeoJSON por URL",',
+        '  url: "../../datos/alfanumerica_puntos.geojson",',
         '  style: new IDEE.style.Generic({ point: { radius: 7, fill: { color: "#8e24aa" }, stroke: { color: "#fff", width: 2 } } })',
         '});',
         'capaGeoJSON.addTo(mapajs);',
         '',
-        '// 4. Sin geometría (solo tabla) usando records (sin source)',
+        '// 4. CSV por URL sin geometría (solo tabla)',
         'const capaSinGeom = new IDEE.layer.Alphanumeric({',
         '  name: "alf_sin_geometria",',
-        '  legend: "Sin geometría (tabla)",',
-        '  records: [',
-        '    { codigo: "A", descripcion: "Registro sin coordenadas", valor: 10 },',
-        '    { codigo: "B", descripcion: "Otro registro tabular", valor: 20 }',
-        '  ]',
+        '  legend: "CSV por URL sin geometría",',
+        '  url: "../../datos/alfanumerica_tabla.csv"',
         '});',
         'capaSinGeom.addTo(mapajs);',
         '',
-        '// 5. CSV creado con fábrica estática fromCSV()',
+        '// 5. CSV creado con fábrica estática fromCSV() (entrada inline)',
         "const capaFromCSV = IDEE.layer.Alphanumeric.fromCSV('id;nombre;lat;lon\\n20;Zaragoza;41.6488;-0.8891\\n21;Bilbao;43.263;-2.935', { name:'alf_fromcsv', legend:'fromCSV()', idField:'id', latField:'lat', lonField:'lon' });",
         'capaFromCSV.addTo(mapajs);',
         '',
-        '// 6. Alfanumérica como capa base (isBase=true)',
+        '// 6. Excel/XLSX por URL (requiere JSZip, ya cargado por la muestra)',
+        'const capaXLSX = new IDEE.layer.Alphanumeric({',
+        '  name: "alf_xlsx",',
+        '  legend: "Excel/XLSX por URL",',
+        '  url: "../../datos/alfanumerica_puntos.xlsx",',
+        '  idField: "id",',
+        '  latField: "lat",',
+        '  lonField: "lon",',
+        '  style: new IDEE.style.Generic({ point: { radius: 7, fill: { color: "#c2185b" }, stroke: { color: "#fff", width: 2 } } })',
+        '});',
+        'capaXLSX.addTo(mapajs);',
+        '',
+        '// 7. ODS por URL (requiere JSZip, ya cargado por la muestra)',
+        'const capaODS = new IDEE.layer.Alphanumeric({',
+        '  name: "alf_ods",',
+        '  legend: "ODS por URL",',
+        '  url: "../../datos/alfanumerica_puntos.ods",',
+        '  idField: "id",',
+        '  latField: "lat",',
+        '  lonField: "lon",',
+        '  style: new IDEE.style.Generic({ point: { radius: 7, fill: { color: "#00897b" }, stroke: { color: "#fff", width: 2 } } })',
+        '});',
+        'capaODS.addTo(mapajs);',
+        '',
+        '// 8. Alfanumérica como capa base (isBase=true): CSV por URL con geometría WKT',
         'const capaBase = new IDEE.layer.Alphanumeric({',
         '  name: "alf_base",',
-        '  legend: "Alfanumérica base",',
+        '  legend: "Países del mundo (WKT)",',
         '  isBase: true,',
         '  displayInLayerSwitcher: false,',
-        '  source: { data: "id;nombre;lat;lon\\n10;Oviedo;43.36;-5.84\\n11;Cáceres;39.47;-6.37", idField: "id", latField: "lat", lonField: "lon" },',
-        '  style: new IDEE.style.Generic({ point: { radius: 7, fill: { color: "#f57c00" }, stroke: { color: "#fff", width: 2 } } })',
+        '  url: "../../datos/paises_wkt.csv",',
+        '  idField: "id",',
+        '  wktField: "wkt",',
+        '  style: new IDEE.style.Generic({',
+        '    polygon: { fill: { color: "#f57c00", opacity: 0.25 }, stroke: { color: "#bf360c", width: 1.5 } }',
+        '  })',
         '});',
         'capaBase.addTo(mapajs);'
       ].join('\n');
@@ -438,6 +457,184 @@
     }
   }
 
+  // Capa GeoJSON del selector de capas base para la capa alfanumérica de
+  // países. Se construye con el bundle de la API vigente (cambia al alternar
+  // 2D/3D) y se rellena desde la URL de datos para que el selector pueda
+  // recargarla cada vez que se vuelve a seleccionar.
+  function crearCapaBaseAlfanumericaSelector(apiP) {
+    const estilo = new apiP.style.Generic({
+      polygon: { fill: { color: '#f57c00', opacity: 0.25 }, stroke: { color: '#bf360c', width: 1.5 } }
+    });
+    const capa = new apiP.layer.GeoJSON({
+      name: 'alf_base__visual',
+      legend: 'Países del mundo (WKT)',
+      url: '../../datos/paises.geojson'
+    }, { clampToGround: true, style: estilo });
+    capa.displayInLayerSwitcher = false;
+    return capa;
+  }
+
+  // ¿La capa GeoJSON ya tiene geometrías cargadas? Devuelve true cuando el
+  // impl de OpenLayers o Cesium ha terminado de cargar la fuente.
+  function capaGeoJSONCargada(capa) {
+    if (!capa) return false;
+    try {
+      const impl = (typeof capa.getImpl === 'function') ? capa.getImpl() : null;
+      const ds = impl && impl.cesiumLayer;
+      if (ds && ds.entities && ds.entities.values) return ds.entities.values.length > 0;
+      if (impl && impl.olLayer) {
+        const fuente = (typeof impl.olLayer.getSource === 'function') ? impl.olLayer.getSource() : null;
+        if (fuente && typeof fuente.getFeatures === 'function') {
+          return (fuente.getFeatures() || []).length > 0;
+        }
+      }
+      if (typeof capa.getFeatures === 'function') {
+        const feats = capa.getFeatures();
+        return !!(feats && feats.length > 0);
+      }
+    } catch (e) { /* la capa puede estar a medio montar */ }
+    return false;
+  }
+
+  // Marca la capa como base SOLO cuando ha cargado. La API no pinta una capa
+  // GeoJSON que nace con isBase=true (0 features en OpenLayers), pero una vez
+  // cargada sí se puede marcar: así `getOverlayLayers()` no la transfiere al
+  // cambiar 2D/3D y el selector la quita como capa base.
+  function marcarCapaBaseAlfanumericaCuandoCargue(mapaRef, capa) {
+    if (!capa) return;
+    let intentos = 120;
+    let reintentoRecarga = false;
+    const comprobar = function () {
+      if (map !== mapaRef) return;
+      // Si se deseleccionó antes de cargar, no se marca.
+      if (typeof mapaRef.getLayers === 'function' && mapaRef.getLayers().indexOf(capa) === -1) {
+        if (--intentos > 0) setTimeout(comprobar, 150);
+        return;
+      }
+      if (!capaGeoJSONCargada(capa)) {
+        // Caso roto observado en 3D: la capa se añadió antes de que el
+        // listener forzase isBase=false y quedó "loaded" pero con 0 entidades.
+        // Un re-add fuerza la carga real.
+        if (!reintentoRecarga && intentos < 110) {
+          try {
+            const impl = (typeof capa.getImpl === 'function') ? capa.getImpl() : null;
+            const cargadaVacia = !!(impl && impl.loaded_ === true && !capaGeoJSONCargada(capa));
+            if (cargadaVacia) {
+              reintentoRecarga = true;
+              capa.isBase = false;
+              mapaRef.removeLayers(capa);
+              setTimeout(function () {
+                if (map !== mapaRef) return;
+                try { mapaRef.addLayers(capa); } catch (e) { /* noop */ }
+                setTimeout(comprobar, 200);
+              }, 100);
+              return;
+            }
+          } catch (e) { /* noop */ }
+        }
+        if (--intentos > 0) setTimeout(comprobar, 150);
+        return;
+      }
+      try {
+        if (capa.isBase !== true) capa.isBase = true;
+      } catch (e) { /* noop */ }
+    };
+    comprobar();
+  }
+
+  // Antes de que el selector vuelva a añadir la capa al elegir el radio, hay
+  // que bajarla a no-base en 2D: si se reañade con isBase=true, OpenLayers crea
+  // la fuente vacía (0 features). En 3D (Cesium) mantener isBase=true en la
+  // re-selección evita la ventana sin base y sin entidades. Se escucha en
+  // captura para adelantarse al listener del radio del plugin.
+  function escucharSeleccionBaseAlfanumerica(mapaRef, capaSelector) {
+    const section = document.querySelector('#m-herramienta-baseLayer');
+    if (!section || !capaSelector) return;
+    if (section.__alfBaseEscucha) return;
+    section.__alfBaseEscucha = true;
+    section.addEventListener('change', function (ev) {
+      const radio = ev.target;
+      if (!radio || !radio.classList || !radio.classList.contains('bl-radio')) return;
+      if (radio.value === 'alf_base_paises' && radio.checked) {
+        const implMapa = mapaRef && typeof mapaRef.getMapImpl === 'function' ? mapaRef.getMapImpl() : null;
+        const esCesium = !!(implMapa && implMapa.scene && implMapa.scene.camera);
+        if (!esCesium) {
+          try { capaSelector.isBase = false; } catch (e) { /* noop */ }
+        } else {
+          // En 3D el API pone isBase=false al añadir. Si ya tiene entidades
+          // cargadas (re-selección), se puede marcar base de inmediato.
+          setTimeout(function () {
+            try {
+              if (mapaRef && typeof mapaRef.getLayers === 'function'
+                && mapaRef.getLayers().indexOf(capaSelector) !== -1
+                && capaGeoJSONCargada(capaSelector)) {
+                capaSelector.isBase = true;
+              }
+            } catch (e) { /* noop */ }
+          }, 0);
+        }
+        marcarCapaBaseAlfanumericaCuandoCargue(mapaRef, capaSelector);
+      }
+    }, true);
+  }
+
+  // La capa base alfanumérica existe como IDEE.layer.Alphanumeric, pero el
+  // selector de capas base solo conoce las capas de su configuración. La capa
+  // GeoJSON del selector se crea junto al propio plugin en `window.mapa()` (así
+  // está disponible antes de restaurar el estado 2D/3D); aquí solo se enlaza
+  // con el objeto alfanumérico recién creado por el ejemplo, sin reconstruir
+  // el selector ni perder su estado.
+  function integrarBaseAlfanumericaEnSelector() {
+    if (ext !== 'alphanumericLayer' || !map) return;
+    const mapaActual = map;
+    const intentar = function () {
+      if (map !== mapaActual) return;
+      const alphas = (typeof mapaActual.getAlphanumericLayers === 'function') ? mapaActual.getAlphanumericLayers() : [];
+      const base = alphas.find(function (a) { return a && a.name === 'alf_base' && a.isBase === true; });
+      if (!base) {
+        setTimeout(intentar, 300);
+        return;
+      }
+      const aplicar = function () {
+        if (map !== mapaActual) return;
+        const plugins = (typeof mapaActual.getPlugins === 'function' ? mapaActual.getPlugins() : []) || [];
+        const pluginBase = plugins.find(function (p) { return p && p.name === 'miPlugin_baseLayer'; });
+        const capasBase = pluginBase && pluginBase.options && Array.isArray(pluginBase.options.layers)
+          ? pluginBase.options.layers
+          : [];
+        const item = capasBase.find(function (i) { return i && i.id === 'alf_base_paises'; });
+        const capaSelector = item && item.layers && item.layers[0];
+        if (!capaSelector) return;
+
+        // La capa visual que crea AlphanumericLayer al añadirse (GeoJSON con
+        // la fuente ya consumida) se retira: la capa del selector es la única
+        // que debe quedar, y es la misma instancia que el item del selector.
+        const visualInterna = base._vectorLayer;
+        if (visualInterna && visualInterna !== capaSelector) {
+          try {
+            if (typeof mapaActual.removeLayers === 'function') mapaActual.removeLayers(visualInterna);
+          } catch (e) { /* noop */ }
+        }
+        base._vectorLayer = capaSelector;
+
+        // Si el selector ya la tiene puesta (p. ej. restauración 2D/3D), la
+        // marcamos como base en cuanto termine de cargar.
+        try {
+          if (typeof mapaActual.getLayers === 'function' && mapaActual.getLayers().indexOf(capaSelector) !== -1) {
+            marcarCapaBaseAlfanumericaCuandoCargue(mapaActual, capaSelector);
+          }
+        } catch (e) { /* noop */ }
+        escucharSeleccionBaseAlfanumerica(mapaActual, capaSelector);
+      };
+      if (base.ready && typeof base.ready.then === 'function') {
+        base.ready.then(aplicar).catch(aplicar);
+      } else {
+        aplicar();
+      }
+    };
+    intentar();
+  }
+
   // Ejecutar el ejemplo una sola vez, en cuanto haya mapa y código (el README
   // puede resolverse después de que el mapa esté listo). Si la extensión no
   // tiene ejemplo, se añade su plugin para que al menos se vea la herramienta.
@@ -448,11 +645,13 @@
     autoCargado = true;
     if (!codigo) {
       if (anadirPluginAutomatico) anadirPluginAutomatico();
+      if (ext === 'alphanumericLayer') integrarBaseAlfanumericaEnSelector();
       return;
     }
     ejecutarCodigo(codigo).then(function (ok) {
       if (ok) log('Capa de ejemplo cargada automáticamente.');
       if (anadirPluginAutomatico) anadirPluginAutomatico();
+      if (ext === 'alphanumericLayer') integrarBaseAlfanumericaEnSelector();
     });
   }
 
@@ -648,7 +847,8 @@
       js: ['supraplugin/supraplugin.js', 'plantilla_supraplugin/plantilla_item.js'],
       css: ['supraplugin/supraplugin.css', 'plantilla_supraplugin/plantilla_item.css']
     },
-    // El ejemplo crea capas IDEE.layer.Alphanumeric.
+    // El ejemplo crea capas IDEE.layer.Alphanumeric (JSZip para XLSX/ODS).
+    alphanumericLayer: { js: ['../js/jsZIP/jszip.min.js', 'alphanumericLayer/alphanumericLayer.js'], css: [] },
     ineLayer: { js: ['alphanumericLayer/alphanumericLayer.js', 'ineLayer/ineLayer.js'], css: ['ineLayer/ineLayer.css'] },
     madridOpenDataLayer: { js: ['alphanumericLayer/alphanumericLayer.js', 'madridOpenDataLayer/madridOpenDataLayer.js'], css: ['madridOpenDataLayer/madridOpenDataLayer.css'] },
     // El CSS de esta extensión lleva un espacio antes de la extensión.
@@ -743,7 +943,29 @@
         map.addPlugin(new apiP.plugin.miPlugin_cambioImpl({ buttonTitle: 'Cambiar entre 2D y 3D', mapsFunction: window.mapa, shareView: true }));
       }
       if (typeof crearCapasBaseTipos === 'function' && apiP.plugin && apiP.plugin.miPlugin_baseLayer) {
-        map.addPlugin(new apiP.plugin.miPlugin_baseLayer({ layers: crearCapasBaseTipos(), rows: 1, title: 'Capas base', order: 0 }));
+        const capasBase = crearCapasBaseTipos();
+        // La muestra de AlphanumericLayer integra su capa base en el selector
+        // desde el primer momento: así el plugin conoce el item antes de que
+        // cambioImpl restaure el estado del swap 2D/3D y no lo pisa con la
+        // primera capa base por defecto.
+        let capaBaseAlfSelector = null;
+        if (ext === 'alphanumericLayer' && apiP.layer && apiP.layer.GeoJSON && apiP.style && apiP.style.Generic) {
+          capaBaseAlfSelector = crearCapaBaseAlfanumericaSelector(apiP);
+          capasBase.push({
+            id: 'alf_base_paises',
+            title: 'Países (alfanum.)',
+            imgPreview: (typeof URL_IMG_TIPOS !== 'undefined' ? URL_IMG_TIPOS : '../../img/tiposCapas/') + 'imagen.jpg',
+            layers: [capaBaseAlfSelector]
+          });
+        }
+        map.addPlugin(new apiP.plugin.miPlugin_baseLayer({ layers: capasBase, rows: 1, title: 'Capas base', order: 0 }));
+        // El plugin activa la base guardada en localStorage mediante un
+        // requestAnimationFrame que dispara el change del radio. El listener
+        // debe estar instalado ANTES de ese rAF para forzar isBase=false
+        // durante la carga (si no, la carga GeoJSON en 3D puede quedar vacía).
+        if (capaBaseAlfSelector) {
+          escucharSeleccionBaseAlfanumerica(map, capaBaseAlfSelector);
+        }
       }
       if (apiP.plugin && apiP.plugin.miPlugin_layerSwitcher) {
         map.addPlugin(new apiP.plugin.miPlugin_layerSwitcher({ order: 1 }));
@@ -833,6 +1055,7 @@
     const code = constructorCode.value;
     ejecutarCodigo(code).then(function (ok) {
       if (ok) log('Reconstrucción ejecutada.');
+      if (ext === 'alphanumericLayer') integrarBaseAlfanumericaEnSelector();
     });
   });
 
