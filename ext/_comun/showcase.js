@@ -558,7 +558,7 @@
         // listener forzase isBase=false y quedó "loaded" pero con 0 entidades.
         // Un re-add fuerza la carga real. Se reintenta varias veces porque
         // el primer re-add puede reproducir el mismo estado vacío.
-        if (reintentosRecarga < 3) {
+        if (reintentosRecarga < 4) {
           try {
             const impl = (typeof capa.getImpl === 'function') ? capa.getImpl() : null;
             const cargadaVacia = !!(impl && impl.loaded_ === true && !capaGeoJSONCargada(capa));
