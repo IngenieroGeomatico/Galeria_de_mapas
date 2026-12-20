@@ -525,8 +525,8 @@
   // cambiar 2D/3D y el selector la quita como capa base.
   function marcarCapaBaseAlfanumericaCuandoCargue(mapaRef, capa) {
     if (!capa) return;
-    let intentos = 120;
-    let reintentoRecarga = false;
+    let intentos = 160;
+    let reintentosRecarga = 0;
     const comprobar = function () {
       if (map !== mapaRef) return;
       // Si se deseleccionó antes de cargar, no se marca.
@@ -537,25 +537,26 @@
       if (!capaGeoJSONCargada(capa)) {
         // Caso roto observado en 3D: la capa se añadió antes de que el
         // listener forzase isBase=false y quedó "loaded" pero con 0 entidades.
-        // Un re-add fuerza la carga real.
-        if (!reintentoRecarga && intentos < 110) {
+        // Un re-add fuerza la carga real. Se reintenta varias veces porque
+        // el primer re-add puede reproducir el mismo estado vacío.
+        if (reintentosRecarga < 3) {
           try {
             const impl = (typeof capa.getImpl === 'function') ? capa.getImpl() : null;
             const cargadaVacia = !!(impl && impl.loaded_ === true && !capaGeoJSONCargada(capa));
             if (cargadaVacia) {
-              reintentoRecarga = true;
+              reintentosRecarga += 1;
               capa.isBase = false;
               mapaRef.removeLayers(capa);
               setTimeout(function () {
                 if (map !== mapaRef) return;
                 try { mapaRef.addLayers(capa); } catch (e) { /* noop */ }
-                setTimeout(comprobar, 200);
-              }, 100);
+                setTimeout(comprobar, 250);
+              }, 120);
               return;
             }
           } catch (e) { /* noop */ }
         }
-        if (--intentos > 0) setTimeout(comprobar, 150);
+        if (--intentos > 0) setTimeout(comprobar, 120);
         return;
       }
       aplicarClampCesiumCapa(capa);
