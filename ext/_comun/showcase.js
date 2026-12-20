@@ -457,19 +457,38 @@
     }
   }
 
+  let _geojsonPaisesCache = null;
+  function obtenerGeoJSONPaises() {
+    if (_geojsonPaisesCache) return Promise.resolve(_geojsonPaisesCache);
+    if (window.__geojsonPaisesPromesa) return window.__geojsonPaisesPromesa;
+    window.__geojsonPaisesPromesa = fetch('../../datos/paises.geojson').then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (gj) {
+      _geojsonPaisesCache = gj;
+      return gj;
+    }).catch(function (e) {
+      window.__geojsonPaisesPromesa = null;
+      throw e;
+    });
+    return window.__geojsonPaisesPromesa;
+  }
+  if (ext === 'alphanumericLayer') {
+    obtenerGeoJSONPaises().catch(function () { /* se reintentará al usarla */ });
+  }
+
   // Capa GeoJSON del selector de capas base para la capa alfanumérica de
   // países. Se construye con el bundle de la API vigente (cambia al alternar
-  // 2D/3D) y se rellena desde la URL de datos para que el selector pueda
-  // recargarla cada vez que se vuelve a seleccionar.
+  // 2D/3D). Si hay GeoJSON precargado se usa como `source` (más robusto en
+  // Cesium que la carga por URL, que a veces queda en loaded=true con 0 entidades).
   function crearCapaBaseAlfanumericaSelector(apiP) {
     const estilo = new apiP.style.Generic({
       polygon: { fill: { color: '#f57c00', opacity: 0.25 }, stroke: { color: '#bf360c', width: 1.5 } }
     });
-    const capa = new apiP.layer.GeoJSON({
-      name: 'alf_base__visual',
-      legend: 'Países del mundo (WKT)',
-      url: '../../datos/paises.geojson'
-    }, { clampToGround: true, style: estilo });
+    const opts = (_geojsonPaisesCache && typeof _geojsonPaisesCache === 'object')
+      ? { name: 'alf_base__visual', legend: 'Países del mundo (WKT)', source: _geojsonPaisesCache }
+      : { name: 'alf_base__visual', legend: 'Países del mundo (WKT)', url: '../../datos/paises.geojson' };
+    const capa = new apiP.layer.GeoJSON(opts, { clampToGround: true, style: estilo });
     capa.displayInLayerSwitcher = false;
     return capa;
   }
@@ -546,9 +565,32 @@
             if (cargadaVacia) {
               reintentosRecarga += 1;
               capa.isBase = false;
-              mapaRef.removeLayers(capa);
+              try { mapaRef.removeLayers(capa); } catch (e) { /* noop */ }
               setTimeout(function () {
                 if (map !== mapaRef) return;
+                // Si tenemos el GeoJSON en memoria, recreamos la capa con `source`
+                // (evita el cargador por URL de la API, que en Cesium puede quedar vacío).
+                if (_geojsonPaisesCache) {
+                  try {
+                    const apiP = window.IDEE || window.M;
+                    const plugins = (typeof mapaRef.getPlugins === 'function' ? mapaRef.getPlugins() : []) || [];
+                    const pluginBase = plugins.find(function (p) { return p && p.name === 'miPlugin_baseLayer'; });
+                    const items = pluginBase && pluginBase.options && pluginBase.options.layers ? pluginBase.options.layers : [];
+                    const item = items.find(function (it) { return it && it.id === 'alf_base_paises'; });
+                    const nueva = crearCapaBaseAlfanumericaSelector(apiP);
+                    // Conservar el nombre (puede llevar prefijo __base_)
+                    if (capa && capa.name) nueva.name = capa.name;
+                    if (item) item.layers[0] = nueva;
+                    try {
+                      const alphas = (typeof mapaRef.getAlphanumericLayers === 'function') ? mapaRef.getAlphanumericLayers() : [];
+                      const base = alphas.find(function (a) { return a && a.name === 'alf_base'; });
+                      if (base) base._vectorLayer = nueva;
+                    } catch (e) { /* noop */ }
+                    mapaRef.addLayers(nueva);
+                    setTimeout(function () { marcarCapaBaseAlfanumericaCuandoCargue(mapaRef, nueva); }, 200);
+                    return;
+                  } catch (e) { /* fallback abajo */ }
+                }
                 try { mapaRef.addLayers(capa); } catch (e) { /* noop */ }
                 setTimeout(comprobar, 250);
               }, 120);
