@@ -2337,10 +2337,16 @@
       return this;
     }
 
-    /** Muestra u oculta el boton del mapa. */
+    /**
+     * Mantiene el botón del mapa visible. Cuando la comparación está activa se
+     * marca como activo (opened); al cerrar vuelve a estado inactivo.
+     */
     _botonMapaOculto(oculto) {
       var panel = this._elementoPanelMapa();
-      if (panel) panel.classList.toggle("g-boton-oculto", !!oculto);
+      if (panel) {
+        panel.classList.remove("g-boton-oculto");
+        panel.classList.toggle("opened", !!oculto);
+      }
       return this;
     }
 
