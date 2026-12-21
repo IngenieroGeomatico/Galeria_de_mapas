@@ -61,6 +61,57 @@
     return "";
   })();
 
+  /**
+   * Carga la dependencia `miPlugin_supraplugin` (JS + CSS) si no está ya
+   * disponible. El comparador la necesita para abrir su barra; se importa
+   * aquí para que el plugin sea autónomo y no dependa de que la página la
+   * incluya a mano.
+   * @returns {Promise<void>}
+   */
+  function cargarSupraplugin() {
+    var API = api();
+    if (API && API.plugin && API.plugin.miPlugin_supraplugin) return Promise.resolve();
+    if (cargarSupraplugin._p) return cargarSupraplugin._p;
+    cargarSupraplugin._p = new Promise(function (resolve, reject) {
+      var base = PLUGIN_BASE || '';
+      var cssHref = new URL('../supraplugin/supraplugin.css', base || location.href).href;
+      if (!document.querySelector('link[href*="supraplugin/supraplugin.css"]')) {
+        var link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = cssHref;
+        document.head.appendChild(link);
+      }
+      var jsSrc = new URL('../supraplugin/supraplugin.js', base || location.href).href;
+      var existente = document.querySelector('script[src*="supraplugin/supraplugin.js"]');
+      var resolver = function () {
+        var A = api();
+        if (A && A.plugin && A.plugin.miPlugin_supraplugin) resolve();
+        else reject(new Error('supraplugin cargado pero no disponible'));
+      };
+      if (existente) {
+        if (API && API.plugin && API.plugin.miPlugin_supraplugin) { resolve(); return; }
+        existente.addEventListener('load', resolver, { once: true });
+        existente.addEventListener('error', function () { reject(new Error('No se pudo cargar supraplugin')); }, { once: true });
+        // Si ya terminó de cargar antes de enganchar el listener.
+        setTimeout(function () {
+          var A = api();
+          if (A && A.plugin && A.plugin.miPlugin_supraplugin) resolve();
+        }, 0);
+        return;
+      }
+      var s = document.createElement('script');
+      s.src = jsSrc;
+      s.onload = resolver;
+      s.onerror = function () { reject(new Error('No se pudo cargar supraplugin: ' + jsSrc)); };
+      document.head.appendChild(s);
+    }).catch(function (err) {
+      // Permitir reintento si falló la carga.
+      cargarSupraplugin._p = null;
+      throw err;
+    });
+    return cargarSupraplugin._p;
+  }
+
   // Máximo común divisor / mínimo común múltiplo (para el nº de columnas base
   // del CSS Grid cuando las filas tienen distinto número de celdas).
   function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var t = b; b = a % b; a = t; } return a || 1; }
@@ -2053,6 +2104,9 @@
       var self = this;
       var IDEE = (typeof window !== "undefined") ? (window.IDEE || window.M) : null;
       this._map = map;
+      // Precarga la dependencia de la barra (supraplugin) para que el primer
+      // clic la tenga lista aunque la página no la haya incluido.
+      cargarSupraplugin().catch(function () {});
       if (!IDEE || !IDEE.ui || !IDEE.ui.Panel) {
         console.warn("[comparacionVistas] la API no esta lista: el comparador se queda sin boton.");
         return this;
@@ -2150,7 +2204,10 @@
       if (!this._supra) {
         var API = (typeof window !== "undefined") ? (window.IDEE || window.M) : null;
         if (!API || !API.plugin || !API.plugin.miPlugin_supraplugin) {
-          console.warn("[comparacionVistas] no hay miPlugin_supraplugin: el comparador no abre su barra.");
+          // Dependencia interna: carga supraplugin si la página no lo incluyó.
+          cargarSupraplugin().then(function () { self.abrirBarra(); }).catch(function (e) {
+            console.warn("[comparacionVistas] no hay miPlugin_supraplugin: el comparador no abre su barra.", e);
+          });
           return this;
         }
         this._supra = new API.plugin.miPlugin_supraplugin({
