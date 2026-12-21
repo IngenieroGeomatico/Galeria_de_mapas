@@ -458,6 +458,7 @@
   }
 
   let _geojsonPaisesCache = null;
+  let _geojsonPaisesNormalizado = null;
   function obtenerGeoJSONPaises() {
     if (_geojsonPaisesCache) return Promise.resolve(_geojsonPaisesCache);
     if (window.__geojsonPaisesPromesa) return window.__geojsonPaisesPromesa;
@@ -485,8 +486,21 @@
     const estilo = new apiP.style.Generic({
       polygon: { fill: { color: '#f57c00', opacity: 0.25 }, stroke: { color: '#bf360c', width: 1.5 } }
     });
-    const opts = (_geojsonPaisesCache && typeof _geojsonPaisesCache === 'object')
-      ? { name: 'alf_base__visual', legend: 'Países del mundo (WKT)', source: _geojsonPaisesCache }
+    // En Cesium los polígonos que cruzan el antimeridiano (la Antártida de
+    // paises.geojson) dejan el Primitive en CREATING y bloquean el resto de
+    // lotes; se parten en piezas válidas antes de entregar la fuente.
+    let fuentePaises = _geojsonPaisesCache;
+    if (fuentePaises && typeof fuentePaises === 'object') {
+      if (!_geojsonPaisesNormalizado) {
+        const normalizador = (window.AlphanumericLayer && typeof window.AlphanumericLayer.prepararGeoJSONAntimeridiano === 'function')
+          ? window.AlphanumericLayer.prepararGeoJSONAntimeridiano
+          : null;
+        _geojsonPaisesNormalizado = normalizador ? normalizador(fuentePaises) : fuentePaises;
+      }
+      fuentePaises = _geojsonPaisesNormalizado;
+    }
+    const opts = (fuentePaises && typeof fuentePaises === 'object')
+      ? { name: 'alf_base__visual', legend: 'Países del mundo (WKT)', source: fuentePaises }
       : { name: 'alf_base__visual', legend: 'Países del mundo (WKT)', url: '../../datos/paises.geojson' };
     const capa = new apiP.layer.GeoJSON(opts, { clampToGround: true, style: estilo });
     capa.displayInLayerSwitcher = false;

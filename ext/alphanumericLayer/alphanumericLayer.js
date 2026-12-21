@@ -716,6 +716,239 @@
   }
 
   // -------------------------------------------------------------------
+  // Polígonos que cruzan el antimeridiano
+  // -------------------------------------------------------------------
+  // GeoJSON permite anillos que cruzan el antimeridiano (saltos de longitud
+  // de ~360° entre puntos consecutivos, como la Antártida de
+  // `datos/paises.geojson`). Cesium triangula esos anillos en un plano
+  // lon/lat desenrollado y su `Primitive` (volumen de sombra para
+  // `CLAMP_TO_GROUND`) puede quedarse eternamente en estado CREATING,
+  // bloqueando un worker y con él la creación del resto de lotes. Se parten
+  // los polígonos por franjas de 360° y se normalizan las longitudes a
+  // [-180, 180], tal y como recomienda RFC 7946.
+
+  function _anilloCruzaAntimeridiano(anillo) {
+    if (!Array.isArray(anillo) || anillo.length < 2) return false;
+    for (let i = 0; i < anillo.length; i++) {
+      const a = anillo[i];
+      const b = anillo[(i + 1) % anillo.length];
+      if (!Array.isArray(a) || !Array.isArray(b)) continue;
+      const lonA = Number(a[0]);
+      const lonB = Number(b[0]);
+      if (isFinite(lonA) && isFinite(lonB) && Math.abs(lonB - lonA) > 180) return true;
+    }
+    return false;
+  }
+
+  function _desenrollarAnilloLongitud(anillo) {
+    const salida = [];
+    let offset = 0;
+    for (let i = 0; i < anillo.length; i++) {
+      const p = anillo[i];
+      if (!Array.isArray(p)) continue;
+      const lon = Number(p[0]);
+      const lat = Number(p[1]);
+      if (!isFinite(lon) || !isFinite(lat)) continue;
+      if (salida.length) {
+        const previa = salida[salida.length - 1][0];
+        while (lon + offset - previa > 180) offset -= 360;
+        while (lon + offset - previa < -180) offset += 360;
+      }
+      salida.push([lon + offset, lat]);
+    }
+    return salida;
+  }
+
+  function _recortarAnilloPorLongitud(anillo, xmin, xmax) {
+    let pts = [];
+    for (let i = 0; i < anillo.length; i++) {
+      const p = anillo[i];
+      if (!Array.isArray(p) || !isFinite(p[0]) || !isFinite(p[1])) continue;
+      const ultimo = pts[pts.length - 1];
+      if (!ultimo || Math.abs(ultimo[0] - p[0]) > 1e-12 || Math.abs(ultimo[1] - p[1]) > 1e-12) {
+        pts.push([p[0], p[1]]);
+      }
+    }
+    if (pts.length > 1) {
+      const a = pts[0];
+      const b = pts[pts.length - 1];
+      if (Math.abs(a[0] - b[0]) < 1e-12 && Math.abs(a[1] - b[1]) < 1e-12) pts.pop();
+    }
+    function recortar(entrada, dentro, xCorte) {
+      const out = [];
+      if (!entrada.length) return out;
+      for (let i = 0; i < entrada.length; i++) {
+        const actual = entrada[i];
+        const previo = entrada[(i + entrada.length - 1) % entrada.length];
+        const cActual = dentro(actual);
+        const cPrevio = dentro(previo);
+        if (cActual) {
+          if (!cPrevio) {
+            const t = (xCorte - previo[0]) / (actual[0] - previo[0]);
+            out.push([xCorte, previo[1] + t * (actual[1] - previo[1])]);
+          }
+          out.push(actual);
+        } else if (cPrevio) {
+          const t = (xCorte - previo[0]) / (actual[0] - previo[0]);
+          out.push([xCorte, previo[1] + t * (actual[1] - previo[1])]);
+        }
+      }
+      return out;
+    }
+    pts = recortar(pts, function (p) { return p[0] >= xmin; }, xmin);
+    pts = recortar(pts, function (p) { return p[0] <= xmax; }, xmax);
+    const limpio = [];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const x = Math.round(p[0] * 1e7) / 1e7;
+      const y = Math.round(p[1] * 1e7) / 1e7;
+      const ultimo = limpio[limpio.length - 1];
+      if (!ultimo || Math.abs(ultimo[0] - x) > 1e-7 || Math.abs(ultimo[1] - y) > 1e-7) {
+        limpio.push([x, y]);
+      }
+    }
+    if (limpio.length > 1) {
+      const a = limpio[0];
+      const b = limpio[limpio.length - 1];
+      if (Math.abs(a[0] - b[0]) <= 1e-7 && Math.abs(a[1] - b[1]) <= 1e-7) limpio.pop();
+    }
+    if (limpio.length < 3) return [];
+    // Descarta anillos degenerados (área nula).
+    let area = 0;
+    for (let i = 0; i < limpio.length; i++) {
+      const a = limpio[i];
+      const b = limpio[(i + 1) % limpio.length];
+      area += a[0] * b[1] - b[0] * a[1];
+    }
+    if (Math.abs(area) < 1e-9) return [];
+    limpio.push([limpio[0][0], limpio[0][1]]);
+    return limpio;
+  }
+
+  function _partirPoligonoAntimeridiano(anillos) {
+    const desenrollados = anillos.map(_desenrollarAnilloLongitud);
+    const exterior = desenrollados[0];
+    if (exterior.length < 3) return null;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    exterior.forEach(function (p) {
+      if (p[0] < minX) minX = p[0];
+      if (p[0] > maxX) maxX = p[0];
+    });
+    const medioExt = (minX + maxX) / 2;
+    // Alinea cada hueco con la franja del anillo exterior sumando múltiplos
+    // de 360° a sus longitudes desenrolladas.
+    const huecosAlineados = desenrollados.slice(1).map(function (hueco) {
+      if (!hueco.length) return hueco;
+      let hmin = Infinity;
+      let hmax = -Infinity;
+      hueco.forEach(function (p) { if (p[0] < hmin) hmin = p[0]; if (p[0] > hmax) hmax = p[0]; });
+      const medioHueco = (hmin + hmax) / 2;
+      const desplazamiento = Math.round((medioExt - medioHueco) / 360) * 360;
+      return desplazamiento ? hueco.map(function (p) { return [p[0] + desplazamiento, p[1]]; }) : hueco;
+    });
+    // Franjas de 180°: cada pieza normalizada a [-180, 180] tiene todas sus
+    // aristas con diferencia de longitud <= 180°, que es lo que Cesium puede
+    // triangular. Con franjas de 360° una pieza aún podía conservar aristas
+    // de más de 180° y seguir colgando el Primitive.
+    const kMin = Math.floor(minX / 180);
+    const kMax = Math.floor(maxX / 180);
+    const piezas = [];
+    for (let k = kMin; k <= kMax; k++) {
+      const xmin = 180 * k;
+      const xmax = 180 * (k + 1);
+      const ext = _recortarAnilloPorLongitud(exterior, xmin, xmax);
+      if (ext.length < 4) continue;
+      // Desplazamiento par que lleve la franja a [0, 180] o [-180, 0].
+      const desplazamiento = 360 * Math.floor((k + 1) / 2);
+      const norm = function (anillo) {
+        return anillo.map(function (p) { return [Math.round((p[0] - desplazamiento) * 1e7) / 1e7, p[1]]; });
+      };
+      const anillosPieza = [norm(ext)];
+      huecosAlineados.forEach(function (hueco) {
+        const rec = _recortarAnilloPorLongitud(hueco, xmin, xmax);
+        if (rec.length >= 4) anillosPieza.push(norm(rec));
+      });
+      piezas.push(anillosPieza);
+    }
+    return piezas.length ? piezas : null;
+  }
+
+  /**
+   * Prepara un GeoJSON para Cesium: parte por el antimeridiano los polígonos
+   * cuyos anillos tienen saltos de longitud mayores de 180°. Devuelve una
+   * copia con las geometrías corregidas; si no hay nada que partir devuelve
+   * el mismo objeto.
+   * @param {Object} geojson FeatureCollection, Feature, geometría o null.
+   * @returns {Object} GeoJSON preparado.
+   */
+  function prepararGeoJSONAntimeridiano(geojson) {
+    if (!geojson || typeof geojson !== 'object') return geojson;
+
+    function transformarGeometria(g) {
+      if (!g || typeof g !== 'object') return g;
+      if (g.type === 'Polygon') {
+        const anillos = Array.isArray(g.coordinates) ? g.coordinates : [];
+        if (!anillos.some(_anilloCruzaAntimeridiano)) return g;
+        const piezas = _partirPoligonoAntimeridiano(anillos);
+        if (!piezas) return g;
+        if (piezas.length === 1) return { type: 'Polygon', coordinates: piezas[0] };
+        return { type: 'MultiPolygon', coordinates: piezas };
+      }
+      if (g.type === 'MultiPolygon') {
+        const coords = Array.isArray(g.coordinates) ? g.coordinates : [];
+        const salida = [];
+        let cambio = false;
+        coords.forEach(function (poly) {
+          if (Array.isArray(poly) && poly.some(_anilloCruzaAntimeridiano)) {
+            const piezas = _partirPoligonoAntimeridiano(poly);
+            if (piezas && piezas.length) {
+              cambio = true;
+              piezas.forEach(function (p) { salida.push(p); });
+              return;
+            }
+          }
+          salida.push(poly);
+        });
+        if (!cambio) return g;
+        return { type: 'MultiPolygon', coordinates: salida };
+      }
+      if (g.type === 'GeometryCollection' && Array.isArray(g.geometries)) {
+        let cambio = false;
+        const hijas = g.geometries.map(function (h) {
+          const nh = transformarGeometria(h);
+          if (nh !== h) cambio = true;
+          return nh;
+        });
+        if (!cambio) return g;
+        return Object.assign({}, g, { geometries: hijas });
+      }
+      return g;
+    }
+
+    function transformarFeature(f) {
+      if (!f || typeof f !== 'object' || !f.geometry) return f;
+      const ng = transformarGeometria(f.geometry);
+      if (ng === f.geometry) return f;
+      return Object.assign({}, f, { geometry: ng });
+    }
+
+    if (geojson.type === 'FeatureCollection' && Array.isArray(geojson.features)) {
+      let cambio = false;
+      const features = geojson.features.map(function (f) {
+        const nf = transformarFeature(f);
+        if (nf !== f) cambio = true;
+        return nf;
+      });
+      if (!cambio) return geojson;
+      return Object.assign({}, geojson, { features: features });
+    }
+    if (geojson.type === 'Feature') return transformarFeature(geojson);
+    if (geojson.type) return transformarGeometria(geojson);
+    return geojson;
+  }
+
+  // -------------------------------------------------------------------
   // XLSX (sin dependencias salvo JSZip, que ya trae el repositorio)
   // -------------------------------------------------------------------
 
@@ -1059,6 +1292,9 @@
       if (!fc || !Array.isArray(fc.features) || fc.features.length === 0) {
         return;
       }
+      // Cesium no puede crear la geometría de polígonos que cruzan el
+      // antimeridiano (se queda el Primitive en CREATING y no se pintan).
+      fc = prepararGeoJSONAntimeridiano(fc);
 
       const estilo = this._style || (IDEE.style && IDEE.style.Generic ? new IDEE.style.Generic({
         point: { radius: 7, fill: { color: '#0078d4' }, stroke: { color: '#ffffff', width: 2 } }
@@ -2301,6 +2537,7 @@
 
   AlphanumericLayer.instalar = instalar;
   AlphanumericLayer.registroDe = registroDe;
+  AlphanumericLayer.prepararGeoJSONAntimeridiano = prepararGeoJSONAntimeridiano;
 
   // Instalación inmediata y reintento breve por si el bundle aún no está.
   instalar();
@@ -2356,6 +2593,7 @@
       matrizARegistros: (typeof matrizARegistros === 'function') ? matrizARegistros : undefined,
       convertirValor: (typeof convertirValor === 'function') ? convertirValor : undefined,
       normalizarGeometria: (typeof normalizarGeometria === 'function') ? normalizarGeometria : undefined,
+      prepararGeoJSONAntimeridiano: (typeof prepararGeoJSONAntimeridiano === 'function') ? prepararGeoJSONAntimeridiano : undefined,
       crsDeCoordRefSys: (typeof crsDeCoordRefSys === 'function') ? crsDeCoordRefSys : undefined
     });
   }

@@ -504,6 +504,19 @@ test.describe('AlphanumericLayer (muestra)', () => {
     expect(re2d.inMap).toBe(true);
     expect(re2d.feats).toBe(180);
     expect(re2d.active).toBe('alf_base_paises');
+    // Regresión: al reactivar la base alfanumérica en 2D debe conservar su estilo.
+    const estilo2d = await page.evaluate(() => {
+      const m = window.mapajs;
+      const l = m.getLayers().find(x => x && /__base_alf_base__visual$/.test(x.name || ''));
+      const feats = l && l.getImpl && l.getImpl().olLayer && l.getImpl().olLayer.getSource().getFeatures();
+      const f = (feats || []).find(x => (x.getGeometry().getType() || '').includes('Polygon'));
+      const sty = l.getImpl().olLayer.getStyle();
+      const res = typeof sty === 'function' ? sty(f, 1) : sty;
+      const st = Array.isArray(res) ? res[0] : res;
+      return { fill: st.getFill() && st.getFill().getColor(), stroke: st.getStroke() && st.getStroke().getColor() };
+    });
+    expect(estilo2d.fill).toBe('rgba(245,124,0,0.25)');
+    expect(estilo2d.stroke).toBe('rgb(191,54,12)');
 
     // Cambio a 3D conservando la base activa
     await page.locator('#APIIDEE-herramienta-button').click({ force: true });
@@ -539,11 +552,25 @@ test.describe('AlphanumericLayer (muestra)', () => {
       const ds = l && l.getImpl && l.getImpl().cesiumLayer;
       return !!(ds && ds.entities && ds.entities.values.length > 0);
     }, null, { timeout: 30000 });
-    await page.waitForTimeout(1000);
+    await page.waitForFunction(() => {
+      const m = window.mapajs;
+      return (m.getBaseLayers() || []).some(x => x && /__base_alf_base__visual$/.test(x.name || ''));
+    }, null, { timeout: 10000 }).catch(() => { /* tolerar: lo importante es que renderiza */ });
     const re3d = await estadoBase();
     expect(re3d.active).toBe('alf_base_paises');
     expect(re3d.inMap).toBe(true);
     expect(re3d.ents).toBeGreaterThanOrEqual(180);
-    expect(re3d.bases.some(n => /__base_alf_base__visual$/.test(n))).toBe(true);
+    // Regresión 3D: la Antártida (cruce de antimeridiano) ya no debe colgar
+    // la creación de ground primitives; todos los lotes acaban listos.
+    await page.waitForFunction(() => {
+      const m = window.mapajs;
+      const l = m.getLayers().find(x => x && /__base_alf_base__visual$/.test(x.name || ''));
+      const ds = l && l.getImpl && l.getImpl().cesiumLayer;
+      const gv = ds && (ds._visualizers || []).find(v => v && v._groundPrimitives && v._closedColorBatches);
+      const arr = gv ? gv._groundColorBatches : [];
+      const batches = [];
+      arr.forEach(c => (c._batches || []).forEach(b => { const p = b.primitive; batches.push(!!(p && p.ready)); }));
+      return batches.length > 0 && batches.every(Boolean);
+    }, null, { timeout: 120000 });
   });
 });

@@ -63,6 +63,41 @@ function quitarCapaBase(mapRef, capa) {
 }
 
 /* =====================================================================
+   Reaplicar el estilo guardado de una capa vectorial al volver al mapa
+   ---------------------------------------------------------------------
+   La API recrea el `impl` (y su capa OpenLayers/Cesium) cuando se quita una
+   capa y se vuelve a añadir, pero no reaplica el estilo que conserva la
+   fachada en `style_`: la nueva implementación queda con el estilo por
+   defecto. Se reaplica el estilo actual para recuperar colores, relleno y
+   trazo (p. ej. una capa base alfanumérica GeoJSON). Se desciende en los
+   LayerGroup para alcanzar también a sus hijas.
+   ===================================================================== */
+function reaplicarEstilosCapaBase(capa, vistos) {
+  if (!capa || typeof capa !== 'object') return;
+  const yaVistos = vistos || new Set();
+  if (yaVistos.has(capa)) return;
+  yaVistos.add(capa);
+  try {
+    if (typeof capa.getLayers === 'function') {
+      const hijas = capa.getLayers();
+      if (Array.isArray(hijas)) hijas.forEach(function (h) { reaplicarEstilosCapaBase(h, yaVistos); });
+    }
+  } catch (e) { /* sin hijas o impl a medio montar */ }
+  try {
+    if (typeof capa.getStyle === 'function' && typeof capa.setStyle === 'function') {
+      const estilo = capa.getStyle();
+      if (estilo) capa.setStyle(estilo);
+    }
+  } catch (e) { /* capa sin estilo vectorial */ }
+}
+
+function reaplicarEstilosCapasBase(capas) {
+  if (!Array.isArray(capas)) return;
+  const vistos = new Set();
+  capas.forEach(function (c) { reaplicarEstilosCapaBase(c, vistos); });
+}
+
+/* =====================================================================
    Marcar las capas base con el prefijo `__base_`
    ---------------------------------------------------------------------
    Una capa base no puede compartir `name` con una superpuesta: la build de
@@ -372,6 +407,9 @@ class miPlugin_baseLayer {
           const selected = this._items.find(function (l) { return l.id === targetId; });
           if (selected && selected.layers && typeof mapRef.addLayers === 'function') {
             mapRef.addLayers(selected.layers);
+            // La API recrea el impl al reañadir la capa y no reaplica su
+            // estilo guardado: se restituye el estilo original.
+            reaplicarEstilosCapasBase(selected.layers);
             // En 3D, las capas de un grupo base se anaden al final de
             // imageryLayers y tapaban las superpuestas: se bajan al fondo.
             if (window.miBaseAbajo) window.miBaseAbajo.programa(mapRef, selected.layers);
@@ -617,6 +655,10 @@ class miPlugin_baseLayer {
       var antes = map.getLayers().slice();
       map.addLayers(selected.layers);
       anadidas = map.getLayers().filter(function (l) { return antes.indexOf(l) === -1; });
+      // La API recrea el impl de la capa al volver a añadirla y no reaplica
+      // el estilo guardado: una capa base vectorial (p. ej. GeoJSON
+      // alfanumérica) perdería su estilo tras deseleccionarla y reseleccionarla.
+      reaplicarEstilosCapasBase(selected.layers);
       // En 3D las hijas de un grupo base (el Hibrido) no llevan `isBase`, asi
       // que se anaden ENCIMA de las superpuestas y el fondo tapaba la capa
       // elegida. Se bajan al fondo de imageryLayers conservando su orden. Ver
