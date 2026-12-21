@@ -18,7 +18,7 @@
  * `new IDEE.layer.MapLibre(...)`.
  *
  *
- * CÓMO LO RESUELVE OPENLAYERS (medido en apiidee-1.1.0.ol.min.js)
+ * CÓMO LO RESUELVE OPENLAYERS (medido en apiidee-1.2.0.ol.min.js)
  *
  * OL no mete las teselas vectoriales en una capa de OL: monta un
  * `maplibregl.Map` propio (MapLibre GL JS va embebido en esa build) dentro de
@@ -2212,7 +2212,7 @@
        * revienta a la implementación de OpenLayers, que hace
        * `getStyle().layers.find(l => l.type === 'background').id` sin comprobar el
        * resultado (TypeError: no se puede leer 'id' de undefined, en
-       * apiidee-1.1.0.ol.min.js). Aquí se comprueba.
+       * apiidee-1.2.0.ol.min.js). Aquí se comprueba.
        */
       aplicarFondo_() {
         if (!this.mapLibre_ || this.disableBackgroundColor === undefined) return;

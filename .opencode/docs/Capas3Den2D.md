@@ -2,7 +2,7 @@
 
 > Investigación (28/10/2026) sobre qué se puede hacer en la implementación OpenLayers con las capas que hoy
 > solo tienen representación real en Cesium: COPC, IFC/glTF y 3D Tiles. Incluye medidas tomadas en navegador
-> con la build `apiidee-1.1.0.ol.min.js` del repositorio.
+> con la build `apiidee-1.2.0.ol.min.js` del repositorio.
 
 ---
 
@@ -47,7 +47,7 @@ Y ya existen los consumidores de los productos 2D que se proponen en el punto 5:
 
 ## 3. Qué permite la build OL 1.1.0
 
-Comprobado sobre `js/api-idee/apiidee-1.1.0.ol.min.js`:
+Comprobado sobre `js/api-idee/apiidee-1.2.0.ol.min.js`:
 
 - **25 tipos de capa**: `GenericRaster`, `GenericVector`, `GeoJSON`, `GeoPackage`, `GeoPackageTile`, `GeoTIFF`,
   `KML`, `LayerGroup`, `MBTiles`, `MBTilesVector`, `MVT`, `MapLibre`, `OGCAPIFeatures`, `OSM`, `Section`, `TMS`,

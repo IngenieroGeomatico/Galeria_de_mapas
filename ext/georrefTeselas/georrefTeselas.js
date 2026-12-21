@@ -78,7 +78,7 @@ function recortarExtremos(gjson) {
  * POR QUE HAY QUE TROCEAR. Cesium no sabe pintar un poligono que abarca mas de
  * 90° de longitud: el relleno sale recortado, invertido (pinta el complemento,
  * "lo que justo no deberia ocupar") o directamente no sale. Medido con la build
- * apiidee-1.1.0.cesium: un rectangulo de 90° de ancho pinta exactamente igual
+ * apiidee-1.2.0.cesium: un rectangulo de 90° de ancho pinta exactamente igual
  * que uno de 358°, y el poligono global de la tesela 0/0/0 no pinta nada. Es la
  * limitacion conocida del "projection to tangent plane" (blog oficial de Cesium
  * "Large Polygons in CesiumJS" e issue CesiumGS/cesium#4871), y la
