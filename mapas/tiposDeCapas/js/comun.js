@@ -254,7 +254,10 @@ function crearCapasBaseTipos() {
 
   // Capa base MVT (solo cuando la extensión MVTLayer está cargada). Se ofrece
   // como base para poder comprobar su funcionamiento en 2D/3D y en el selector.
-  if (window.IDEE && IDEE.layer && typeof IDEE.layer.MVT === 'function') {
+  // OJO: no basta con que la API traiga IDEE.layer.MVT (en 2D existe en el bundle);
+  // hay que comprobar que la extensión MVTLayer está cargada en la página.
+  const extensionMVTcargada = !!(window.mvtLayer || (window.IDEE && IDEE.plugin && typeof IDEE.plugin.miPlugin_MVTLayer === 'function'));
+  if (extensionMVTcargada && window.IDEE && IDEE.layer && typeof IDEE.layer.MVT === 'function') {
     bases.push({
       id: 'mvtbase',
       title: 'MVT base',
