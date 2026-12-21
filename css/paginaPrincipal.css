@@ -503,6 +503,14 @@ body {
   color: #1a7a4c;
 }
 
+.tarjeta__badge-icono {
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -.2em;
+  margin-right: .25rem;
+  flex-shrink: 0;
+}
+
 .tarjeta__desc {
   margin: 0;
   color: var(--text-muted);
