@@ -475,6 +475,10 @@ body {
   letter-spacing: -.01em;
   color: var(--text);
   transition: color var(--transicion);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
 }
 
 .tarjeta:hover .tarjeta__titulo {
@@ -497,18 +501,11 @@ body {
   white-space: nowrap;
 }
 
-.tarjeta__badge--ok {
-  border-color: #b7dfc8;
-  background: #eaf7f0;
-  color: #1a7a4c;
-}
-
-.tarjeta__badge-icono {
-  width: 1.25em;
-  height: 1.25em;
-  vertical-align: -.2em;
-  margin-right: .25rem;
+.tarjeta__check {
+  width: 1.6rem;
+  height: 1.6rem;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .tarjeta__desc {
