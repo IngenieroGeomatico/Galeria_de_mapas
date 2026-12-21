@@ -96,6 +96,11 @@
       { name: 'name', type: 'text', default: 'Datos', label: 'Nombre' },
       { name: 'legend', type: 'text', default: 'Datos', label: 'Leyenda' }
     ],
+    bigqueryLayer: [
+      { name: 'projectId', type: 'text', default: 'mi-proyecto', label: 'projectId' },
+      { name: 'query', type: 'text', default: 'SELECT ST_GEOGPOINT(lon, lat) AS geom, nombre FROM `mi-proyecto.dataset.tabla` LIMIT 10', label: 'query' },
+      { name: 'geometryField', type: 'text', default: 'geom', label: 'geometryField' }
+    ],
     attribution: [
       { name: 'mode', type: 'select', default: 'lite', label: 'Modo (lite / full)', options: ['lite', 'full'] },
       { name: 'position', type: 'select', default: 'BR', label: 'Posición (modo full)', options: ['BR', 'BL', 'TL', 'TR'] },
@@ -141,6 +146,21 @@
       const opts = { limit: Number(v.limit) || 100, name: v.name || 'Madrid recurso' };
       if (v.q) opts.q = v.q;
       return 'const capa = await window.Madrid.cargarRecurso(' + JSON.stringify(rid) + ', ' + JSON.stringify(opts) + ');\ncapa.addTo(mapajs);';
+    }
+    if (ext === 'bigqueryLayer') {
+      return [
+        '// BigQuery es un constructor de capa (no un plugin de panel).',
+        '// Requiere autenticación OAuth y acceso al proyecto; este ejemplo muestra la forma de uso.',
+        'const capa = new IDEE.layer.BigQuery({',
+        "  name: 'BigQuery',",
+        "  legend: 'BigQuery (consulta)',",
+        '  projectId: ' + JSON.stringify(v.projectId || 'mi-proyecto') + ',',
+        '  query: ' + JSON.stringify(v.query || 'SELECT ST_GEOGPOINT(lon, lat) AS geom, nombre FROM `mi-proyecto.dataset.tabla` LIMIT 10') + ',',
+        '  geometryField: ' + JSON.stringify(v.geometryField || 'geom'),
+        '});',
+        '// capa.addTo(mapajs); // descomentar cuando haya credenciales OAuth configuradas',
+        'window.__showcaseInstancia = capa;'
+      ].join('\n');
     }
     if (ext === 'alphanumericLayer') {
       return [
@@ -932,6 +952,8 @@
     },
     // El ejemplo crea capas IDEE.layer.Alphanumeric (JSZip para XLSX/ODS).
     alphanumericLayer: { js: ['../js/jsZIP/jszip.min.js', 'alphanumericLayer/alphanumericLayer.js'], css: [] },
+    // BigQuery es un constructor de capa (IDEE.layer.BigQuery), no un plugin de panel.
+    bigqueryLayer: { js: ['../js/jsZIP/jszip.min.js', 'alphanumericLayer/alphanumericLayer.js'], css: [] },
     ineLayer: { js: ['alphanumericLayer/alphanumericLayer.js', 'ineLayer/ineLayer.js'], css: ['ineLayer/ineLayer.css'] },
     madridOpenDataLayer: { js: ['alphanumericLayer/alphanumericLayer.js', 'madridOpenDataLayer/madridOpenDataLayer.js'], css: ['madridOpenDataLayer/madridOpenDataLayer.css'] },
     // El CSS de esta extensión lleva un espacio antes de la extensión.

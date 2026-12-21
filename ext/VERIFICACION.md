@@ -89,7 +89,7 @@ Las 43 entradas del catálogo, en el mismo orden que `ext/index.html`.
 | 1 | **MVTLayer** | `IDEE.layer.MVT`, `window.mvtLayer` | [muestra](./_comun/showcase.html?ext=MVTLayer) | [mvt](../mapas/tiposDeCapas/capas/mvt/index.html) · [paroEspMun](../mapas/paroEspMun/index.html) | Capa MVT en el selector y panel 3D; en 2D la capa vectorial se pinta. |
 | 2 | **alphanumericLayer** | `IDEE.layer.Alphanumeric`, `IDEE.layer.BigQuery` | [muestra](./_comun/showcase.html?ext=alphanumericLayer) | [CapaAlfanumerica](../mapas/CapaAlfanumerica/index.html) · [BigQuery](../mapas/BigQuery/index.html) | Capa alfanumérica en el selector; popup con la tabla al pinchar. |
 | 3 | **attribution** | `miPlugin_attribution` | [muestra](./_comun/showcase.html?ext=attribution) | [LucesdeBohemia](../mapas/LucesdeBohemia/index.html) | Botón de créditos; panel/barra con atribuciones estáticas y de capas, también en 3D. |
-| 4 | **bigqueryLayer** | `miPlugin_bigqueryLayer` | [muestra](./_comun/showcase.html?ext=bigqueryLayer) | [BigQuery](../mapas/BigQuery/index.html) | Panel del plugin añadido solo (no tiene README); sin errores. |
+| 4 | **bigqueryLayer** | `IDEE.layer.BigQuery` (constructor de capa) | [muestra](./_comun/showcase.html?ext=bigqueryLayer) | [BigQuery](../mapas/BigQuery/index.html) | Muestra del constructor de capa (capas y formatos), sin panel de plugin. |
 | 5 | **cambioImpl** | `miPlugin_cambioImpl` | [muestra](./_comun/showcase.html?ext=cambioImpl) | [Visualizador](../mapas/Visualizador/index.html) | Botón 2D/3D; al alternar se conservan capas y plugins. |
 | 6 | **catalogo** | `miPlugin_catalogo`, `IDEE.catalog` | [muestra](./_comun/showcase.html?ext=catalogo) | [Visualizador2](../mapas/Visualizador2/index.html) | Panel de catálogos; cambiar de catálogo y añadir una capa. |
 | 7 | **comparacionVistas** | `miPlugin_comparacionVistas` | [muestra](./_comun/showcase.html?ext=comparacionVistas) | [comparacionVistas](../mapas/comparacionVistas/index.html) | Dos vistas sincronizadas, selector de mapa base y sin errores. |
@@ -183,7 +183,7 @@ sección de esa extensión del apartado 6.
 ### 5.2. Plugins de herramienta
 
 - [ ] **attribution** — [muestra](./_comun/showcase.html?ext=attribution) · [LucesdeBohemia](../mapas/LucesdeBohemia/index.html) · fecha: ____
-- [ ] **bigqueryLayer** — [muestra](./_comun/showcase.html?ext=bigqueryLayer) · [BigQuery](../mapas/BigQuery/index.html) · fecha: ____
+- [x] **bigqueryLayer** — [muestra](./_comun/showcase.html?ext=bigqueryLayer) · [BigQuery](../mapas/BigQuery/index.html) · fecha: 2026-12-21
 - [ ] **cambioImpl** — [muestra](./_comun/showcase.html?ext=cambioImpl) · [Visualizador](../mapas/Visualizador/index.html) · fecha: ____
 - [ ] **catalogo** — [muestra](./_comun/showcase.html?ext=catalogo) · [Visualizador2](../mapas/Visualizador2/index.html) · fecha: ____
 - [ ] **comparacionVistas** — [muestra](./_comun/showcase.html?ext=comparacionVistas) · [comparacionVistas](../mapas/comparacionVistas/index.html) · fecha: ____
@@ -321,7 +321,7 @@ que quede constancia de lo que ya se probó.
 
 #### bigqueryLayer — [muestra](./_comun/showcase.html?ext=bigqueryLayer) · [BigQuery](../mapas/BigQuery/index.html)
 
-- Sin errores registrados.
+- [x] 2026-12-21 · muestra bigqueryLayer · Debía estar en "capas y formatos" y no tener plugin de panel, solo el constructor de la capa (`IDEE.layer.BigQuery`, ya definido en `ext/alphanumericLayer/alphanumericLayer.js`) · consola: la muestra cargaba el plugin de panel `miPlugin_bigqueryLayer` · corregido (HASH; la muestra `ext=bigqueryLayer` carga `alphanumericLayer.js` y presenta el constructor de `IDEE.layer.BigQuery`, sin panel de plugin; el plugin `ext/bigqueryLayer` se mantiene por compatibilidad con el visualizador BigQuery y el catálogo)
 
 #### cambioImpl — [muestra](./_comun/showcase.html?ext=cambioImpl) · [Visualizador](../mapas/Visualizador/index.html)
 

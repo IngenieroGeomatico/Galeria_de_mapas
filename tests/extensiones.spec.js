@@ -38,6 +38,7 @@ const EXTENSIONES = [
   // --- Capas y formatos -------------------------------------------------
   { ext: 'MVTLayer', global: 'IDEE.layer.MVT' },
   { ext: 'alphanumericLayer', global: 'IDEE.layer.Alphanumeric' },
+  { ext: 'bigqueryLayer', global: 'IDEE.layer.BigQuery' },
   { ext: 'copcLayer', global: 'IDEE.layer.COPC' },
   { ext: 'flatgeobufLayer', global: 'IDEE.layer.FlatGeobuf' },
   { ext: 'geoparquetLayer', global: 'IDEE.layer.GeoParquet' },
@@ -53,7 +54,6 @@ const EXTENSIONES = [
 
   // --- Plugins de herramienta -------------------------------------------
   { ext: 'attribution', plugin: 'miPlugin_attribution' },
-  { ext: 'bigqueryLayer', plugin: 'miPlugin_bigqueryLayer' },
   { ext: 'cambioImpl', plugin: 'miPlugin_cambioImpl' },
   { ext: 'catalogo', plugin: 'miPlugin_catalogo', permitidos: [/getComputedStyle/] },
   { ext: 'comparacionVistas', plugin: 'miPlugin_comparacionVistas' },
