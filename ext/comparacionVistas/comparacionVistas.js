@@ -62,6 +62,16 @@
   })();
 
   /**
+   * Icono por defecto del botón: comparación de mapas.
+   * Fichero: img/iconos/compare-map.svg (SVG Repo 399345/compare-map, pack Gis Mapping Icons).
+   */
+  var ICONO_COMPARACION = (function () {
+    try {
+      return new URL('../../img/iconos/compare-map.svg', PLUGIN_BASE || location.href).href;
+    } catch (e) { return ''; }
+  })();
+
+  /**
    * Carga la dependencia `miPlugin_supraplugin` (JS + CSS) si no está ya
    * disponible. El comparador la necesita para abrir su barra; se importa
    * aquí para que el plugin sea autónomo y no dependa de que la página la
@@ -1846,7 +1856,7 @@
       // Icono del boton del mapa (ruta o URL de un SVG, igual que en
       // miPlugin_catalogo). Ese boton es la entrada al comparador: al
       // pulsarlo desaparece y aparece la barra.
-      this.icon = options.icon || options.icono || options.svg || null;
+      this.icon = options.icon || options.icono || options.svg || ICONO_COMPARACION || null;
 
       this.supra = null;
       // Barra propia y supraplugins anidados que se le cuelgan.
