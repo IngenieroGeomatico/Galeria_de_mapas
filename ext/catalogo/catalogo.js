@@ -1828,11 +1828,9 @@
         }
       });
 
-      // Los dos grupos de la pestaña arrancan abiertos: el catálogo es lo
-      // principal y el alta tiene que verse para que se sepa que existe.
-      if (this._gruposAbiertos.indexOf(id) === -1) this._gruposAbiertos.push(id);
-      caja.classList.remove('collapsed');
-      cabecera.setAttribute('aria-expanded', 'true');
+      // Los grupos arrancan colapsados por defecto.
+      caja.classList.add('collapsed');
+      cabecera.setAttribute('aria-expanded', 'false');
 
       return { caja: caja, cuerpo: cuerpo, alternar: alternar };
     }

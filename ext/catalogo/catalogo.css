@@ -91,6 +91,18 @@
   border-color: var(--g-plugin-border-color-active, #71A7D3) !important;
 }
 
+/* Panel abierto: es una caja transparente de 40x40 que solo sostiene el botón.
+   Sin quitar la sombra que la API pone al `.m-panel`, el halo de esa caja
+   transparente asoma por detrás del botón y parece un borde transparente.
+   Mismo tratamiento que `g-herramienta_baseLayer` / selector de capas. */
+.m-areas>div.m-area>div.m-panel.g-herramienta_catalogo.opened {
+  background-color: transparent !important;
+}
+.m-areas>div.m-area>div.m-panel.g-herramienta_catalogo,
+.m-areas>div.m-area>div.m-panel.g-herramienta_catalogo > button.m-panel-btn {
+  box-shadow: none !important;
+}
+
 /* ── Contenido del plugin (estructura del framework) ─────────────────── */
 .g-herramienta_catalogo .m-control.m-container.m-herramienta {
   display: flex !important;
