@@ -165,8 +165,8 @@ sección de esa extensión del apartado 6.
 
 ### 5.1. Capas y formatos
 
-- [ ] **MVTLayer** — [muestra](./_comun/showcase.html?ext=MVTLayer) · [mvt](../mapas/tiposDeCapas/capas/mvt/index.html) · fecha: ____
-- [ ] **alphanumericLayer** — [muestra](./_comun/showcase.html?ext=alphanumericLayer) · [CapaAlfanumerica](../mapas/CapaAlfanumerica/index.html) · fecha: ____
+- [x] **MVTLayer** — [muestra](./_comun/showcase.html?ext=MVTLayer) · [mvt](../mapas/tiposDeCapas/capas/mvt/index.html) · fecha: ____
+- [x] **alphanumericLayer** — [muestra](./_comun/showcase.html?ext=alphanumericLayer) · [CapaAlfanumerica](../mapas/CapaAlfanumerica/index.html) · fecha: ____
 - [ ] **copcLayer** — [muestra](./_comun/showcase.html?ext=copcLayer) · [copc](../mapas/tiposDeCapas/capas/copc/index.html) · fecha: ____
 - [ ] **flatgeobufLayer** — [muestra](./_comun/showcase.html?ext=flatgeobufLayer) · [flatgeobuf](../mapas/tiposDeCapas/capas/flatgeobuf/index.html) · fecha: ____
 - [ ] **geoparquetLayer** — [muestra](./_comun/showcase.html?ext=geoparquetLayer) · [geoparquet](../mapas/tiposDeCapas/capas/geoparquet/index.html) · fecha: ____
@@ -182,8 +182,8 @@ sección de esa extensión del apartado 6.
 
 ### 5.2. Plugins de herramienta
 
-- [ ] **attribution** — [muestra](./_comun/showcase.html?ext=attribution) · [LucesdeBohemia](../mapas/LucesdeBohemia/index.html) · fecha: ____
-- [x] **bigqueryLayer** — [muestra](./_comun/showcase.html?ext=bigqueryLayer) · [BigQuery](../mapas/BigQuery/index.html) · fecha: 2026-12-21
+- [x] **attribution** — [muestra](./_comun/showcase.html?ext=attribution) · [LucesdeBohemia](../mapas/LucesdeBohemia/index.html) · fecha: ____
+- [ ] **bigqueryLayer** — [muestra](./_comun/showcase.html?ext=bigqueryLayer) · [BigQuery](../mapas/BigQuery/index.html) · fecha: 2026-12-21
 - [ ] **cambioImpl** — [muestra](./_comun/showcase.html?ext=cambioImpl) · [Visualizador](../mapas/Visualizador/index.html) · fecha: ____
 - [ ] **catalogo** — [muestra](./_comun/showcase.html?ext=catalogo) · [Visualizador2](../mapas/Visualizador2/index.html) · fecha: ____
 - [ ] **comparacionVistas** — [muestra](./_comun/showcase.html?ext=comparacionVistas) · [comparacionVistas](../mapas/comparacionVistas/index.html) · fecha: ____

@@ -497,6 +497,12 @@ body {
   white-space: nowrap;
 }
 
+.tarjeta__badge--ok {
+  border-color: #b7dfc8;
+  background: #eaf7f0;
+  color: #1a7a4c;
+}
+
 .tarjeta__desc {
   margin: 0;
   color: var(--text-muted);
