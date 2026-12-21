@@ -252,6 +252,24 @@ function crearCapasBaseTipos() {
     },
   ];
 
+  // Capa base MVT (solo cuando la extensión MVTLayer está cargada). Se ofrece
+  // como base para poder comprobar su funcionamiento en 2D/3D y en el selector.
+  if (window.IDEE && IDEE.layer && typeof IDEE.layer.MVT === 'function') {
+    bases.push({
+      id: 'mvtbase',
+      title: 'MVT base',
+      imgPreview: URL_IMG_TIPOS + 'IGNBase.jpg',
+      layers: [fueraDelSelector(new IDEE.layer.MVT({
+        url: 'https://vt-btn.idee.es/1.0.0/btn/tile/{z}/{y}/{x}.pbf',
+        name: '__base_MVT_BTN',
+        legend: 'BTN (MVT base)',
+        isBase: true,
+        extract: false,
+        maxZoom: 17,
+      }, {}))],
+    });
+  }
+
   return bases;
 }
 
