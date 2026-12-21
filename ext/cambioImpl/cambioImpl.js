@@ -1171,7 +1171,11 @@ class miPlugin_cambioImpl {
                 anadirPluginsCapas3D(newMap);
                 btn = await document.getElementById('APIIDEE-herramienta-button');
                 window.__cambioImplActivo = true;
-                await btn.classList.add("activated");
+                // En visualizadores cuya función de arranque añade el plugin de
+                // forma diferida (p. ej. la muestra genérica), el botón puede
+                // no existir todavía en este punto; el plugin nuevo leerá
+                // `__cambioImplActivo` al crearse y se marcará activado.
+                if (btn) await btn.classList.add("activated");
 
                 await applyShareViewState(newMap, shareStateBefore, 'activate');
 
@@ -1237,7 +1241,7 @@ class miPlugin_cambioImpl {
 
                 btn = await document.getElementById('APIIDEE-herramienta-button');
                 window.__cambioImplActivo = false;
-                await btn.classList.remove("activated");
+                if (btn) await btn.classList.remove("activated");
 
                 await applyShareViewState(newMap, shareStateBefore, 'deactivate');
 

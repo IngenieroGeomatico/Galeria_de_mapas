@@ -430,6 +430,24 @@
       color2: color2,
       color3: color3
     };
+    // cambioImpl necesita la función de arranque del mapa: el ejemplo genérico
+    // no la pasa y al pulsar el botón falla con "mapsFunction.same is not a
+    // function". El resto de muestras se lo pasan en los plugins comunes
+    // (ver `window.mapa`); aquí es la propia extensión la que se muestra.
+    if (ext === 'cambioImpl') {
+      return 'const plugin = new IDEE.plugin.miPlugin_cambioImpl({\n' +
+        '  buttonTitle: "Cambiar entre 2D y 3D",\n' +
+        '  mapsFunction: window.mapa,\n' +
+        '  sameMap: true,\n' +
+        '  shareView: true,\n' +
+        '  position: ' + JSON.stringify(opts.position) + ',\n' +
+        '  collapsible: ' + opts.collapsible + ',\n' +
+        '  order: ' + opts.order + ',\n' +
+        '  color1: ' + JSON.stringify(opts.color1) + ',\n' +
+        '  color2: ' + JSON.stringify(opts.color2) + ',\n' +
+        '  color3: ' + JSON.stringify(opts.color3) + '\n' +
+        '});\nmapajs.addPlugin(plugin);';
+    }
     return 'const plugin = new IDEE.plugin.miPlugin_' + suffix + '(' + JSON.stringify(opts) + ');\nmapajs.addPlugin(plugin);';
   }
 
