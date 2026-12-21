@@ -105,6 +105,19 @@
   })();
 
   /**
+   * Icono por defecto del botón: libros apilados (catálogo).
+   * Fichero: img/iconos/collect.svg (SVG Repo 413177/collect, pack Oval Line Action Icons).
+   * La ruta se resuelve desde este propio script para que funcione en cualquier visualizador.
+   */
+  const ICONO_CATALOGO = (function () {
+    try {
+      return new URL('../../img/iconos/collect.svg', RUTA_PROPIA || location.href).href;
+    } catch (e) {
+      return '';
+    }
+  })();
+
+  /**
    * Extensiones que aportan las implementaciones o las capas que la API no
    * trae de serie.
    *
@@ -990,7 +1003,7 @@
       this.color2 = (options.color2 !== undefined) ? options.color2 : { active: '#71A7D3', deactive: '#ffffff' };
       this.color3 = (options.color3 !== undefined) ? options.color3 : { active: '#71A7D3', deactive: '#ffffff' };
 
-      this.icon = options.icon || options.icono || options.svg || null;
+      this.icon = options.icon || options.icono || options.svg || ICONO_CATALOGO || null;
 
       // Título de la barra del panel (la cabecera .m-herramienta-header).
       this.title = options.title || 'Catálogo';

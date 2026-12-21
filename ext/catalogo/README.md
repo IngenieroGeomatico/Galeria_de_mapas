@@ -67,7 +67,7 @@ Las dependencias de formato (`MVTLayer`, `geotiffLayer`, `copcLayer`, `flatgeobu
 | `color1` | `string\|Object` | `{active:'#ffffff', deactive:'orangered'}` | Color de fondo (acepta `'#rgb'` o `{active, deactive}`). |
 | `color2` | `string\|Object` | `{active:'#71A7D3', deactive:'#ffffff'}` | Color de borde. |
 | `color3` | `string\|Object` | `{active:'#71A7D3', deactive:'#ffffff'}` | Color de icono y texto. |
-| `icon` | `string` | `null` | Icono del botón: SVG completo, contenido suelto (envuelto en `<svg viewBox="0 0 24 24">`) o URL/ruta. Alias: `icono`, `svg`. Se pinta como máscara CSS. |
+| `icon` | `string` | `img/iconos/collect.svg` (resuelto desde el plugin) | Icono del botón: SVG completo, contenido suelto (envuelto en `<svg viewBox="0 0 24 24">`) o URL/ruta. Alias: `icono`, `svg`. Se pinta como máscara CSS. Por defecto usa el icono de libros apilados (`collect.svg`). |
 | `title` | `string` | `'Catálogo'` | Texto de la cabecera del panel (`.m-herramienta-header`) y `aria-label` de la región. |
 | `tituloBarra` | `string` | `'Catalogo'` | Texto y `title` del botón de la barra del supraplugin (`getSupraElement()`). |
 | `catalogos` | `Array\|Object` | `null` | Catálogos del visualizador. Cada entrada puede ser un catálogo ya hecho (con `listar()`), sus datos planos (`{nombre, modo, servicios[], nodos[], secciones[]}`) o el contenedor `IDEE.catalog.propios`. Los ids se suman a los de serie y, si coinciden, los pisan. Se admite también la forma antigua de objeto con un catálogo por clave. |
