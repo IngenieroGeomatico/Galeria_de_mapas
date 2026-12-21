@@ -860,6 +860,19 @@
   mask-position: center;
 }
 
+/* Estado activo: cuando la comparación está abierta el botón usa los colores
+   activos del esquema, igual que el resto de plugins del repositorio. */
+.m-areas > div.m-area > div.m-panel.m-herramienta_comparacion.cmpv-activo
+  > div.m-panel-controls .botonHerramienta_comparacion {
+  background-color: var(--g-plugin-bg-color-active, #ffffff) !important;
+  border-color: var(--g-plugin-border-color-active, #71A7D3) !important;
+}
+
+.m-areas > div.m-area > div.m-panel.m-herramienta_comparacion.cmpv-activo
+  > div.m-panel-controls .botonHerramienta_comparacion:before {
+  background-color: var(--g-plugin-icon-color-active, #71A7D3) !important;
+}
+
 /* Cuando el comparador cuelga de una barra (la de herramientas del
    visualizador), su boton del mapa se esconde para siempre: el mando es el
    de la barra. Mismo alcance que la regla siguiente, que tambien lleva

@@ -784,7 +784,7 @@
       } else if (d.type === "cmpv:setControls") {
         applyControlsVisibility(d.visible !== false);
       } else if (d.type === "cmpv:setConfig") {
-        applyConfig(d.config);
+        applyConfig(d.config, d.replace === true);
       } else if (d.type === "cmpv:updateSize") {
         // El padre acaba de mostrar esta vista (o cambiar su tamaño). Forzar
         // que el mapa recalcule su viewport para que pinte correctamente.
@@ -810,35 +810,229 @@
       }
     }
 
-    // Reconstruye capas/plugins/controles serializados con el IDEE del iframe.
-    function applyConfig(cfg) {
-      if (!cfg || _configApplied || !_map) return;
-      _configApplied = true;
-      var IDEE = window.IDEE;
-      try {
-        var layers = [];
-        (cfg.layers || []).forEach(function (l) {
+    // --- Reconciliación de capas -----------------------------------------
+    //  Los cambios del mapa anfitrión (capas base, visibilidad, opacidad,
+    //  catálogo) se propagan como configuraciones sucesivas. El iframe no
+    //  puede limitarse a anadir capas una vez: debe reconciliar el estado
+    //  deseado con sus capas vivas para reflejar altas, bajas y cambios.
+    function esCapaInterna(layer) {
+      var nombre = String((layer && (layer.legend || layer.name)) || "");
+      return nombre.indexOf("__") === 0;
+    }
+
+    // Clave estable de emparejamiento: tipo + identificador (name/legend/url).
+    // No usa idLayer porque se regenera en cada carga/implementación.
+    function claveCapa(l) {
+      if (!l) return "";
+      if (typeof l === "string") return "string|" + l;
+      if (l.kind === "string") return "string|" + l.def;
+      if (l.kind === "object") {
+        var p = l.params || {};
+        return (l.type || "") + "|" + (p.name || "") + "|" + (p.legend || p.url || "");
+      }
+      var t = l.type;
+      if (t && typeof t === "object" && t.type) t = t.type;
+      return (t || "") + "|" + (l.name || "") + "|" + (l.legend || l.url || "");
+    }
+
+    // Aplanar grupos en Cesium: la build de Cesium de la API trae la fachada
+    // LayerGroup con un impl vacio que lanza al anadir hijas. Para la vista
+    // basta con mostrar sus hijas sueltas (minimo comun con OL).
+    function aplanarParaCesium(lista) {
+      if (IMPL !== "cesium") return lista;
+      var out = [];
+      (function recorrer(arr) {
+        (arr || []).forEach(function (l) {
           if (!l) return;
-          if (l.kind === "string") { layers.push(l.def); }
-          else if (l.kind === "object" && l.type && IDEE.layer && IDEE.layer[l.type]) {
-            try { layers.push(new IDEE.layer[l.type](l.params || {})); }
-            catch (e) { console.warn("[vista] Layer " + l.type + " no reconstruible:", e); }
+          if (l.kind === "object" && l.type === "LayerGroup") {
+            recorrer(l.layers || []);
+          } else {
+            out.push(l);
           }
         });
-        if (layers.length) _map.addLayers(layers);
-      } catch (e) { console.warn("[vista] Error añadiendo capas:", e); }
+      })(lista);
+      return out;
+    }
+
+    function aplicarEstadoCapa(capa, l) {
+      if (!capa || typeof capa === "string" || !l || l.kind === "string") return;
+      var p = l.params || {};
       try {
-        if (cfg.controls && cfg.controls.length && _map.addControls) _map.addControls(cfg.controls.slice());
-      } catch (e) { console.warn("[vista] Error añadiendo controles:", e); }
+        if (typeof p.visible === "boolean" && typeof capa.setVisible === "function") {
+          var vis = (typeof capa.isVisible === "function") ? !!capa.isVisible() : undefined;
+          if (vis !== p.visible) capa.setVisible(p.visible);
+        }
+      } catch (e) {}
       try {
-        (cfg.plugins || []).forEach(function (p) {
-          if (!p || !p.name) return;
-          if (IDEE.plugin && IDEE.plugin[p.name]) {
-            try { _map.addPlugin(new IDEE.plugin[p.name](p.params || {})); }
-            catch (e) { console.warn("[vista] Plugin " + p.name + " no reconstruible:", e); }
-          } else { console.warn("[vista] Plugin no disponible en este iframe:", p.name); }
+        if (typeof p.opacity === "number" && isFinite(p.opacity) && typeof capa.setOpacity === "function") {
+          var op = (typeof capa.getOpacity === "function") ? Number(capa.getOpacity()) : NaN;
+          if (!isFinite(op) || Math.abs(op - p.opacity) > 0.001) capa.setOpacity(p.opacity);
+        }
+      } catch (e) {}
+      try {
+        if (typeof p.isBase === "boolean" && !!capa.isBase !== p.isBase) capa.isBase = p.isBase;
+      } catch (e) {}
+    }
+
+    // Comprueba si una capa viva coincide con la serializada (estado + hijas
+    // en grupos). Si el estado no coincide, se aplica; si es un grupo con
+    // hijas distintas, se rehace entero.
+    function capaCoincide(viva, l) {
+      if (!viva || !l) return false;
+      if (claveCapa(viva) !== claveCapa(l)) return false;
+      if (l.kind === "string") return true;
+      var p = l.params || {};
+      if (typeof p.visible === "boolean") {
+        try { if (typeof viva.isVisible === "function" && (!!viva.isVisible()) !== p.visible) return false; } catch (e) {}
+      }
+      if (typeof p.opacity === "number" && isFinite(p.opacity)) {
+        try {
+          if (typeof viva.getOpacity === "function" && Math.abs(Number(viva.getOpacity()) - p.opacity) > 0.001) return false;
+        } catch (e) {}
+      }
+      if (typeof p.isBase === "boolean" && !!viva.isBase !== p.isBase) return false;
+      if (l.type === "LayerGroup") {
+        var hijasVivas = [];
+        try { if (typeof viva.getLayers === "function") hijasVivas = viva.getLayers() || []; } catch (e) {}
+        var hijasDes = Array.isArray(l.layers) ? l.layers : [];
+        if (hijasVivas.length !== hijasDes.length) return false;
+        for (var i = 0; i < hijasDes.length; i++) {
+          if (!capaCoincide(hijasVivas[i], hijasDes[i])) return false;
+        }
+      }
+      return true;
+    }
+
+    // Construye una capa IDEE desde su forma serializada (o devuelve el string).
+    function crearCapa(l) {
+      if (!l) return null;
+      if (l.kind === "string") return l.def;
+      var IDEE = window.IDEE;
+      if (l.kind === "object" && l.type && IDEE.layer && IDEE.layer[l.type]) {
+        try {
+          var capa = new IDEE.layer[l.type](l.params || {});
+          if (l.type === "LayerGroup" && Array.isArray(l.layers) && typeof capa.addLayers === "function") {
+            var hijas = [];
+            l.layers.forEach(function (hl) {
+              var h = crearCapa(hl);
+              if (h) hijas.push(h);
+            });
+            if (hijas.length) capa.addLayers(hijas);
+          }
+          return capa;
+        } catch (e) { console.warn("[vista] Layer " + l.type + " no reconstruible:", e); }
+      }
+      return null;
+    }
+
+    // Reafirma estado vivo en capas recién creadas (algunas constructoras no
+    // aplican visible/opacidad/isBase hasta estar en el mapa).
+    function reforzarEstado(capa, l) {
+      aplicarEstadoCapa(capa, l);
+      if (l && l.kind !== "string" && l.type === "LayerGroup") {
+        var vivas = [];
+        try { if (capa && typeof capa.getLayers === "function") vivas = capa.getLayers() || []; } catch (e) {}
+        var des = Array.isArray(l.layers) ? l.layers : [];
+        for (var i = 0; i < des.length && i < vivas.length; i++) {
+          reforzarEstado(vivas[i], des[i]);
+        }
+      }
+    }
+
+    function reconciliarCapas(serializadas, exacto) {
+      var deseadas = aplanarParaCesium(serializadas || []);
+      var vivas = [];
+      try {
+        (_map.getLayers() || []).forEach(function (l) {
+          if (l && !esCapaInterna(l)) vivas.push(l);
         });
-      } catch (e) { console.warn("[vista] Error añadiendo plugins:", e); }
+      } catch (e) {}
+      var porClave = {};
+      vivas.forEach(function (l) {
+        var k = claveCapa(l);
+        if (k && !porClave[k]) porClave[k] = l;
+      });
+      var clavesDeseadas = {};
+      var quitar = [];
+      var agregar = [];
+      var actualizar = [];
+      deseadas.forEach(function (l) {
+        if (!l) return;
+        var k = claveCapa(l);
+        if (!k) return;
+        clavesDeseadas[k] = true;
+        var viva = porClave[k];
+        if (viva) {
+          if (l.kind !== "string" && l.type === "LayerGroup") {
+            // Grupo: si las hijas o el estado no cuadran, se rehace completo.
+            if (!capaCoincide(viva, l)) {
+              quitar.push(viva);
+              agregar.push(l);
+            }
+          } else {
+            actualizar.push([viva, l]);
+          }
+        } else {
+          agregar.push(l);
+        }
+      });
+      if (exacto) {
+        vivas.forEach(function (l) {
+          if (!clavesDeseadas[claveCapa(l)]) quitar.push(l);
+        });
+      }
+      var vistos = [];
+      quitar = quitar.filter(function (l) {
+        if (vistos.indexOf(l) !== -1) return false;
+        vistos.push(l);
+        return true;
+      });
+      if (quitar.length && typeof _map.removeLayers === "function") {
+        try { _map.removeLayers(quitar); } catch (e) { console.warn("[vista] Error quitando capas:", e); }
+      }
+      actualizar.forEach(function (par) { aplicarEstadoCapa(par[0], par[1]); });
+      if (agregar.length) {
+        var nuevas = [];
+        agregar.forEach(function (l) {
+          var c = crearCapa(l);
+          if (c) nuevas.push({ capa: c, def: l });
+        });
+        if (nuevas.length) {
+          try {
+            _map.addLayers(nuevas.map(function (x) { return x.capa; }));
+            nuevas.forEach(function (x) { reforzarEstado(x.capa, x.def); });
+          } catch (e) { console.warn("[vista] Error añadiendo capas:", e); }
+        }
+      }
+    }
+
+    // Reconstruye capas/plugins/controles serializados con el IDEE del iframe.
+    // Controles y plugins solo se aplican una vez (no cambian con el anfitrión);
+    // las capas se reconcilian en cada envío para reflejar el estado actual.
+    function applyConfig(cfg, reemplazar) {
+      if (!cfg || !_map) return;
+      var IDEE = window.IDEE;
+      var exacto = (reemplazar === true);
+      var primera = !_configApplied;
+      _configApplied = true;
+      if (primera) {
+        try {
+          if (cfg.controls && cfg.controls.length && _map.addControls) _map.addControls(cfg.controls.slice());
+        } catch (e) { console.warn("[vista] Error añadiendo controles:", e); }
+        try {
+          (cfg.plugins || []).forEach(function (p) {
+            if (!p || !p.name) return;
+            if (IDEE.plugin && IDEE.plugin[p.name]) {
+              try { _map.addPlugin(new IDEE.plugin[p.name](p.params || {})); }
+              catch (e) { console.warn("[vista] Plugin " + p.name + " no reconstruible:", e); }
+            } else { console.warn("[vista] Plugin no disponible en este iframe:", p.name); }
+          });
+        } catch (e) { console.warn("[vista] Error añadiendo plugins:", e); }
+      }
+      if (exacto || primera) {
+        try { reconciliarCapas(cfg.layers || [], exacto); }
+        catch (e) { console.warn("[vista] Error reconciliando capas:", e); }
+      }
       applyControlsVisibility(_controlsVisible);
     }
 
@@ -2013,6 +2207,25 @@
       return null;
     }
 
+    // Estado vivo de una capa (los setters de la API no actualizan
+    // constructorParameters, así que la serialización debe leer el estado real
+    // del mapa en cada sincronización).
+    _estadoVivoCapa(layer) {
+      var out = {};
+      try {
+        if (typeof layer.isVisible === "function") out.visible = !!layer.isVisible();
+        else if (typeof layer.visible === "boolean") out.visible = layer.visible;
+      } catch (e) {}
+      try {
+        if (typeof layer.getOpacity === "function") {
+          var op = Number(layer.getOpacity());
+          if (isFinite(op)) out.opacity = op;
+        }
+      } catch (e) {}
+      try { if (typeof layer.isBase === "boolean") out.isBase = layer.isBase; } catch (e) {}
+      return out;
+    }
+
     // Serializa un layer para transportarlo al iframe y reconstruirlo allí.
     // Acepta: string (definición API-IDEE) u objeto IDEE.layer.* (usa su
     // constructorParameters). Devuelve { kind, ... } o null si no se puede.
@@ -2032,11 +2245,38 @@
       try {
         var type = layer.type || (layer.constructorParameters && layer.constructorParameters.type);
         var cp = layer.constructorParameters;
+        // Los grupos de capas traen sus hijas como objetos circulares en
+        // constructorParameters (no JSON-serializables): se serializan aparte,
+        // una a una, con su estado vivo.
+        if (type === "LayerGroup" || (typeof layer.getLayers === "function" && typeof layer.addLayers === "function")) {
+          var gu = (cp && (cp.userParameters || cp.parameters)) || {};
+          var gp = {};
+          ["name", "legend", "displayInLayerSwitcher", "collapsed", "group"].forEach(function (k) {
+            if (gu[k] !== undefined) { try { gp[k] = JSON.parse(JSON.stringify(gu[k])); } catch (e) {} }
+          });
+          try { if (layer.name) gp.name = layer.name; } catch (e) {}
+          try { if (layer.legend) gp.legend = layer.legend; } catch (e) {}
+          var gst = this._estadoVivoCapa(layer);
+          Object.keys(gst).forEach(function (k) { gp[k] = gst[k]; });
+          var self = this;
+          var hijos = [];
+          try {
+            hijos = (layer.getLayers() || []).map(function (h) { return self._serializeLayer(h); }).filter(Boolean);
+          } catch (e) { hijos = []; }
+          return { kind: "object", type: "LayerGroup", params: gp, layers: hijos };
+        }
         if (type && cp) {
           // WMS usa {userParameters}, otros usan {parameters}. Unificamos.
           var params = cp.userParameters || cp.parameters || cp;
           // Sólo si es JSON-serializable (evita referencias a impl/map).
           var safe = JSON.parse(JSON.stringify(params));
+          // Identificadores y estado vivos: los setters de la API no tocan
+          // constructorParameters y los cambios de plugins (capas base,
+          // visibilidad, opacidad) deben viajar a las vistas.
+          try { if (layer.name) safe.name = layer.name; } catch (e) {}
+          try { if (layer.legend) safe.legend = layer.legend; } catch (e) {}
+          var st = this._estadoVivoCapa(layer);
+          Object.keys(st).forEach(function (k) { safe[k] = st[k]; });
           return { kind: "object", type: type, params: safe };
         }
       } catch (e) { /* no serializable: se ignora abajo */ }
@@ -2114,6 +2354,9 @@
       var self = this;
       var IDEE = (typeof window !== "undefined") ? (window.IDEE || window.M) : null;
       this._map = map;
+      // Vigila altas/bajas de capas del anfitrión para reflejarlas en las
+      // vistas (los plugins de capas base/switcher/catálogo actúan sobre él).
+      this._engancharVigilanciaCapasHost();
       // Precarga la dependencia de la barra (supraplugin) para que el primer
       // clic la tenga lista aunque la página no la haya incluido.
       cargarSupraplugin().catch(function () {});
@@ -2240,6 +2483,9 @@
       this._mostrarEscenario(true);
       this._botonMapaOculto(true);
       this._sincronizarSupra();
+      // Aplica a las vistas las capas actuales del anfitrión y vigila cambios
+      // posteriores (visibilidad/opacidad no emiten evento de mapa).
+      this._iniciarVigilanciaCapasHost();
       return this;
     }
 
@@ -2251,6 +2497,7 @@
       if (this._supra) this._supra.setVisible(false);
       this._mostrarEscenario(false);
       this._botonMapaOculto(false);
+      this._detenerVigilanciaCapasHost();
       this._sincronizarSupra();
       return this;
     }
@@ -2339,13 +2586,13 @@
 
     /**
      * Mantiene el botón del mapa visible. Cuando la comparación está activa se
-     * marca como activo (opened); al cerrar vuelve a estado inactivo.
+     * marca como activo; al cerrar vuelve a estado inactivo.
      */
     _botonMapaOculto(oculto) {
       var panel = this._elementoPanelMapa();
       if (panel) {
         panel.classList.remove("g-boton-oculto");
-        panel.classList.toggle("opened", !!oculto);
+        panel.classList.toggle("cmpv-activo", !!oculto);
       }
       return this;
     }
@@ -2690,11 +2937,13 @@
         var firstPrimaryId = null;
         this._initialViews.forEach(function (vc) {
           var sinMapa = !vc.config || !Array.isArray(vc.config.layers) || !vc.config.layers.length;
-          var config = (sinMapa && vivo) ? self._cloneConfig(vivo.config) : vc.config;
+          var deHost = !!(sinMapa && vivo);
+          var config = deHost ? self._cloneConfig(vivo.config) : vc.config;
           var v = self._makeView({
             name: vc.name,
             impl: vc.implDeclarada ? vc.impl : (vivo ? vivo.impl : vc.impl),
             isPrimary: vc.isPrimary,
+            hostSync: deHost,
             lon: (typeof vc.lon === "number") ? vc.lon
               : (self._encuadreDeclarado.lon ? self.initLon
                 : ((vivo && typeof vivo.lon === "number") ? vivo.lon : self.initLon)),
@@ -2802,6 +3051,163 @@
       return nombre.indexOf("__") === 0;
     }
 
+    // =====================================================================
+    //  Cambios del mapa anfitrión -> capas de las vistas
+    //  --------------------------------------------------------------------
+    //  Los plugins del visualizador (capas base, selector de capas, catálogo)
+    //  modifican el mapa anfitrión, pero mientras el comparador está abierto
+    //  lo que se ve son los iframes de las vistas. Sin esto, esos cambios se
+    //  quedaban en un mapa tapado por el escenario y no se aplicaban a lo que
+    //  el usuario tiene delante.
+    // =====================================================================
+    /** Capas no internas del mapa anfitrión, serializadas con su estado vivo. */
+    _capturarCapasDelMapaHost() {
+      var map = this._map;
+      if (!map || typeof map.getLayers !== "function") return null;
+      var self = this;
+      try {
+        return (map.getLayers() || [])
+          .filter(function (l) { return l && !self._capaInternaDeLaAPI(l); })
+          .map(function (l) { return self._serializeLayer(l); })
+          .filter(Boolean);
+      } catch (e) { return null; }
+    }
+
+    // Huella ligera del estado de capas del anfitrión: detecta altas, bajas,
+    // cambios de visibilidad/opacidad/base y de contenido de grupos sin
+    // reserializar capas completas en cada sondeo.
+    _huellaCapasHost() {
+      var map = this._map;
+      if (!map || typeof map.getLayers !== "function") return "";
+      var self = this;
+      var una = function (l) {
+        if (!l) return "";
+        var vis = "";
+        try { if (typeof l.isVisible === "function") vis = l.isVisible() ? "1" : "0"; } catch (e) {}
+        var op = "";
+        try { if (typeof l.getOpacity === "function") op = Number(l.getOpacity()).toFixed(3); } catch (e) {}
+        var zi = "";
+        try { if (typeof l.getZIndex === "function") zi = String(l.getZIndex()); } catch (e) {}
+        var hijos = "";
+        try {
+          if (typeof l.getLayers === "function" && typeof l.addLayers === "function") {
+            var ch = l.getLayers();
+            if (Array.isArray(ch) && ch.length) hijos = "[" + ch.map(una).join(",") + "]";
+          }
+        } catch (e) {}
+        return [l.idLayer || "", l.type || "", l.legend || "", l.name || "", vis, op, zi, l.isBase ? "1" : "0", hijos].join("|");
+      };
+      try {
+        return (map.getLayers() || [])
+          .filter(function (l) { return l && !self._capaInternaDeLaAPI(l); })
+          .map(una).join("||");
+      } catch (e) { return ""; }
+    }
+
+    /** Engancha los eventos de capas del mapa anfitrión (altas/bajas/grupos). */
+    _engancharVigilanciaCapasHost() {
+      var map = this._map;
+      if (!map || this._hostVigilancia || typeof map.on !== "function") return this;
+      var API = api();
+      var self = this;
+      var disparar = function () { self._programarSincronizarCapasHost(); };
+      var eventos = [];
+      if (API && API.evt) {
+        ["ADDED_LAYER", "REMOVED_LAYER", "ADDED_LAYERGROUP",
+         "ADDED_TO_LAYERGROUP", "REMOVED_FROM_LAYERGROUP", "REMOVED_FROM_MAP"
+        ].forEach(function (k) { if (API.evt[k]) eventos.push(API.evt[k]); });
+      }
+      eventos.forEach(function (ev) {
+        try { map.on(ev, disparar); } catch (e) { /* evento no soportado */ }
+      });
+      this._hostVigilancia = { map: map, eventos: eventos, handler: disparar };
+      return this;
+    }
+
+    _desengancharVigilanciaCapasHost() {
+      if (this._hostSyncTimer) {
+        try { clearTimeout(this._hostSyncTimer); } catch (e) {}
+        this._hostSyncTimer = null;
+      }
+      if (this._hostPollTimer) {
+        try { clearInterval(this._hostPollTimer); } catch (e) {}
+        this._hostPollTimer = null;
+      }
+      var v = this._hostVigilancia;
+      if (v && v.map && typeof v.map.off === "function") {
+        v.eventos.forEach(function (ev) {
+          try { v.map.off(ev, v.handler); } catch (e) {}
+        });
+      }
+      this._hostVigilancia = null;
+      return this;
+    }
+
+    /** Debounce de la propagación de cambios del mapa anfitrión a las vistas. */
+    _programarSincronizarCapasHost() {
+      if (this._hostSyncTimer) return this;
+      var self = this;
+      this._hostSyncTimer = setTimeout(function () {
+        self._hostSyncTimer = null;
+        self._sincronizarCapasHost(false);
+      }, 120);
+      return this;
+    }
+
+    /**
+     * Propaga las capas actuales del mapa anfitrión a las vistas que reflejan
+     * su configuración (las derivadas de él o declaradas sin mapa propio).
+     * @param {boolean} [forzar] Ignora la huella y reenvía siempre.
+     */
+    _sincronizarCapasHost(forzar) {
+      if (!this._map || this._mapDestruido) return this;
+      // Solo mientras la comparación está abierta: cerrada, las vistas están
+      // ocultas y no hay por qué reenviar configuraciones.
+      if (!this.barraVisible()) return this;
+      var fp = this._huellaCapasHost();
+      if (!forzar && fp === this._hostCapasFp) return this;
+      var capas = this._capturarCapasDelMapaHost();
+      if (capas === null) return this;
+      this._hostCapasFp = fp;
+      // Mantener el mapa vivo al día para vistas nuevas o restauraciones.
+      if (this._mapaVivo) {
+        var cfgVivo = { layers: capas, plugins: [], controls: [] };
+        if (this._mapaVivo.config) this._mapaVivo.config.layers = this._cloneConfig(cfgVivo).layers;
+        else this._mapaVivo.config = this._cloneConfig(cfgVivo);
+      }
+      var self = this;
+      this.views.forEach(function (v) {
+        if (!v || !v._hostSync || !v.config) return;
+        // Cada motor recibe la config adaptada (OL no construye Terrain).
+        var copia = self._cloneConfig({ layers: capas, plugins: [], controls: [] });
+        copia = self._configDeVista(copia, v.impl);
+        v.config.layers = copia.layers;
+        self._sendConfig(v, true);
+      });
+      if (this._syncShares && this._syncShares()) this._schedulePublishState();
+      return this;
+    }
+
+    /** Arranca el sondeo mientras la comparación está abierta (opacidad no emite evento). */
+    _iniciarVigilanciaCapasHost() {
+      this._engancharVigilanciaCapasHost();
+      if (this._hostPollTimer) return this;
+      var self = this;
+      this._hostPollTimer = setInterval(function () {
+        self._sincronizarCapasHost(false);
+      }, 500);
+      this._sincronizarCapasHost(true);
+      return this;
+    }
+
+    _detenerVigilanciaCapasHost() {
+      if (this._hostPollTimer) {
+        try { clearInterval(this._hostPollTimer); } catch (e) {}
+        this._hostPollTimer = null;
+      }
+      return this;
+    }
+
     // Crea la vista principal a partir de lo capturado del mapa vivo. Las demás
     // las crea crearVista(), que ya clona la config de la principal.
     _montarVistasDelMapaVivo(cap) {
@@ -2809,6 +3215,7 @@
         name: "Mapa principal",
         impl: cap.impl,
         isPrimary: true,
+        hostSync: true,
         lon: cap.lon, lat: cap.lat, zoom: cap.zoom,
         config: this._cloneConfig(cap.config),
       });
@@ -2894,6 +3301,9 @@
         // Config de mapa de la vista (capas/plugins/controles serializados),
         // que se envía al iframe cuando esté listo y se clona al "Crear".
         config: this._configDeVista(opts.config, impl),
+        // ¿Debe seguir el estado de capas del mapa anfitrión? Las vistas
+        // derivadas de él se resincronizan cuando sus plugins cambian capas.
+        _hostSync: !!opts.hostSync,
       };
       this.views.push(view);
       return view;
@@ -3048,8 +3458,9 @@
         // El iframe informa de su implementación real al estar listo.
         if (d.impl === "ol" || d.impl === "cesium") v.impl = d.impl;
         // Envía la config de mapa (capas/plugins/controles) para que el iframe
-        // la reconstruya con su propio IDEE (antes del encuadre).
-        this._sendConfig(v);
+        // la reconstruya con su propio IDEE (antes del encuadre). Las vistas
+        // derivadas del mapa anfitrión se reconcilian de forma exacta.
+        this._sendConfig(v, !!v._hostSync);
         // Encuadre a aplicar cuando la vista queda lista. Si la sincronización
         // está activa, alineamos SIEMPRE con la vista de referencia (la activa),
         // no con el encuadre propio: así una vista que acaba de cargar (nueva, o
@@ -3289,15 +3700,18 @@
 
     // Envía a una vista su config de mapa (capas/plugins/controles serializados)
     // para que la reconstruya con su propio IDEE dentro del iframe.
-    _sendConfig(v) {
+    // `reemplazar` fuerza la reconciliación exacta de capas (quita las que ya no
+    // estén en el anfitrión); sin él se mantiene el comportamiento aditivo de
+    // las vistas con capas declaradas.
+    _sendConfig(v, reemplazar) {
       if (!v || !v.iframe || !v.iframe.contentWindow || !v.config) return;
       var cfg = v.config;
-      if (!(cfg.layers && cfg.layers.length) &&
+      if (reemplazar !== true && !(cfg.layers && cfg.layers.length) &&
           !(cfg.plugins && cfg.plugins.length) &&
           !(cfg.controls && cfg.controls.length)) return; // nada que enviar
       try {
         v.iframe.contentWindow.postMessage(
-          { type: "cmpv:setConfig", target: v.id, config: cfg }, "*");
+          { type: "cmpv:setConfig", target: v.id, config: cfg, replace: reemplazar === true }, "*");
       } catch (e) {}
     }
 
@@ -3551,6 +3965,7 @@
               } : undefined,
             } : null,
             config: v.config ? self._cloneConfig(v.config) : null,
+            hostSync: !!v._hostSync,
           };
         }),
         mode: this.mode || "single",
@@ -3705,6 +4120,7 @@
               id: sv.id,
               name: sv.name || ("Vista " + (self.views.length + 1)),
               impl: sv.impl === "cesium" ? "cesium" : "ol",
+              hostSync: !!sv.hostSync,
               lon: cz.lon, lat: cz.lat, zoom: cz.zoom,
               config: sv.config || undefined,
             });
@@ -3713,6 +4129,7 @@
           } else {
             if (sv.name) lv.name = sv.name;
             if (typeof sv.isPrimary === "boolean") lv.isPrimary = sv.isPrimary;
+            if (typeof sv.hostSync === "boolean") lv._hostSync = sv.hostSync;
             if (sv.lastView) lv.lastView = sv.lastView;
             if (sv.config) lv.config = sv.config;
             var want = sv.impl === "cesium" ? "cesium" : "ol";
@@ -4468,6 +4885,7 @@
       var view = this._makeView({
         name: opts.name || ("Vista " + (this.views.length + 1)),
         impl: impl,
+        hostSync: !!(primary && primary._hostSync),
         lon: cz.lon, lat: cz.lat, zoom: cz.zoom,
         config: clonedConfig,
       });
@@ -5835,6 +6253,8 @@
      * La llama miPlugin_supraplugin._teardownDom(true) al desmontar la barra.
      */
     destroy() {
+      // Vigilancia de capas del mapa anfitrión y temporizadores de sincronización.
+      try { this._desengancharVigilanciaCapasHost(); } catch (e) { /* ignora */ }
       // Oyentes de window.
       if (this._onMessage) {
         try { window.removeEventListener("message", this._onMessage); } catch (e) { /* ignora */ }
