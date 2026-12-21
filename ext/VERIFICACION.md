@@ -334,7 +334,8 @@ que quede constancia de lo que ya se probó.
 
 #### comparacionVistas — [muestra](./_comun/showcase.html?ext=comparacionVistas) · [comparacionVistas](../mapas/comparacionVistas/index.html)
 
-- Sin errores registrados.
+- no funciona en apInfo el cambio de proyección al estar activada la extensión de comparacionVistas
+- un cambio en una vista la hace en todas. El cambio sólo debe hacerse en al vista activa, no en todas. Así se podrán comparar distintas vistas con distintas capas base y superpuestas
 
 #### controlClampToGroundLayers — [muestra](./_comun/showcase.html?ext=controlClampToGroundLayers) · [constelaciones](../mapas/constelaciones/index.html)
 
