@@ -2273,11 +2273,67 @@
       // El panel de configuracion es de la barra: cerrado el comparador se
       // cierra tambien.
       if (!v && this._nav) this._nav.classList.remove("cmpv-sidenav--open");
+      // Visibilidad de controles/plugins del mapa anfitrión: por defecto se
+      // mantienen (showControls true). Solo se ocultan si la opción "Mostrar
+      // controles" está a false. Al cerrar se restauran siempre.
+      if (v) {
+        this._aplicarControlesHost();
+      } else {
+        this._aplicarVisibilidadControlesHost(true);
+        this._ajustarZIndexEscenario(false);
+      }
       // El mapa de debajo lleva toda la vida con su tamaño, pero se le avisa
       // por si el navegador lo había recortado al estar tapado.
       try {
         if (this._map && typeof this._map.updateSize === "function") this._map.updateSize();
       } catch (e) { /* el mapa puede estar ya destruido */ }
+      return this;
+    }
+
+    /** Aplica la opción showControls al mapa anfitrión y al apilamiento del escenario. */
+    _aplicarControlesHost() {
+      var mostrar = (this.showControls !== false);
+      this._aplicarVisibilidadControlesHost(mostrar);
+      // Cuando los controles están visibles, el escenario no debe taparlos.
+      this._ajustarZIndexEscenario(mostrar);
+      return this;
+    }
+
+    /** Muestra u oculta los paneles de controles/plugins del mapa anfitrión. */
+    _aplicarVisibilidadControlesHost(visible) {
+      var mostrar = (visible !== false);
+      var cont = (this._map && typeof this._map.getContainer === 'function') ? this._map.getContainer() : null;
+      if (!cont) return this;
+      var areas = cont.querySelectorAll('.m-areas');
+      for (var i = 0; i < areas.length; i++) areas[i].style.display = mostrar ? '' : 'none';
+      return this;
+    }
+
+    /**
+     * Ajusta el z-index para que el escenario no tape los paneles del mapa
+     * cuando los controles deben seguir visibles.
+     */
+    _ajustarZIndexEscenario(mostrarControles) {
+      var cont = (this._map && typeof this._map.getContainer === 'function') ? this._map.getContainer() : null;
+      if (!cont) return this;
+      var stage = this._workArea;
+      // getContainer() puede devolver el propio overlaycontainer-stopevent (OL).
+      var overlay = (cont.classList && cont.classList.contains('ol-overlaycontainer-stopevent'))
+        ? cont
+        : cont.querySelector('.ol-overlaycontainer-stopevent');
+      if (!overlay && cont.closest) {
+        var mapDiv = cont.closest('.m-api-idee-container');
+        if (mapDiv) overlay = mapDiv.querySelector('.ol-overlaycontainer-stopevent');
+      }
+      if (mostrarControles) {
+        // Los paneles (.m-areas, dentro de overlaycontainer-stopevent) quedan
+        // por encima del escenario para seguir siendo usables durante la comparación.
+        if (stage) stage.style.zIndex = '0';
+        if (overlay) overlay.style.zIndex = '10';
+      } else {
+        if (stage) stage.style.zIndex = '';
+        if (overlay) overlay.style.zIndex = '';
+      }
       return this;
     }
 
@@ -3252,6 +3308,10 @@
     _broadcastControls() {
       var self = this;
       this.views.forEach(function (v) { self._sendControls(v); });
+      // Aplica también al mapa anfitrión si la comparación está abierta.
+      if (this._workArea && !this._workArea.classList.contains('cmpv-stage--oculto')) {
+        this._aplicarControlesHost();
+      }
       // Propaga también a las ventanas sincronizadas: el snapshot incluye
       // showControls y la ventana lo aplica en onState (applyControlsVisibility).
       if (this._syncShares()) this._publishState();
