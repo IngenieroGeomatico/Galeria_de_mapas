@@ -199,3 +199,44 @@ test('MVTLayer: la opacidad se acota a 0..1 y conserva la visibilidad', () => {
     entorno.restaurar();
   }
 });
+
+/* ------------------------------------------------------------------ *
+ * Rendimiento al entrar en 3D: minimumLevel del ImageryProvider
+ *
+ * REGRESIÓN QUE CUBRE ESTE TEST (medida en la muestra MVTLayer)
+ *
+ * Con `minimumLevel = 5`, Cesium parte de la tesela raíz (mundo entero) y
+ * pide TODAS las teselas del nivel mínimo: 1024 por capa. Al pasar 2D→3D se
+ * disparaban 2048 peticiones PBF (la base BTN pesa 10-14 MB por tesela z5) y
+ * el mapa tardaba más de un minuto en pintar. El proveedor debe anunciar
+ * nivel 0 y responder vacío, sin red, por debajo de ZOOM_MIN.
+ * ------------------------------------------------------------------ */
+
+test('MVTLayer: el ImageryProvider 3D anuncia minimumLevel 0 y no pide red por debajo de ZOOM_MIN', async () => {
+  const entorno = entornoMVT3D();
+  const fetchOriginal = global.fetch;
+  let llamadas = 0;
+  global.fetch = async function () {
+    llamadas += 1;
+    return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(0) };
+  };
+  try {
+    const capa = new entorno.Fachada({ url: 'http://x/{z}/{x}/{y}.pbf', layers: 'municipio' });
+    capa.getImpl().render.scene = entorno.escena;
+    capa.getImpl().render.refrescar();
+    const provider = entorno.escena.capasImagen[0].provider;
+
+    assert.equal(provider.minimumLevel, 0,
+      'con minimumLevel 5 Cesium pide las 1024 teselas de z5 del mundo entero');
+    assert.equal(provider.maximumLevel, 14);
+
+    const vacia0 = await provider.requestImage(0, 0, 0);
+    assert.ok(vacia0, 'debe devolver un canvas vacío para z0');
+    const vacia4 = await provider.requestImage(3, 2, 4);
+    assert.ok(vacia4, 'debe devolver un canvas vacío para z4');
+    assert.equal(llamadas, 0, 'no debe hacer peticiones de red por debajo de ZOOM_MIN');
+  } finally {
+    global.fetch = fetchOriginal;
+    entorno.restaurar();
+  }
+});

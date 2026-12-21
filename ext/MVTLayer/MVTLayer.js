@@ -747,7 +747,15 @@
       this.tilingScheme = new Cesium.WebMercatorTilingScheme();
       this.tileWidth = 512;
       this.tileHeight = 512;
-      this.minimumLevel = ZOOM_MIN;
+      // OJO: `minimumLevel` NO puede ser ZOOM_MIN (5). Cesium parte del nivel 0
+      // de la pirámide y, si el proveedor declara un mínimo mayor, la tesela
+      // raíz (que cubre el mundo entero) pide TODAS las teselas del mínimo:
+      // 32x32 = 1024 por capa. Medido al pasar a 3D en la muestra MVTLayer:
+      // 1024 PBF de la base BTN (14 MB cada uno, ~14 GB) + 1024 de la
+      // superpuesta, y el mapa tarda más de un minuto en pintar. Se anuncia
+      // nivel 0 y las teselas por debajo de ZOOM_MIN se devuelven vacías sin
+      // descargar nada; así Cesium solo pide las teselas visibles.
+      this.minimumLevel = 0;
       this.maximumLevel = ZOOM_MAX;
       this.rectangle = this.tilingScheme.rectangle;
       this.errorEvent = new Cesium.Event();
@@ -758,7 +766,9 @@
 
     async requestImage(x, y, level) {
       const z = level;
-      if (z < this.minimumLevel || z > this.maximumLevel) return obtenerCanvasVacio();
+      // Por debajo del zoom mínimo del servicio no hay dato: se responde vacío
+      // sin pedir red (ver comentario de `minimumLevel` en el constructor).
+      if (z < ZOOM_MIN || z > this.maximumLevel) return obtenerCanvasVacio();
       const url = this.url
         .replace('{z}', z).replace('{x}', x).replace('{y}', y);
       try {

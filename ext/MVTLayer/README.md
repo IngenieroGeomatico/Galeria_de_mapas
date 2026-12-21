@@ -93,7 +93,7 @@ El plugin no pinta colores fijos: el color de cada elemento lo pone el visualiza
 | `COLOR_SIN_DATO` | `'rgba(150, 150, 150, 0.75)'` | Color de las entidades sin fila en el CSV, y el que se usa si no hay función de color o si esta lanza. Medido: son 84 de 9 199 y todas con código 53xxx (mancomunidades y entidades singulares, que el INE no publica como municipios). |
 | `COLOR_BORDE` | `'#222222'` | Color del borde de cada polígono (`stroke`). |
 | `ANCHO_BORDE` | `1.0` | Grosor del borde. Con `0` no se traza. |
-| `ZOOM_MIN` / `ZOOM_MAX` | `5` / `14` | Rango de niveles del `MVTImageryProvider` y de `municipioEn()`. |
+| `ZOOM_MIN` / `ZOOM_MAX` | `5` / `14` | Niveles con datos del servicio, usados por `requestImage` y `municipioEn()`. El `ImageryProvider` declara `minimumLevel = 0` a propósito: con 5, Cesium pide las 1024 teselas de z5 del mundo entero al crear la tesela raíz (ver Rendimiento). Por debajo de 5 devuelve un canvas vacío sin red. |
 
 La función de color se registra con `setColorFunction(fn)` y recibe `(codigo, nombre)`, donde `codigo` son los 5 últimos dígitos del `nationalcode` (el servicio del IGN entrega 11 caracteres: `'34' + '07' + '37354'`, así que `nationalcode.slice(-5)` siempre acierta).
 
@@ -197,3 +197,4 @@ La extensión no tiene UI ni estado que rehidratar. Se reinstala sola al recarga
 - **El borde no va bien por sus vértices**: `GroundPolylineGeometry` reparte los puntos por la superficie y quien los clava al terreno es `clampToGround`, en el shader de vértices de la GPU. Por eso no hay vértices «buenos» que leer para construir el polígono a partir del borde.
 - **La caché de teselas del lector (60, con expulsión del más viejo) es aparte de la del dibujado**: la de dibujado va con el `ImageryProvider` y no guarda nada en JS; la del lector hace falta porque cada clic necesita la geometría en CPU.
 - **Rendimiento medido**: 0,2 ns por vértice al pasar de unidades de tesela a lon/lat (fórmula cerrada de Web Mercator), frente a desviaciones de hasta 14 km que producía una interpolación bilineal en z5.
+- **`minimumLevel` del `ImageryProvider` es 0, no 5**: si se anuncia 5, Cesium parte de la tesela raíz (que cubre el mundo) y pide de golpe todas las teselas del nivel mínimo: 32×32 = 1024 por capa. Medido en la muestra MVTLayer al pasar a 3D: 2048 peticiones PBF (1024 de la base BTN, con teselas z5 de ~10-14 MB, y 1024 de la superpuesta, ~0,5 MB), más de un minuto hasta pintar. Con `minimumLevel = 0` y las teselas por debajo de `ZOOM_MIN` devueltas vacías sin red, solo se piden las ~10 visibles por capa y el mapa pinta en segundos.
