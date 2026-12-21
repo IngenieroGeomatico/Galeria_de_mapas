@@ -1,5 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "default_agent": "api-idee-visualizador",
   "mcp": {
     "servers": {
       "cesium-dev": {
