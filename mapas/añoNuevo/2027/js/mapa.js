@@ -240,6 +240,26 @@ function crearEstiloSVG(impl) {
 }
 
 /**
+ * Asegura que la capa superpuesta quede la última (por encima de las bases)
+ * usando el orden de la colección de capas, sin forzar z-index.
+ * @param {IDEE.layer.GeoJSON} capa
+ */
+function asegurarOverlayEncima(capa) {
+  if (!capa || !mapajs) return;
+  try {
+    const capas = mapajs.getLayers();
+    if (!capas || !capas.length) return;
+    const ultima = capas[capas.length - 1];
+    if (ultima === capa) return;
+    // Reinsertar al final para que quede encima de las bases.
+    mapajs.removeLayers(capa);
+    mapajs.addLayers(capa);
+  } catch (e) {
+    // No bloquear la carga por un fallo de reordenación.
+  }
+}
+
+/**
  * Carga el SVG (con caché) y lo añade como capa GeoJSON estilizada al mapa.
  */
 function cargarSVGenMapa() {
@@ -264,13 +284,13 @@ function cargarSVGenMapa() {
   });
 
   mapajs.addLayers(capaGeojson);
-
-  // La capa superpuesta debe quedar siempre por encima de las bases (también tras swap 3D→2D).
-  if (typeof capaGeojson.setZIndex === 'function') {
-    capaGeojson.setZIndex(99999);
-    setTimeout(() => {
-      try { capaGeojson.setZIndex(99999); } catch (e) { /* noop */ }
-    }, 500);
+  // Orden de construcción: añadir la superpuesta al final, después de la base.
+  asegurarOverlayEncima(capaGeojson);
+  // Si la restauración de plugins/base reordena capas tras el swap, mantener la superpuesta al final.
+  if (M && M.evt && M.evt.ADDED_LAYER) {
+    mapajs.on(M.evt.ADDED_LAYER, function () {
+      asegurarOverlayEncima(capaGeojson);
+    });
   }
 
   const estilo = crearEstiloSVG(impl);
@@ -391,13 +411,29 @@ function mapa() {
     mapsFunction: mapa,
     sameMap: true,
     shareView: true,
-    shareLayers: true,
+    // Las capas se reconstruyen en mapa() (la SVG se recarga desde cache),
+    // así que no se comparten para no duplicarlas ni alterar el orden.
+    shareLayers: false,
   }));
   mapajs.addPlugin(new IDEE.plugin.miPlugin_baseLayer({ rows: 1 }));
   mapajs.addPlugin(new IDEE.plugin.miPlugin_layerSwitcher());
 
-  // Carga el SVG sobre el mapa (usa caché si ya se leyó antes).
-  iniciarCargaSVG();
+  // Carga el SVG sobre el mapa cuando el mapa esté listo, para que la
+  // restauración de plugins/base del cambio 2D/3D no altere el orden.
+  const cargarSVGUnaVez = function () {
+    try { mapajs.un(M.evt.COMPLETED, cargarSVGUnaVez); } catch (e) { /* noop */ }
+    iniciarCargaSVG();
+  };
+  if (mapajs && M && M.evt && M.evt.COMPLETED && typeof mapajs.on === 'function') {
+    mapajs.on(M.evt.COMPLETED, cargarSVGUnaVez);
+  }
+  // Fallback: si COMPLETED no se dispara en este flujo, cargar igualmente.
+  setTimeout(function () {
+    const yaCargada = mapajs && mapajs.getLayers().some(function (l) {
+      return l && (l.legend === 'Feliz 2027' || l.name === 'Feliz 2027');
+    });
+    if (!yaCargada) iniciarCargaSVG();
+  }, 1200);
 
   return mapajs;
 }
