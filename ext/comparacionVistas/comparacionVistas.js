@@ -2786,7 +2786,9 @@
 
     /** Muestra u oculta los paneles de controles/plugins del mapa anfitrión. */
     _aplicarVisibilidadControlesHost(visible) {
-      var mostrar = (visible !== false);
+      // Las extensiones del host solo deben verse sobre el mapa principal.
+      // En modos con varias vistas visibles, el host cubriría mapas no principales.
+      var mostrar = (visible !== false) && (this.mode === 'single');
       var cont = (this._map && typeof this._map.getContainer === 'function') ? this._map.getContainer() : null;
       if (!cont) return this;
       var areas = cont.querySelectorAll('.m-areas');
