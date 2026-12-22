@@ -922,6 +922,22 @@
               postToParent({ type: "cmpv:click", coord: coord, lonlat: ll, pixel: evt && evt.pixel });
             } catch (e) {}
           });
+          var lastMove = 0;
+          impl.on("pointermove", function (evt) {
+            try {
+              var now = Date.now();
+              if (now - lastMove < 80) return;
+              lastMove = now;
+              var coord = evt && evt.coordinate;
+              var view = impl.getView();
+              var code = (view && view.getProjection && view.getProjection().getCode && view.getProjection().getCode()) || "EPSG:3857";
+              var ll = null;
+              if (coord && window.ol && window.ol.proj && typeof window.ol.proj.toLonLat === "function") {
+                ll = window.ol.proj.toLonLat(coord, code);
+              }
+              postToParent({ type: "cmpv:pointer", coord: coord, lonlat: ll, pixel: evt && evt.pixel, dragging: !!(evt && evt.dragging) });
+            } catch (e) {}
+          });
         } else if (impl && impl.scene && impl.camera && window.Cesium) {
           var handler = new window.Cesium.ScreenSpaceEventHandler(impl.scene.canvas);
           handler.setInputAction(function (movement) {
@@ -3445,6 +3461,35 @@
       } catch (e) {}
     }
 
+    _sincronizarHostDesdeVista(state) {
+      if (!state || !this._map || this._mapDestruido) return;
+      if (this._syncingHostFromView) return;
+      this._syncingHostFromView = true;
+      try {
+        var map = this._map;
+        var impl = (typeof map.getMapImpl === "function") ? map.getMapImpl() : null;
+        if (impl && typeof impl.getView === "function" && window.ol && window.ol.proj) {
+          var view = impl.getView();
+          var code = (view && view.getProjection && view.getProjection().getCode && view.getProjection().getCode()) || "EPSG:3857";
+          if (typeof state.lon === "number" && typeof state.lat === "number") {
+            var center = window.ol.proj.fromLonLat([state.lon, state.lat], code);
+            if (center && typeof view.setCenter === "function") view.setCenter(center);
+          }
+          if (typeof state.resolution === "number" && isFinite(state.resolution) && state.resolution > 0) {
+            // state.resolution está en metros reales/píxel (convención comparacionVistas)
+            var lat = (typeof state.lat === "number") ? state.lat : 0;
+            var factor = Math.cos(lat * Math.PI / 180);
+            var resProj = (code === "EPSG:3857" || code.indexOf("3857") !== -1) ? (state.resolution / (factor || 1)) : state.resolution;
+            if (isFinite(resProj) && resProj > 0 && typeof view.setResolution === "function") view.setResolution(resProj);
+          } else if (typeof state.zoom === "number" && typeof view.setZoom === "function") {
+            view.setZoom(state.zoom);
+          }
+          if (typeof state.rotation === "number" && typeof view.setRotation === "function") view.setRotation(state.rotation);
+        }
+      } catch (e) {}
+      this._syncingHostFromView = false;
+    }
+
     _sincronizarProyeccionHost(forzar) {
       if (!this._map || this._mapDestruido) return this;
       if (!this.barraVisible()) return this;
@@ -3715,6 +3760,25 @@
       return null;
     }
 
+    getPrincipalView() {
+      for (var i = 0; i < this.views.length; i++) if (this.views[i].isPrimary) return this.views[i];
+      return this.getView(this.activeViewId) || this.views[0] || null;
+    }
+
+    setVistaPrincipal(id) {
+      var next = this.getView(id);
+      if (!next) return;
+      this.views.forEach(function (v) { v.isPrimary = (v.id === id); });
+      // El mapa principal es el que recibe cambios del host / alimenta mapInfo.
+      this.activeViewId = id;
+      try { this._hostCapasFp = this._huellaCapasHost(); } catch (e) {}
+      try { this._hostProjCode = null; } catch (e) {}
+      this._sincronizarProyeccionHost(true);
+      this._sincronizarCapasHost(true);
+      this._refreshUI();
+      if (this._syncShares && this._syncShares()) this._schedulePublishState();
+    }
+
     // =====================================================================
     //  Mensajería con los iframes (sincronización)
     // =====================================================================
@@ -3836,6 +3900,12 @@
         // Si la vista que reporta es la base del modo molde y hay lupas activas,
         // re-encuadrar las vistas top para que sigan la nueva zona bajo el molde.
         if (v.id === this.moldBaseId) this._updateAllMagnifiers();
+
+        // Mantener el mapa host sincronizado con la vista principal para que
+        // plugins del host (mapInfo, etc.) reflejen la vista principal.
+        var principal = this.getPrincipalView();
+        if (principal && v.id === principal.id) this._sincronizarHostDesdeVista(v.lastView);
+
         if (!this.sync) return;
         if (v._progUpdates > 0) return;   // eco de un setView que enviamos: ignora
         // No propagar estados sin resolución medible (m/px reales): la
@@ -3860,22 +3930,33 @@
       // host (p. ej. information) funcionen sobre la vista visible.
       if (d.type === "cmpv:click") {
         if (!this.barraVisible()) return;
-        if (v.id !== (this.activeViewId || (this.views[0] && this.views[0].id))) return;
-        this._reenviarClickAlHost(d, v);
+        var principal = this.getPrincipalView();
+        if (!principal || v.id !== principal.id) return;
+        this._reenviarClickAlHost(d, v, "singleclick");
+        return;
+      }
+
+      // Movimiento del puntero: reenviar al host para que mapInfo muestre coords.
+      if (d.type === "cmpv:pointer") {
+        if (!this.barraVisible()) return;
+        var principalP = this.getPrincipalView();
+        if (!principalP || v.id !== principalP.id) return;
+        this._reenviarClickAlHost(d, v, "pointermove");
         return;
       }
     }
 
-    _reenviarClickAlHost(d, v) {
+    _reenviarClickAlHost(d, v, tipo) {
       try {
         var map = this._map;
         if (!map || !d) return;
+        var tipoEv = tipo || "singleclick";
         var lonlat = (d.lonlat && d.lonlat.length >= 2) ? [Number(d.lonlat[0]), Number(d.lonlat[1])] : null;
         var coord = d.coord;
         var impl = (typeof map.getMapImpl === "function") ? map.getMapImpl() : null;
         if (!impl) return;
 
-        // Host en OL: despachar singleclick en la proyección del host.
+        // Host en OL: despachar evento en la proyección del host.
         if (impl && typeof impl.getView === "function") {
           var view = impl.getView();
           var code = (view && view.getProjection && view.getProjection().getCode && view.getProjection().getCode()) || "EPSG:3857";
@@ -3899,14 +3980,14 @@
           }
           try {
             if (typeof impl.dispatchEvent === "function") {
-              impl.dispatchEvent({ type: "singleclick", coordinate: hostCoord, pixel: pixel, originalEvent: {} });
+              impl.dispatchEvent({ type: tipoEv, coordinate: hostCoord, pixel: pixel, dragging: !!d.dragging, originalEvent: {} });
             }
           } catch (e) {}
           return;
         }
 
         // Host en Cesium: intentar reenviar al plugin information si está activo.
-        if (impl && impl.scene && impl.camera && lonlat) {
+        if (impl && impl.scene && impl.camera && lonlat && tipoEv === "singleclick") {
           var info = null;
           try {
             (map.getPlugins() || []).forEach(function (p) {
@@ -4674,8 +4755,14 @@
         '            <option value="center">Solo centro (zoom independiente)</option>' +
         '          </select></label>' +
         '        <label class="cmpv-field"><input type="checkbox" data-role="controls" checked> Mostrar controles</label>' +
-        '        <div class="cmpv-field--sep"></div>' +
-        '        <span class="cmpv-field__title">Ventanas sincronizadas</span>' +
+        '      </div>' +
+        '    </div>' +
+        '    <div class="cmpv-accordion" data-role="acc-ventana">' +
+        '      <div class="cmpv-accordion__header" role="button" tabindex="0" aria-expanded="false">' +
+        '        <span class="cmpv-sidenav__subtitle cmpv-accordion__title">Ventana sincronizada</span>' +
+        '        <span class="cmpv-accordion__chevron">▸</span>' +
+        '      </div>' +
+        '      <div class="cmpv-accordion__body">' +
         '        <label class="cmpv-field">Vista a mostrar' +
         '          <select class="cmpv-select" data-role="sync-view" title="Vista que se mostrará en la ventana sincronizada"></select></label>' +
         '        <label class="cmpv-field">Abrir como' +
@@ -4684,8 +4771,14 @@
         '            <option value="popup">Ventana nueva</option>' +
         '          </select></label>' +
         '        <button type="button" class="cmpv-moldbar__btn" data-act="open-sync-win" title="Abrir una ventana sincronizada con esa vista (ideal para dos pantallas)"><span class="cmpv-btnico">' + CMPV_ICONO.ventana + '</span>Abrir ventana</button>' +
-        '        <div class="cmpv-field--sep"></div>' +
-        '        <span class="cmpv-field__title">Apariencia de los divisores</span>' +
+        '      </div>' +
+        '    </div>' +
+        '    <div class="cmpv-accordion" data-role="acc-divisores">' +
+        '      <div class="cmpv-accordion__header" role="button" tabindex="0" aria-expanded="false">' +
+        '        <span class="cmpv-sidenav__subtitle cmpv-accordion__title">Apariencia de los divisores</span>' +
+        '        <span class="cmpv-accordion__chevron">▸</span>' +
+        '      </div>' +
+        '      <div class="cmpv-accordion__body">' +
         '        <label class="cmpv-field"><input type="checkbox" data-role="div-visible" checked> Mostrar barras de división</label>' +
         '        <label class="cmpv-field">Color barra <input type="color" data-role="div-color" value="#ffffff" class="cmpv-color"></label>' +
         '        <label class="cmpv-field">Ancho barra <input type="range" data-role="div-width" min="1" max="12" value="4" class="cmpv-range"> <span data-role="div-width-val">4</span>px</label>' +
@@ -4769,7 +4862,7 @@
         '      </div>' +
         '      <div class="cmpv-accordion__body">' +
         '        <table class="cmpv-table">' +
-        '          <thead><tr><th>Vista</th><th>Modo</th><th></th><th></th></tr></thead>' +
+        '          <thead><tr><th>Vista</th><th>Principal</th><th>Modo</th><th></th><th></th></tr></thead>' +
         '          <tbody data-role="lista"></tbody></table>' +
         '      </div>' +
         '    </div>' +
@@ -5154,7 +5247,7 @@
       // Actualiza la cabecera de la tabla según el modo.
       var thead = lista.closest("table").querySelector("thead tr");
       if (thead) {
-        thead.innerHTML = "<th>Vista</th><th>Modo</th>" +
+        thead.innerHTML = "<th>Vista</th><th>Principal</th><th>Modo</th>" +
           (showEye ? "<th></th>" : "") +
           "<th></th>";
       }
@@ -5162,12 +5255,31 @@
       lista.innerHTML = "";
       this.views.forEach(function (v) {
         var row = document.createElement("tr");
+        if (v.isPrimary) row.classList.add("cmpv-row--primary");
 
         var tdName = document.createElement("td");
         var name = document.createElement("input");
         name.type = "text"; name.className = "cmpv-vname"; name.value = v.name;
+        name.title = v.isPrimary ? "Vista principal" : "Nombre de la vista";
         name.addEventListener("change", function () { v.name = this.value || v.name; self._refreshUI(); });
         tdName.appendChild(name);
+
+        var tdPrimary = document.createElement("td");
+        var pr = document.createElement("input");
+        pr.type = "radio";
+        pr.name = "cmpv-primary-view";
+        pr.checked = !!v.isPrimary;
+        pr.title = "Hacer esta vista la principal (los plugins del host actúan sobre ella)";
+        pr.addEventListener("change", function () {
+          if (this.checked) self.setVistaPrincipal(v.id);
+        });
+        tdPrimary.appendChild(pr);
+        if (v.isPrimary) {
+          var badge = document.createElement("span");
+          badge.className = "cmpv-primary-badge";
+          badge.textContent = "Principal";
+          tdPrimary.appendChild(badge);
+        }
 
         // Conmutador 2D/3D POR VISTA.
         var tdMode = document.createElement("td");
@@ -5179,19 +5291,6 @@
         toggle.addEventListener("click", function () { self.toggleImpl(v.id); });
         tdMode.appendChild(toggle);
 
-        // Botón ojo: selecciona esta vista como activa (solo modo "ver").
-        if (showEye) {
-          var tdEye = document.createElement("td");
-          var eye = document.createElement("button");
-          eye.type = "button";
-          eye.className = "cmpv-eye" + (v.id === self.activeViewId ? " cmpv-eye--active" : "");
-          eye.innerHTML = CMPV_ICONO.ojo;
-          eye.title = "Mostrar esta vista";
-          eye.addEventListener("click", function () { self.verVista(v.id); });
-          tdEye.appendChild(eye);
-          row.appendChild(tdEye);
-        }
-
         var tdDel = document.createElement("td");
         var del = document.createElement("button");
         del.type = "button"; del.className = "cmpv-vdel"; del.innerHTML = CMPV_ICONO.papelera;
@@ -5200,7 +5299,24 @@
         del.addEventListener("click", function () { self.eliminarVista(v.id); });
         tdDel.appendChild(del);
 
-        row.appendChild(tdName); row.appendChild(tdMode); row.appendChild(tdDel);
+        // Botón ojo: selecciona esta vista como activa (solo modo "ver").
+        var tdEye = null;
+        if (showEye) {
+          tdEye = document.createElement("td");
+          var eye = document.createElement("button");
+          eye.type = "button";
+          eye.className = "cmpv-eye" + (v.id === self.activeViewId ? " cmpv-eye--active" : "");
+          eye.innerHTML = CMPV_ICONO.ojo;
+          eye.title = "Mostrar esta vista";
+          eye.addEventListener("click", function () { self.verVista(v.id); });
+          tdEye.appendChild(eye);
+        }
+
+        row.appendChild(tdName);
+        row.appendChild(tdPrimary);
+        row.appendChild(tdMode);
+        if (tdEye) row.appendChild(tdEye);
+        row.appendChild(tdDel);
         lista.appendChild(row);
       });
     }
