@@ -3775,6 +3775,7 @@
       try { this._hostProjCode = null; } catch (e) {}
       this._sincronizarProyeccionHost(true);
       this._sincronizarCapasHost(true);
+      this._broadcastControls();
       this._refreshUI();
       if (this._syncShares && this._syncShares()) this._schedulePublishState();
     }
@@ -4153,11 +4154,14 @@
     }
 
     // Envía a una vista el estado de visibilidad de controles/plugins.
+    // Solo la vista principal muestra extensiones/controles.
     _sendControls(v) {
       if (!v || !v.iframe || !v.iframe.contentWindow) return;
+      var principal = this.getPrincipalView();
+      var visible = !!(this.showControls && principal && v.id === principal.id);
       try {
         v.iframe.contentWindow.postMessage(
-          { type: "cmpv:setControls", target: v.id, visible: this.showControls }, "*");
+          { type: "cmpv:setControls", target: v.id, visible: visible }, "*");
       } catch (e) {}
     }
 
