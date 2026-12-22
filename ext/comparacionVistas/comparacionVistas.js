@@ -4855,8 +4855,8 @@
         '      </div>' +
         '    </div>' +
         // ── Acordeón: Gestión de vistas ──
-        '    <div class="cmpv-accordion cmpv-accordion--collapsed" data-role="">' +
-        '      >' +
+        '    <div class="cmpv-accordion cmpv-accordion--collapsed" data-role="acc-vistas">' +
+        '      <div class="cmpv-accordion__header" role="button" tabindex="0" aria-expanded="false">' +
         '        <span class="cmpv-sidenav__subtitle cmpv-accordion__title">Gestión de vistas</span>' +
         '        <span class="cmpv-accordion__chevron">▸</span>' +
         '      </div>' +
