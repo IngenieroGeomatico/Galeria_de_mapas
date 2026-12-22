@@ -4742,8 +4742,8 @@
         '  </div>' +
         '  <div class="cmpv-sidenav__body">' +
         // ── Acordeón: Opciones ──
-        '    <div class="cmpv-accordion cmpv-accordion--collapsed" data-role="">' +
-        '      >' +
+        '    <div class="cmpv-accordion cmpv-accordion--collapsed" data-role="acc-opciones">' +
+        '      <div class="cmpv-accordion__header" role="button" tabindex="0" aria-expanded="false">' +
         '        <span class="cmpv-sidenav__subtitle cmpv-accordion__title">Opciones</span>' +
         '        <span class="cmpv-accordion__chevron">▸</span>' +
         '      </div>' +
@@ -4757,7 +4757,7 @@
         '        <label class="cmpv-field"><input type="checkbox" data-role="controls" checked> Mostrar controles</label>' +
         '      </div>' +
         '    </div>' +
-        '    <div class="cmpv-accordion cmpv-accordion--collapsed" data-role="">' +
+        '    <div class="cmpv-accordion cmpv-accordion--collapsed" data-role="acc-ventana">' +
         '      <div class="cmpv-accordion__header" role="button" tabindex="0" aria-expanded="false">' +
         '        <span class="cmpv-sidenav__subtitle cmpv-accordion__title">Ventana sincronizada</span>' +
         '        <span class="cmpv-accordion__chevron">▸</span>' +
@@ -4773,7 +4773,7 @@
         '        <button type="button" class="cmpv-moldbar__btn" data-act="open-sync-win" title="Abrir una ventana sincronizada con esa vista (ideal para dos pantallas)"><span class="cmpv-btnico">' + CMPV_ICONO.ventana + '</span>Abrir ventana</button>' +
         '      </div>' +
         '    </div>' +
-        '    <div class="cmpv-accordion cmpv-accordion--collapsed" data-role="">' +
+        '    <div class="cmpv-accordion cmpv-accordion--collapsed" data-role="acc-divisores">' +
         '      <div class="cmpv-accordion__header" role="button" tabindex="0" aria-expanded="false">' +
         '        <span class="cmpv-sidenav__subtitle cmpv-accordion__title">Apariencia de los divisores</span>' +
         '        <span class="cmpv-accordion__chevron">▸</span>' +
@@ -4787,8 +4787,8 @@
         '      </div>' +
         '    </div>' +
         // ── Acordeón: Mapas de comparación ──
-        '    <div class="cmpv-accordion cmpv-accordion--collapsed" data-role="">' +
-        '      >' +
+        '    <div class="cmpv-accordion cmpv-accordion--collapsed" data-role="acc-comparacion">' +
+        '      <div class="cmpv-accordion__header" role="button" tabindex="0" aria-expanded="false">' +
         '        <span class="cmpv-sidenav__subtitle cmpv-accordion__title">Mapas de comparación</span>' +
         '        <span class="cmpv-accordion__chevron">▸</span>' +
         '      </div>' +
