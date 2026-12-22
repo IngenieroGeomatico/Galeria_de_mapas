@@ -904,6 +904,42 @@
       }
     }
 
+    // Reenvía clicks de la vista al host para que plugins como information funcionen
+    // cuando el comparador está abierto (las vistas son iframes sobre el mapa host).
+    function wireClickSync() {
+      try {
+        var impl = _map.getMapImpl();
+        if (impl && typeof impl.on === "function" && typeof impl.getView === "function") {
+          impl.on("singleclick", function (evt) {
+            try {
+              var coord = evt && evt.coordinate;
+              var view = impl.getView();
+              var code = (view && view.getProjection && view.getProjection().getCode && view.getProjection().getCode()) || "EPSG:3857";
+              var ll = null;
+              if (coord && window.ol && window.ol.proj && typeof window.ol.proj.toLonLat === "function") {
+                ll = window.ol.proj.toLonLat(coord, code);
+              }
+              postToParent({ type: "cmpv:click", coord: coord, lonlat: ll, pixel: evt && evt.pixel });
+            } catch (e) {}
+          });
+        } else if (impl && impl.scene && impl.camera && window.Cesium) {
+          var handler = new window.Cesium.ScreenSpaceEventHandler(impl.scene.canvas);
+          handler.setInputAction(function (movement) {
+            try {
+              var pos = movement && (movement.position || movement.endPosition);
+              if (!pos) return;
+              var cartesian = impl.scene.pickPosition(pos) || impl.camera.pickEllipsoid(pos, impl.scene.globe.ellipsoid);
+              if (!cartesian) return;
+              var carto = window.Cesium.Cartographic.fromCartesian(cartesian);
+              var lon = window.Cesium.Math.toDegrees(carto.longitude);
+              var lat = window.Cesium.Math.toDegrees(carto.latitude);
+              postToParent({ type: "cmpv:click", lonlat: [lon, lat], cartesian: { x: cartesian.x, y: cartesian.y, z: cartesian.z } });
+            } catch (e) {}
+          }, window.Cesium.ScreenSpaceEventType.LEFT_CLICK);
+        }
+      } catch (e) {}
+    }
+
     function handleParentMessage(ev) {
       var d = ev.data;
       if (!d || typeof d.type !== "string") return;
@@ -1245,6 +1281,7 @@
       }, 12000).then(function () {
         applyInitial();
         wireContinuousSync();
+        wireClickSync();
         if (SVGCarga) SVGCarga.hidden = true;
         buildCambioImplButton();
         postToParent({ type: "cmpv:ready", impl: IMPL });
@@ -2345,6 +2382,24 @@
       var self = this;
       this._onMessage = function (ev) { self._handleViewMessage(ev); };
       window.addEventListener("message", this._onMessage);
+
+      // Si el comparador está abierto, el botón global de cambioImpl debe actuar
+      // sobre la vista activa (iframe), no sobre el mapa anfitrión oculto.
+      this._onHostCambioImplClick = function (ev) {
+        try {
+          if (!self.barraVisible()) return;
+          var t = ev.target;
+          var btn = (t && t.closest) ? t.closest('#APIIDEE-herramienta-button,.buttonHerramienta_cambImpl') : null;
+          if (!btn) return;
+          var v = self.getView(self.activeViewId) || self.views[0];
+          if (!v) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+          self.toggleImpl(v.id);
+        } catch (e) {}
+      };
+      document.addEventListener('click', this._onHostCambioImplClick, true);
 
       // Cierra el canal al salir (evita ventanas espejo colgadas).
       this._onUnload = function () {
@@ -3798,7 +3853,75 @@
         this._broadcast(v, v.lastView);
         // Difunde el encuadre también a las ventanas espejo (BroadcastChannel).
         this._publishCamera(v);
+        return;
       }
+
+      // Click en una vista: reenviarlo al mapa anfitrión para que plugins del
+      // host (p. ej. information) funcionen sobre la vista visible.
+      if (d.type === "cmpv:click") {
+        if (!this.barraVisible()) return;
+        if (v.id !== (this.activeViewId || (this.views[0] && this.views[0].id))) return;
+        this._reenviarClickAlHost(d, v);
+        return;
+      }
+    }
+
+    _reenviarClickAlHost(d, v) {
+      try {
+        var map = this._map;
+        if (!map || !d) return;
+        var lonlat = (d.lonlat && d.lonlat.length >= 2) ? [Number(d.lonlat[0]), Number(d.lonlat[1])] : null;
+        var coord = d.coord;
+        var impl = (typeof map.getMapImpl === "function") ? map.getMapImpl() : null;
+        if (!impl) return;
+
+        // Host en OL: despachar singleclick en la proyección del host.
+        if (impl && typeof impl.getView === "function") {
+          var view = impl.getView();
+          var code = (view && view.getProjection && view.getProjection().getCode && view.getProjection().getCode()) || "EPSG:3857";
+          var hostCoord = null;
+          if (lonlat && isFinite(lonlat[0]) && isFinite(lonlat[1])) {
+            if (window.ol && window.ol.proj && typeof window.ol.proj.fromLonLat === "function") {
+              hostCoord = window.ol.proj.fromLonLat(lonlat, code);
+            }
+          }
+          if (!hostCoord && Array.isArray(coord) && coord.length >= 2 && isFinite(Number(coord[0])) && isFinite(Number(coord[1]))) {
+            hostCoord = [Number(coord[0]), Number(coord[1])];
+          }
+          if (!hostCoord) return;
+          var pixel = null;
+          try {
+            if (typeof impl.getPixelFromCoordinate === "function") pixel = impl.getPixelFromCoordinate(hostCoord);
+          } catch (e) {}
+          if (!pixel || !isFinite(pixel[0]) || !isFinite(pixel[1])) {
+            var size = (typeof impl.getSize === "function") ? impl.getSize() : null;
+            pixel = (size && size.length >= 2) ? [size[0] / 2, size[1] / 2] : [0, 0];
+          }
+          try {
+            if (typeof impl.dispatchEvent === "function") {
+              impl.dispatchEvent({ type: "singleclick", coordinate: hostCoord, pixel: pixel, originalEvent: {} });
+            }
+          } catch (e) {}
+          return;
+        }
+
+        // Host en Cesium: intentar reenviar al plugin information si está activo.
+        if (impl && impl.scene && impl.camera && lonlat) {
+          var info = null;
+          try {
+            (map.getPlugins() || []).forEach(function (p) {
+              if (p && p.name === "miPlugin_information" && p._active) info = p;
+            });
+          } catch (e) {}
+          if (info && typeof info._consultarEnPunto === "function") {
+            var cartesian = null;
+            if (d.cartesian && window.Cesium && window.Cesium.Cartesian3) {
+              cartesian = new window.Cesium.Cartesian3(Number(d.cartesian.x), Number(d.cartesian.y), Number(d.cartesian.z));
+            }
+            info._consultarEnPunto({ lng: lonlat[0], lat: lonlat[1] }, [lonlat[0], lonlat[1]], null, cartesian, false);
+          }
+        }
+      } catch (e) {}
     }
 
     // Reconciliar orientación entre motores: OL usa `rotation` (2D, radianes,
@@ -6504,6 +6627,10 @@
       if (this._onMessage) {
         try { window.removeEventListener("message", this._onMessage); } catch (e) { /* ignora */ }
         this._onMessage = null;
+      }
+      if (this._onHostCambioImplClick) {
+        try { document.removeEventListener("click", this._onHostCambioImplClick, true); } catch (e) { /* ignora */ }
+        this._onHostCambioImplClick = null;
       }
       if (this._onSyncWinMsg) {
         try { window.removeEventListener("message", this._onSyncWinMsg); } catch (e) { /* ignora */ }
