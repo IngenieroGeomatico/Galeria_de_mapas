@@ -9,7 +9,7 @@ let mapajs;
 let svgTextCache = null;
 let intervaloEstiloSVG = null;
 
-const BBOX_3857 = [-412279.79, 4922499.57, -410346.28, 4923443.25];
+const BBOX_3857 = [-412093.6423108424, 4922423.250677644, -410462.5204724121, 4923492.139552749];
 
 /**
  * Detecta la implementación activa: 'cesium' (3D) u 'ol' (2D).
