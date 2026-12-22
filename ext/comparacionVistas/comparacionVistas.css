@@ -893,3 +893,9 @@
 /* Vista principal (seleccionada para plugins del host / mapInfo) */
 .cmpv-row--primary .cmpv-vname{font-weight:700;}
 .cmpv-primary-badge{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:10px;font-size:10px;line-height:1.4;background:#2e7d32;color:#fff;vertical-align:middle;}
+
+/* Tirador para redimensionar el panel de configuración */
+.cmpv-sidenav__resizer{position:absolute;left:0;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:5;}
+.cmpv-sidenav__resizer::before{content:'';position:absolute;left:2px;top:50%;transform:translateY(-50%);width:3px;height:36px;border-radius:2px;background:rgba(0,0,0,.18);}
+.cmpv-sidenav__resizer:hover::before,.cmpv-sidenav__resizer.is-dragging::before{background:rgba(245,113,5,.8);}
+.cmpv-sidenav.is-resizing{transition:none !important;user-select:none;}

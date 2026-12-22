@@ -4736,6 +4736,7 @@
         '    <span class="cmpv-ico">' + CMPV_ICONO.opciones + '</span><span class="cmpv-lbl">Opciones</span></button>' +
         '</div>' +
         '<div class="cmpv-sidenav" data-role="sidenav">' +
+        '  <div class="cmpv-sidenav__resizer" data-role="sidenav-resizer" title="Arrastrar para cambiar el ancho"></div>' +
         '  <div class="cmpv-sidenav__header">' +
         '    <span>Configuración de la comparación</span>' +
         '    <button type="button" class="cmpv-sidenav__close" data-role="close-cfg" title="Cerrar">&times;</button>' +
@@ -4882,6 +4883,46 @@
         });
       });
       root.querySelector('[data-role="close-cfg"]').addEventListener("click", function () { self.toggleOpciones(false); });
+
+      // Tirador para redimensionar el panel lateral de configuración.
+      (function () {
+        var nav = root.querySelector('[data-role="sidenav"]');
+        var handle = root.querySelector('[data-role="sidenav-resizer"]');
+        if (!nav || !handle) return;
+        var startX = 0, startW = 0, dragging = false;
+        var onMove = function (ev) {
+          if (!dragging) return;
+          var x = (ev.touches && ev.touches[0]) ? ev.touches[0].clientX : ev.clientX;
+          var w = Math.max(280, Math.min(window.innerWidth * 0.9, startW + (startX - x)));
+          nav.style.width = w + 'px';
+          ev.preventDefault();
+        };
+        var onUp = function () {
+          if (!dragging) return;
+          dragging = false;
+          nav.classList.remove('is-resizing');
+          handle.classList.remove('is-dragging');
+          document.removeEventListener('mousemove', onMove);
+          document.removeEventListener('mouseup', onUp);
+          document.removeEventListener('touchmove', onMove);
+          document.removeEventListener('touchend', onUp);
+        };
+        var onDown = function (ev) {
+          if (!nav.classList.contains('cmpv-sidenav--open')) return;
+          dragging = true;
+          startX = (ev.touches && ev.touches[0]) ? ev.touches[0].clientX : ev.clientX;
+          startW = nav.getBoundingClientRect().width || 360;
+          nav.classList.add('is-resizing');
+          handle.classList.add('is-dragging');
+          document.addEventListener('mousemove', onMove);
+          document.addEventListener('mouseup', onUp);
+          document.addEventListener('touchmove', onMove, { passive: false });
+          document.addEventListener('touchend', onUp);
+          ev.preventDefault();
+        };
+        handle.addEventListener('mousedown', onDown);
+        handle.addEventListener('touchstart', onDown, { passive: false });
+      })();
       var syncModeField = root.querySelector('[data-role="sync-mode-field"]');
       var syncModeSel = root.querySelector('[data-role="sync-mode"]');
       root.querySelector('[data-role="sync"]').addEventListener("change", function () {
@@ -5086,6 +5127,7 @@
       if (!nav) return;
       var open = (typeof force === "boolean") ? force : !nav.classList.contains("cmpv-sidenav--open");
       nav.classList.toggle("cmpv-sidenav--open", open);
+      if (!open) { nav.style.width = ''; }
       var cfgBtn = this.ui.querySelector('.cmpv-tool--cfg');
       if (cfgBtn) cfgBtn.classList.toggle("cmpv-tool--active", open);
     }
