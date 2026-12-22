@@ -5274,12 +5274,6 @@
           if (this.checked) self.setVistaPrincipal(v.id);
         });
         tdPrimary.appendChild(pr);
-        if (v.isPrimary) {
-          var badge = document.createElement("span");
-          badge.className = "cmpv-primary-badge";
-          badge.textContent = "Principal";
-          tdPrimary.appendChild(badge);
-        }
 
         // Conmutador 2D/3D POR VISTA.
         var tdMode = document.createElement("td");
