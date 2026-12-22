@@ -46,7 +46,6 @@ const CON_BOTON = [
   { ext: 'cambioImpl' },
   { ext: 'catalogo' },
   { ext: 'comparacionVistas' },
-  { ext: 'controlClampToGroundLayers' },
   { ext: 'estereoscopia' },
   { ext: 'FiltroCapasPuntosHistoricos' },
   { ext: 'geoprocesos' },
@@ -64,6 +63,7 @@ const CON_BOTON = [
 const NO_APLICA = {
   areaControls: 'banda superior/inferior de controles, no usa esquinas',
   bboxFeatures: 'ayudante del selector de capas, sin botón propio',
+  controlClampToGroundLayers: 'plugin específico de un visualizador (constelaciones), fuera del catálogo',
   controlLocation: 'control nativo de la API: lo dibuja ella en su esquina fija',
   controlRotate: 'control nativo de la API: lo dibuja ella en su esquina fija',
   mapInfo: 'banda de coordenadas superior/inferior, no usa esquinas',

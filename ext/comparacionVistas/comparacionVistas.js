@@ -194,6 +194,7 @@
     var INIT_LON = (typeof P.lon === "number") ? P.lon : parseFloat(P.lon);
     var INIT_LAT = (typeof P.lat === "number") ? P.lat : parseFloat(P.lat);
     var INIT_ZOOM = (typeof P.zoom === "number") ? P.zoom : parseFloat(P.zoom);
+    var INIT_EPSG = (typeof P.epsg === "string" && P.epsg) ? P.epsg : null;
     if (isNaN(INIT_LON)) INIT_LON = -3.70;
     if (isNaN(INIT_LAT)) INIT_LAT = 40.42;
     if (isNaN(INIT_ZOOM)) INIT_ZOOM = 12;
@@ -485,28 +486,179 @@
       return false;
     }
 
+    function proyeccionActual(map) {
+      try {
+        var impl = map.getMapImpl();
+        if (impl && typeof impl.getView === "function") {
+          var view = impl.getView();
+          return (view && view.getProjection && view.getProjection().getCode()) || null;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function factorProyeccion(view, punto) {
+      try {
+        if (!view || typeof view.getProjection !== "function") return null;
+        var proyeccion = view.getProjection();
+        if (!proyeccion) return null;
+        var centro = (punto && isFinite(punto[0]) && isFinite(punto[1]))
+          ? [Number(punto[0]), Number(punto[1])]
+          : (typeof view.getCenter === "function" ? view.getCenter() : null);
+        if (!centro || !isFinite(centro[0]) || !isFinite(centro[1])) return null;
+        var mpu = (typeof proyeccion.getMetersPerUnit === "function") ? Number(proyeccion.getMetersPerUnit()) : 1;
+        if (!isFinite(mpu) || mpu <= 0) return null;
+        var delPunto;
+        if (window.ol && window.ol.proj && typeof window.ol.proj.getPointResolution === "function") {
+          delPunto = window.ol.proj.getPointResolution(proyeccion, 1 / mpu, centro, "m");
+        } else if (typeof proyeccion.getPointResolutionFunc === "function") {
+          delPunto = Number(proyeccion.getPointResolutionFunc()(1 / mpu, centro)) * mpu;
+        } else {
+          delPunto = 1 / mpu;
+        }
+        var factor = Number(delPunto) * mpu;
+        return (isFinite(factor) && factor > 0) ? factor : null;
+      } catch (e) { return null; }
+    }
+
+    function resolucionMaximaDeLaProyeccion(proyeccion) {
+      if (!proyeccion) return null;
+      try {
+        var extent = proyeccion.extentPropio
+          || ((typeof proyeccion.getExtent === "function") ? proyeccion.getExtent() : null);
+        if (!extent || extent.length !== 4) return null;
+        var ancho = Math.abs(Number(extent[2]) - Number(extent[0]));
+        var alto = Math.abs(Number(extent[3]) - Number(extent[1]));
+        var mayor = Math.max(ancho, alto);
+        if (!isFinite(mayor) || mayor <= 0) return null;
+        return mayor / 256;
+      } catch (e) { return null; }
+    }
+
+    function rehacerPiramide(map) {
+      try {
+        var impl = map.getMapImpl();
+        if (!impl || typeof impl.getView !== "function" || typeof impl.setView !== "function") return false;
+        var vista = impl.getView();
+        if (!vista || typeof vista.constructor !== "function") return false;
+        var proyeccion = (typeof vista.getProjection === "function") ? vista.getProjection() : null;
+        var maximo = resolucionMaximaDeLaProyeccion(proyeccion);
+        if (maximo === null) return false;
+        if (proyeccion && !proyeccion.extentPropio && typeof proyeccion.getExtent === "function") {
+          var ext = proyeccion.getExtent();
+          if (ext && ext.length === 4) proyeccion.extentPropio = [ext[0], ext[1], ext[2], ext[3]];
+        }
+        maximo = resolucionMaximaDeLaProyeccion(proyeccion) || maximo;
+        var niveles = 29;
+        try {
+          var tope = Number(vista.getMaxZoom());
+          var suelo = Number(vista.getMinZoom());
+          if (isFinite(tope) && isFinite(suelo) && tope >= suelo) niveles = Math.round(tope - suelo) + 1;
+        } catch (e) {}
+        var minimo = maximo / Math.pow(2, niveles - 1);
+        var resolucion = Number(vista.getResolution());
+        var base = (typeof vista.getUpdatedOptions_ === "function") ? vista.getUpdatedOptions_({}) : {};
+        var opciones = Object.assign({}, base, {
+          resolutions: undefined,
+          maxResolution: maximo,
+          minResolution: minimo,
+          projection: proyeccion,
+          center: (typeof vista.getCenter === "function") ? vista.getCenter() : undefined,
+          resolution: (isFinite(resolucion) && resolucion > 0) ? resolucion : undefined,
+          rotation: (typeof vista.getRotation === "function") ? vista.getRotation() : undefined,
+        });
+        var nueva = new (vista.constructor)(opciones);
+        impl.setView(nueva);
+        if (isFinite(resolucion) && resolucion > 0) {
+          try { nueva.setResolution(resolucion); } catch (e) {}
+        }
+        return true;
+      } catch (e) { return false; }
+    }
+
+    function aplicarProyeccionEnMapa(map, code) {
+      if (!code || IMPL !== "ol" || !map) return false;
+      try {
+        var impl = map.getMapImpl();
+        if (!impl || typeof impl.getView !== "function") return false;
+        var vista = impl.getView();
+        var proyeccionVieja = vista && typeof vista.getProjection === "function" ? vista.getProjection() : null;
+        var codigoViejo = proyeccionVieja && typeof proyeccionVieja.getCode === "function" ? proyeccionVieja.getCode() : null;
+        if (codigoViejo === code) return true;
+        var centro = (typeof vista.getCenter === "function") ? vista.getCenter() : null;
+        var resolucion = (typeof vista.getResolution === "function") ? Number(vista.getResolution()) : NaN;
+        var factorViejo = factorProyeccion(vista, centro);
+        var sueloPorPx = (isFinite(resolucion) && resolucion > 0 && factorViejo) ? (resolucion * factorViejo) : null;
+
+        if (typeof map.setProjection === "function") {
+          map.setProjection(code);
+        } else if (window.ol && window.ol.proj && typeof window.ol.proj.get === "function") {
+          vista.setProjection(window.ol.proj.get(code));
+        }
+
+        rehacerPiramide(map);
+
+        var vistaNueva = (typeof map.getMapImpl === "function" && map.getMapImpl().getView) ? map.getMapImpl().getView() : null;
+        if (vistaNueva) {
+          var nuevoCentro = null;
+          if (centro && proyeccionVieja && window.ol && window.ol.proj && typeof window.ol.proj.transform === "function") {
+            try { nuevoCentro = window.ol.proj.transform(centro, proyeccionVieja, vistaNueva.getProjection()); } catch (e) { nuevoCentro = null; }
+          }
+          if (!(nuevoCentro && isFinite(nuevoCentro[0]) && isFinite(nuevoCentro[1]))) nuevoCentro = null;
+          if (sueloPorPx !== null) {
+            var factorNuevo = factorProyeccion(vistaNueva, nuevoCentro || centro);
+            if (factorNuevo && factorNuevo > 0) {
+              try { vistaNueva.setResolution(sueloPorPx / factorNuevo); } catch (e) {}
+            }
+          }
+          if (nuevoCentro && typeof vistaNueva.setCenter === "function") {
+            try { vistaNueva.setCenter(nuevoCentro); } catch (e) {}
+          }
+        }
+        wireContinuousSync();
+        return true;
+      } catch (e) {
+        console.warn("[vista] No se pudo cambiar la proyección a " + code + ":", e);
+        return false;
+      }
+    }
+
     function readCenterZoom(map) {
       try {
         var impl = map.getMapImpl();
         if (impl && typeof impl.getView === "function") {
           var view = impl.getView();
           var c = view.getCenter();
-          var ll = window.ol.proj.toLonLat(c, view.getProjection().getCode());
+          var proj = view.getProjection();
+          var codigoProj = (proj && typeof proj.getCode === "function") ? proj.getCode() : "";
+          var ll = window.ol.proj.toLonLat(c, codigoProj);
           // La rotación 2D se incluye siempre (0 = north-up) para que el resto
           // de vistas puedan replicarla. La resolución se normaliza a METROS
-          // REALES de terreno por píxel (misma métrica que la medida en Cesium):
-          // la resolución de OL está en unidades de proyección Web Mercator,
-          // cuyo factor de escala respecto al terreno es cos(latitud). Los
-          // accesos a la vista se protegen con typeof: un impl con getView que
-          // NO sea un view de OpenLayers (p.ej. el de Cesium en API-CNIG) no
-          // debe romper el reporte (view.getResolution es undefined → la
-          // resolución se omite y el receptor cae a la rama por zoom).
+          // REALES de terreno por píxel (misma métrica que la medida en Cesium).
+          // En EPSG:3857 coincide con resolution * cos(lat), pero en otras
+          // proyecciones (p.ej. EPSG:4326 en grados) ese coseno no sirve: se
+          // pregunta a la proyección con getPointResolution.
+          var resolucionM = undefined;
+          if (typeof view.getResolution === "function") {
+            var r0 = Number(view.getResolution());
+            if (isFinite(r0) && r0 > 0) {
+              try {
+                if (window.ol && window.ol.proj &&
+                    typeof window.ol.proj.getPointResolution === "function" && proj && c) {
+                  resolucionM = Number(window.ol.proj.getPointResolution(proj, r0, c, "m"));
+                } else {
+                  resolucionM = r0 * Math.cos(ll[1] * Math.PI / 180);
+                }
+              } catch (e) {
+                resolucionM = r0 * Math.cos(ll[1] * Math.PI / 180);
+              }
+              if (!(isFinite(resolucionM) && resolucionM > 0)) resolucionM = undefined;
+            }
+          }
           return {
             lon: ll[0], lat: ll[1],
             zoom: (typeof view.getZoom === "function") ? view.getZoom() : undefined,
-            resolution: (typeof view.getResolution === "function")
-              ? view.getResolution() * Math.cos(ll[1] * Math.PI / 180)
-              : undefined,
+            resolution: resolucionM,
             rotation: (typeof view.getRotation === "function") ? view.getRotation() : undefined,
           };
         } else if (impl && impl.scene && impl.camera) {
@@ -785,6 +937,15 @@
         applyControlsVisibility(d.visible !== false);
       } else if (d.type === "cmpv:setConfig") {
         applyConfig(d.config, d.replace === true);
+      } else if (d.type === "cmpv:setProjection") {
+        if (d.code && IMPL === "ol") {
+          _prog += 1;
+          aplicarProyeccionEnMapa(_map, d.code);
+          setTimeout(function () { _prog = Math.max(0, _prog - 1); }, 0);
+          setTimeout(function () {
+            try { var m = buildViewMsg(); if (m) postToParent(m); } catch (e) {}
+          }, 100);
+        }
       } else if (d.type === "cmpv:updateSize") {
         // El padre acaba de mostrar esta vista (o cambiar su tamaño). Forzar
         // que el mapa recalcule su viewport para que pinte correctamente.
@@ -1064,6 +1225,12 @@
         // la altitud real calculada a partir de la resolución m/px del emisor.
         if (_parentSynced) return;
         _prog += 1;
+        try {
+          if (INIT_EPSG && IMPL === "ol" && proyeccionActual(_map) !== INIT_EPSG) {
+            if (typeof _map.setProjection === "function") _map.setProjection(INIT_EPSG);
+            rehacerPiramide(_map);
+          }
+        } catch (e) {}
         applyView(_map, { lon: INIT_LON, lat: INIT_LAT, zoom: INIT_ZOOM });
         setTimeout(function () { _prog = Math.max(0, _prog - 1); }, 0);
       };
@@ -2953,6 +3120,7 @@
             zoom: (typeof vc.zoom === "number") ? vc.zoom
               : (self._encuadreDeclarado.zoom ? self.initZoom
                 : ((vivo && typeof vivo.zoom === "number") ? vivo.zoom : self.initZoom)),
+            projection: vc.projection || (vivo ? vivo.projection : null),
             config: config,
           });
           if (vc.isPrimary && !firstPrimaryId) firstPrimaryId = v.id;
@@ -3001,6 +3169,7 @@
       var cap = {
         impl: es3d ? "cesium" : "ol",
         lon: null, lat: null, zoom: null,
+        projection: null,
         config: { layers: [], plugins: [], controls: [] },
       };
 
@@ -3017,6 +3186,7 @@
         }
         var z = (typeof map.getZoom === "function") ? map.getZoom() : null;
         if (z !== null && z !== undefined && isFinite(Number(z))) cap.zoom = Number(z);
+        if (!es3d) cap.projection = this._proyeccionDeMapa(map);
       } catch (e) { /* sin encuadre: se usa el de serie */ }
 
       // Capas del mapa, menos las internas de la API. NO se copian los plugins
@@ -3043,6 +3213,24 @@
         var mi = (typeof map.getMapImpl === "function") ? map.getMapImpl() : null;
         return !!(mi && mi.scene && mi.scene.camera);
       } catch (e) { return false; }
+    }
+
+    _proyeccionDeMapa(map) {
+      try {
+        var mi = (typeof map.getMapImpl === "function") ? map.getMapImpl() : null;
+        if (mi && typeof mi.getView === "function") {
+          var view = mi.getView();
+          var proj = view && typeof view.getProjection === "function" ? view.getProjection() : null;
+          var code = proj && typeof proj.getCode === "function" ? proj.getCode() : null;
+          if (code) return code;
+        }
+        if (map && typeof map.getProjection === "function") {
+          var p = map.getProjection();
+          if (p && typeof p === "object") return p.code || (typeof p.getCode === "function" ? p.getCode() : null);
+          if (typeof p === "string") return p;
+        }
+      } catch (e) {}
+      return null;
     }
 
     // Capas que son de la API y no del visualizador (la de dibujo, Vector/__draw__).
@@ -3175,28 +3363,60 @@
         if (this._mapaVivo.config) this._mapaVivo.config.layers = this._cloneConfig(cfgVivo).layers;
         else this._mapaVivo.config = this._cloneConfig(cfgVivo);
       }
-      var self = this;
-      this.views.forEach(function (v) {
-        if (!v || !v._hostSync || !v.config) return;
-        // Cada motor recibe la config adaptada (OL no construye Terrain).
-        var copia = self._cloneConfig({ layers: capas, plugins: [], controls: [] });
-        copia = self._configDeVista(copia, v.impl);
-        v.config.layers = copia.layers;
-        self._sendConfig(v, true);
-      });
+      // Solo a la vista activa: cada vista conserva sus propias capas para poder
+      // comparar configuraciones distintas (base/superpuestas) entre vistas.
+      var activa = this.getView(this.activeViewId) || this.views[0];
+      if (activa && activa._hostSync && activa.config) {
+        var copia = this._cloneConfig({ layers: capas, plugins: [], controls: [] });
+        copia = this._configDeVista(copia, activa.impl);
+        activa.config.layers = copia.layers;
+        this._sendConfig(activa, true);
+      }
       if (this._syncShares && this._syncShares()) this._schedulePublishState();
       return this;
     }
 
     /** Arranca el sondeo mientras la comparación está abierta (opacidad no emite evento). */
+    _proyeccionHost() {
+      if (!this._map || this._implEs3d(this._map)) return null;
+      return this._proyeccionDeMapa(this._map);
+    }
+
+    _sendProjection(v, code) {
+      if (!v || !code || !v.iframe || !v.iframe.contentWindow) return;
+      if (v.impl === "cesium") return;
+      try {
+        v.iframe.contentWindow.postMessage({ type: "cmpv:setProjection", target: v.id, code: code }, "*");
+      } catch (e) {}
+    }
+
+    _sincronizarProyeccionHost(forzar) {
+      if (!this._map || this._mapDestruido) return this;
+      if (!this.barraVisible()) return this;
+      if (this._implEs3d(this._map)) return this;
+      var code = this._proyeccionHost();
+      if (!code) return this;
+      if (!forzar && code === this._hostProjCode) return this;
+      this._hostProjCode = code;
+      if (this._mapaVivo) this._mapaVivo.projection = code;
+      var activa = this.getView(this.activeViewId) || this.views[0];
+      if (activa) {
+        activa.projection = code;
+        if (activa.ready) this._sendProjection(activa, code);
+      }
+      return this;
+    }
+
     _iniciarVigilanciaCapasHost() {
       this._engancharVigilanciaCapasHost();
       if (this._hostPollTimer) return this;
       var self = this;
       this._hostPollTimer = setInterval(function () {
         self._sincronizarCapasHost(false);
+        self._sincronizarProyeccionHost(false);
       }, 500);
       this._sincronizarCapasHost(true);
+      this._sincronizarProyeccionHost(true);
       return this;
     }
 
@@ -3217,6 +3437,7 @@
         isPrimary: true,
         hostSync: true,
         lon: cap.lon, lat: cap.lat, zoom: cap.zoom,
+        projection: cap.projection || null,
         config: this._cloneConfig(cap.config),
       });
       this.activeViewId = primary.id;
@@ -3243,7 +3464,7 @@
         v.impl = want;
         v.ready = false;
         var cz = self._centerZoomFromState(v.lastView);
-        self._setIframeDoc(v, want, cz.lon, cz.lat, cz.zoom);
+        self._setIframeDoc(v, want, cz.lon, cz.lat, cz.zoom, v.projection);
         cambios++;
       });
       return cambios;
@@ -3282,10 +3503,11 @@
       var lat = (typeof opts.lat === "number") ? opts.lat : this.initLat;
       var zoom = (typeof opts.zoom === "number") ? opts.zoom : this.initZoom;
       var impl = (opts.impl === "cesium") ? "cesium" : "ol";
+      var projection = (typeof opts.projection === "string" && opts.projection) ? opts.projection : ((typeof opts.epsg === "string" && opts.epsg) ? opts.epsg : null);
       div.appendChild(iframe);
       this._workArea.appendChild(div);
       // El iframe ya está en el DOM (about:blank): escribimos su documento.
-      this._writeIframeDoc(iframe, id, impl, lon, lat, zoom);
+      this._writeIframeDoc(iframe, id, impl, lon, lat, zoom, projection);
 
       var view = {
         id: id,
@@ -3304,6 +3526,8 @@
         // ¿Debe seguir el estado de capas del mapa anfitrión? Las vistas
         // derivadas de él se resincronizan cuando sus plugins cambian capas.
         _hostSync: !!opts.hostSync,
+        // Proyección de la vista (OL). En 3D no aplica.
+        projection: projection,
       };
       this.views.push(view);
       return view;
@@ -3315,10 +3539,11 @@
     //    rutas relativas (spinner ../../img, cambioImpl.css) resuelvan.
     //  - Los parámetros van en window.__CMPV_PARAMS (no en query string).
     //  - El script de la vista es _vistaBoot serializado con .toString().
-    _buildVistaSrcdoc(vpId, impl, lon, lat, zoom) {
+    _buildVistaSrcdoc(vpId, impl, lon, lat, zoom, epsg) {
       var params = {
         impl: impl, vp: vpId,
         lon: Number(lon), lat: Number(lat), zoom: Number(zoom),
+        epsg: (typeof epsg === "string" && epsg) ? epsg : undefined,
       };
       // IMPORTANTE: NO usamos <base href>. Un <base> rompe la carga de los Web
       // Workers de CesiumJS (resuelve mal sus rutas de worker/asset), dejando el
@@ -3402,8 +3627,8 @@
     //  - Hereda la URL base del padre, así las rutas relativas de datos del
     //    usuario (p.ej. ../../datos/x.geojson) resuelven correctamente.
     //  - Autocontenido: el HTML se genera aquí, sin ficheros externos.
-    _writeIframeDoc(iframe, vpId, impl, lon, lat, zoom) {
-      var html = this._buildVistaSrcdoc(vpId, impl, lon, lat, zoom);
+    _writeIframeDoc(iframe, vpId, impl, lon, lat, zoom, epsg) {
+      var html = this._buildVistaSrcdoc(vpId, impl, lon, lat, zoom, epsg);
       var write = function () {
         try {
           var doc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
@@ -3457,6 +3682,14 @@
         v.ready = true;
         // El iframe informa de su implementación real al estar listo.
         if (d.impl === "ol" || d.impl === "cesium") v.impl = d.impl;
+        // Si la vista activa está en 2D, la proyección del host manda (mapInfo).
+        var hostProj = this._proyeccionHost();
+        if (hostProj && v.id === (this.activeViewId || (this.views[0] && this.views[0].id)) && v.impl !== "cesium") {
+          v.projection = hostProj;
+          this._sendProjection(v, hostProj);
+        } else if (v.projection && v.impl !== "cesium") {
+          this._sendProjection(v, v.projection);
+        }
         // Envía la config de mapa (capas/plugins/controles) para que el iframe
         // la reconstruya con su propio IDEE (antes del encuadre). Las vistas
         // derivadas del mapa anfitrión se reconcilian de forma exacta.
@@ -3515,7 +3748,7 @@
         }
         v.ready = false;
         var cz = this._centerZoomFromState(v.lastView);
-        this._setIframeDoc(v, newImpl, cz.lon, cz.lat, cz.zoom);
+        this._setIframeDoc(v, newImpl, cz.lon, cz.lat, cz.zoom, v.projection);
         this._refreshUI();
         return;
       }
@@ -3948,6 +4181,7 @@
             name: v.name,
             impl: v.impl,
             isPrimary: !!v.isPrimary,
+            projection: v.projection || null,
             lastView: v.lastView ? {
               lon: v.lastView.lon,
               lat: v.lastView.lat,
@@ -4122,6 +4356,7 @@
               impl: sv.impl === "cesium" ? "cesium" : "ol",
               hostSync: !!sv.hostSync,
               lon: cz.lon, lat: cz.lat, zoom: cz.zoom,
+              projection: sv.projection || sv.epsg || null,
               config: sv.config || undefined,
             });
             if (sv.isPrimary) lv.isPrimary = true;
@@ -4133,11 +4368,12 @@
             if (sv.lastView) lv.lastView = sv.lastView;
             if (sv.config) lv.config = sv.config;
             var want = sv.impl === "cesium" ? "cesium" : "ol";
+            if (typeof sv.projection === "string" && sv.projection) lv.projection = sv.projection;
             if (want !== lv.impl) {
               lv.impl = want;
               lv.ready = false;
               var cz2 = self._centerZoomFromState(lv.lastView);
-              self._setIframeDoc(lv, want, cz2.lon, cz2.lat, cz2.zoom);
+              self._setIframeDoc(lv, want, cz2.lon, cz2.lat, cz2.zoom, lv.projection);
             }
           }
         });
@@ -4904,6 +5140,15 @@
 
     verVista(id) {
       this.activeViewId = id;
+      // Al cambiar de vista activa, tomar las capas actuales del host como base
+      // para no pisar las capas propias de la vista recién activada.
+      try { this._hostCapasFp = this._huellaCapasHost(); } catch (e) {}
+      var v = this.getView(id);
+      var hostProj = this._proyeccionHost();
+      if (v && hostProj && v.impl !== "cesium") {
+        v.projection = hostProj;
+        if (v.ready) this._sendProjection(v, hostProj);
+      }
       if (this.mode === "single") this._layoutSingle();
       this._refreshUI();
     }
@@ -4931,14 +5176,14 @@
       // Regenera el documento del iframe con la nueva implementación y el encuadre
       // preservado. El nuevo documento emitirá cmpv:ready y el padre le reenviará
       // config + encuadre + estado de controles automáticamente.
-      this._setIframeDoc(v, newImpl, cz.lon, cz.lat, cz.zoom);
+      this._setIframeDoc(v, newImpl, cz.lon, cz.lat, cz.zoom, v.projection);
       this._refreshUI();
     }
 
     // Reescribe el documento del iframe de una vista (para cambiar 2D<->3D).
     // Recreamos el iframe para partir de un about:blank limpio (evita restos del
     // motor anterior en el mismo documento).
-    _setIframeDoc(v, impl, lon, lat, zoom) {
+    _setIframeDoc(v, impl, lon, lat, zoom, epsg) {
       var old = v.iframe;
       var iframe = document.createElement("iframe");
       iframe.className = "cmpv-iframe";
@@ -4947,7 +5192,7 @@
       if (old && old.parentNode) old.parentNode.replaceChild(iframe, old);
       else if (v.div) v.div.appendChild(iframe);
       v.iframe = iframe;
-      this._writeIframeDoc(iframe, v.id, impl, lon, lat, zoom);
+      this._writeIframeDoc(iframe, v.id, impl, lon, lat, zoom, (epsg !== undefined ? epsg : (v && v.projection)));
     }
 
     // =====================================================================

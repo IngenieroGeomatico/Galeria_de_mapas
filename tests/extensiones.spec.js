@@ -57,7 +57,6 @@ const EXTENSIONES = [
   { ext: 'cambioImpl', plugin: 'miPlugin_cambioImpl' },
   { ext: 'catalogo', plugin: 'miPlugin_catalogo', permitidos: [/getComputedStyle/] },
   { ext: 'comparacionVistas', plugin: 'miPlugin_comparacionVistas' },
-  { ext: 'controlClampToGroundLayers', plugin: 'miPlugin_clampToGround' },
   { ext: 'controlLocation', plugin: 'miPlugin_controlLocation' },
   { ext: 'controlRotate', plugin: 'miPlugin_controlRotate' },
   { ext: 'estereoscopia', plugin: 'miPlugin_estereoscopia' },

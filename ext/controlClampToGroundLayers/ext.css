@@ -1,9 +1,3 @@
-.m-herramientaC1 .m-herramienta-container {
-  top: 20px;
-  left: 600px;
-}
-
-
 .m-herramientaC1 .buttonHerramienta {
   border: 2px solid var(--g-plugin-border-color, #FFF) !important;
   border-radius: 50% !important;
@@ -80,6 +74,17 @@
   overflow: hidden;
   padding: 0;
   position: inherit !important;
+}
+
+/* Este panel no tiene contenido, solo el botón, así que hay que dejar el
+   contenedor transparente y redondo con más especificidad que la regla
+   genérica de arriba y que la de las demás hojas. Si no, se ve un cuadrado
+   blanco detrás del círculo. Mismo patrón que ext/information/information.css
+   y ext/cambioImpl/cambioImpl.css. */
+.m-areas > div.m-area > div.m-panel.m-herramientaC1 > div.m-panel-controls > div.m-control.m-herramienta-container {
+  background-color: transparent;
+  border-radius: 50%;
+  overflow: visible;
 }
 
 .m-areas > div.m-area > div.m-panel.m-herramientaC1.opened {

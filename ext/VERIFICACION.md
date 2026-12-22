@@ -7,9 +7,9 @@ cambios en `ext/`.
 
 - Catálogo: `ext/index.html` → <http://localhost:8765/ext/>
 - Muestra común: `ext/_comun/showcase.html?ext=<extensión>`
-- Resultado de la última pasada: **43/43 entradas crean el mapa**, **43/43 tests
-  por extensión**, **73/73 posiciones** (TL/TR/BL/BR) y **7/7 de estilos**
-  (11/12/2026). Solo quedan dos avisos externos, documentados en “Limitaciones
+- Resultado de la última pasada: **42/42 entradas crean el mapa**, **42/42 tests
+  por extensión**, **69/69 posiciones** (TL/TR/BL/BR) y **7/7 de estilos**
+  (22/12/2026). Solo quedan dos avisos externos, documentados en “Limitaciones
   conocidas”.
 
 ---
@@ -42,15 +42,15 @@ Desde la raíz del repositorio:
 node -e "const fs=require('fs');const c=fs.readdirSync('ext',{withFileTypes:true}).filter(e=>e.isDirectory()&&e.name[0]!=='_').map(e=>e.name).sort();const h=fs.readFileSync('ext/index.html','utf8');const t=[...h.matchAll(/ext=([A-Za-z0-9_]+)/g)].map(m=>m[1]).sort();console.log('carpetas',c.length,'catalogo',t.length);console.log('sin catalogo:',c.filter(x=>!t.includes(x)));console.log('sin carpeta:',t.filter(x=>!c.includes(x)));"
 ```
 
-Salida esperada (10/12/2026):
+Salida esperada (22/12/2026):
 
 ```text
-carpetas 47 catalogo 43
-sin catalogo: [ 'CalidadAireMadridTiempoReal', 'FiltroCapasPuntosHistoricos', 'areaControls', 'bboxFeatures' ]
+carpetas 47 catalogo 42
+sin catalogo: [ 'CalidadAireMadridTiempoReal', 'FiltroCapasPuntosHistoricos', 'areaControls', 'bboxFeatures', 'controlClampToGroundLayers' ]
 sin carpeta: []
 ```
 
-Las cuatro carpetas sin entrada están **ocultas a propósito** (ver “Extensiones fuera
+Las cinco carpetas sin entrada están **ocultas a propósito** (ver “Extensiones fuera
 del catálogo”). Si aparece cualquier otra diferencia, hay que corregir el catálogo o
 la carpeta.
 
@@ -82,7 +82,7 @@ Checklist mínima para **todas** las entradas de la muestra:
 
 ## 4. Inventario y verificación por extensión
 
-Las 43 entradas del catálogo, en el mismo orden que `ext/index.html`.
+Las 42 entradas del catálogo, en el mismo orden que `ext/index.html`.
 
 | # | Extensión | Registra | Muestra | Visualizador real | Qué comprobar |
 |---:|---|---|---|---|---|
@@ -93,42 +93,41 @@ Las 43 entradas del catálogo, en el mismo orden que `ext/index.html`.
 | 5 | **cambioImpl** | `miPlugin_cambioImpl` | [muestra](./_comun/showcase.html?ext=cambioImpl) | [Visualizador](../mapas/Visualizador/index.html) | Botón 2D/3D; al alternar se conservan capas y plugins. |
 | 6 | **catalogo** | `miPlugin_catalogo`, `IDEE.catalog` | [muestra](./_comun/showcase.html?ext=catalogo) | [Visualizador2](../mapas/Visualizador2/index.html) | Panel de catálogos; cambiar de catálogo y añadir una capa. |
 | 7 | **comparacionVistas** | `miPlugin_comparacionVistas` | [muestra](./_comun/showcase.html?ext=comparacionVistas) | [comparacionVistas](../mapas/comparacionVistas/index.html) | Dos vistas sincronizadas, selector de mapa base y sin errores. |
-| 8 | **controlClampToGroundLayers** | `miPlugin_clampToGround` | [muestra](./_comun/showcase.html?ext=controlClampToGroundLayers) | [constelaciones](../mapas/constelaciones/index.html) | Panel con capas; en 3D se ajustan al terreno. |
-| 9 | **controlLocation** | `miPlugin_controlLocation` | [muestra](./_comun/showcase.html?ext=controlLocation) | [CaminoDeLosFaros/etapa_1](../mapas/CaminoDeLosFaros/etapas/etapa_1/index.html) | Botón de geolocalización; pide permiso y centra el mapa. |
-| 10 | **controlRotate** | `miPlugin_controlRotate` | [muestra](./_comun/showcase.html?ext=controlRotate) | [CaminoDeLosFaros/etapa_1](../mapas/CaminoDeLosFaros/etapas/etapa_1/index.html) | Botón de rotación; gira y vuelve al norte. |
-| 11 | **copcLayer** | `IDEE.layer.COPC` | [muestra](./_comun/showcase.html?ext=copcLayer) | [copc](../mapas/tiposDeCapas/capas/copc/index.html) | Nube de puntos COPC; sin errores (mejor en 3D). |
-| 12 | **dashboard** | `IDEE.dashboard`, `IDEE.Dashboard` | [muestra](./_comun/showcase.html?ext=dashboard) | — (sin mapa propio) | Se monta el cuadro de mandos del README: pestañas, rejilla y componentes. |
-| 13 | **estereoscopia** | `miPlugin_estereoscopia` | [muestra](./_comun/showcase.html?ext=estereoscopia) | [estereoscopia](../mapas/estereoscopia/index.html) | Activación del modo estéreo y vuelta al normal sin romper el mapa. |
-| 14 | **flatgeobufLayer** | `IDEE.layer.FlatGeobuf` | [muestra](./_comun/showcase.html?ext=flatgeobufLayer) | [flatgeobuf](../mapas/tiposDeCapas/capas/flatgeobuf/index.html) | Capa `.fgb` en el selector y popups con atributos. |
-| 15 | **geoparquetLayer** | `IDEE.layer.GeoParquet` | [muestra](./_comun/showcase.html?ext=geoparquetLayer) | [geoparquet](../mapas/tiposDeCapas/capas/geoparquet/index.html) | Capas GeoParquet remotas; respeta `minZoom` y `limit`. |
-| 16 | **geoprocesos** | `miPlugin_geoprocesos` | [muestra](./_comun/showcase.html?ext=geoprocesos) | [Geoprocesos](../mapas/Geoprocesos/index.html) | Panel de geoprocesos añadido solo (no tiene README); sin errores. |
-| 17 | **georrefTeselas** | `miPlugin_georrefTeselas` | [muestra](./_comun/showcase.html?ext=georrefTeselas) | [georrefGrids](../mapas/georrefGrids/index.html) | Panel de georreferenciación, rejilla y puntos de control. Su CSS es `georrefTeselas .css` (con espacio). |
-| 18 | **geotiffLayer** | `IDEE.layer.GeoTIFF`, `window.geotiffLayer` | [muestra](./_comun/showcase.html?ext=geotiffLayer) | [geotiff](../mapas/tiposDeCapas/capas/geotiff/index.html) · [GDAL_JS](../mapas/GDAL_JS/index.html) | Ráster GeoTIFF cargado y panel del plugin. |
-| 19 | **getWMC_cesium** | Parche, sin global | [muestra](./_comun/showcase.html?ext=getWMC_cesium) | — (parche interno) | Carga sin errores; solo actúa con la implementación Cesium. No tiene README. |
-| 20 | **glbLayer** | `IDEE.layer.GLB` | [muestra](./_comun/showcase.html?ext=glbLayer) | [glb](../mapas/tiposDeCapas/capas/glb/index.html) | Modelo GLB en 3D. |
-| 21 | **graphic** | `IDEE.graphic`, `IDEE.Graphic`, `miPlugin_graphic` | [muestra](./_comun/showcase.html?ext=graphic) | — (sin mapa propio) | Gráfica del README y panel del plugin; sin errores. |
-| 22 | **ifcLayer** | `IDEE.layer.IFC` | [muestra](./_comun/showcase.html?ext=ifcLayer) | [ifc](../mapas/tiposDeCapas/capas/ifc/index.html) | Modelo IFC en 3D cargado sin errores. |
-| 23 | **imageLayer** | `IDEE.layer.Image` | [muestra](./_comun/showcase.html?ext=imageLayer) | [imagen](../mapas/tiposDeCapas/capas/imagen/index.html) | Imagen georreferenciada colocada sobre el mapa. |
-| 24 | **ineLayer** | `miPlugin_ineLayer` | [muestra](./_comun/showcase.html?ext=ineLayer) | — (sin visualizador) | Requiere red y CORS abierto. En local `servicios.ine.es` bloquea el `fetch` (ver limitaciones). |
-| 25 | **information** | `miPlugin_information` | [muestra](./_comun/showcase.html?ext=information) | [wms](../mapas/tiposDeCapas/capas/wms/index.html) | Botón de información; un clic en el mapa abre el popup por capa. |
-| 26 | **joinLayer** | `IDEE.layer.Join`, `miPlugin_joinLayer` | [muestra](./_comun/showcase.html?ext=joinLayer) | — (sin visualizador) | El ejemplo del README crea el join; la capa resultante aparece en el selector. |
-| 27 | **layergroup_cesium** | `IDEE.layer.LayerGroup` | [muestra](./_comun/showcase.html?ext=layergroup_cesium) | [layergroup](../mapas/tiposDeCapas/capas/layergroup/index.html) | Grupos y subgrupos de capas, también en 3D; no duplicar capas. |
-| 28 | **leyenda** | `miPlugin_leyenda` | [muestra](./_comun/showcase.html?ext=leyenda) | — (sin visualizador) | Panel de leyendas con casillas y una tarjeta por capa marcada. |
-| 29 | **madridOpenDataLayer** | `miPlugin_madridOpenDataLayer` | [muestra](./_comun/showcase.html?ext=madridOpenDataLayer) | — (sin visualizador) | Panel de búsqueda CKAN; consulta `datos.madrid.es` (requiere red). |
-| 30 | **mapInfo** | `miPlugin_mapInfo` | [muestra](./_comun/showcase.html?ext=mapInfo) | [Visualizador](../mapas/Visualizador/index.html) | Escala y coordenadas del puntero en la banda. |
-| 31 | **maplibreLayer** | `IDEE.layer.MapLibre` | [muestra](./_comun/showcase.html?ext=maplibreLayer) | [maplibre](../mapas/tiposDeCapas/capas/maplibre/index.html) | Estilo MapLibre y capas; puede avisar de un DEM externo (ver limitaciones). |
-| 32 | **mbtilesLayer** | `IDEE.layer.MBTiles` (+ variantes), `miPlugin_mbtilesLayer` | [muestra](./_comun/showcase.html?ext=mbtilesLayer) | [mbtiles](../mapas/tiposDeCapas/capas/mbtiles/index.html) | Teselas del `.mbtiles`; requiere red (`sql.js` y fixture remoto). |
-| 33 | **modal** | `miPlugin_modal` | [muestra](./_comun/showcase.html?ext=modal) | [PuntosHistoricosMadrid](../mapas/PuntosHistoricosMadrid/index.html) | Botón del modal; abre, cierra con Escape y no bloquea el mapa. |
-| 34 | **plantilla_plugin** | `miPlugin_plantilla` | [muestra](./_comun/showcase.html?ext=plantilla_plugin) | — (plantilla) | Panel de ejemplo añadido. El snippet del README usa `miPlugin_miHerramienta`, que es ilustrativo. |
-| 35 | **plantilla_supraplugin** | `miPlugin_plantillaItem` | [muestra](./_comun/showcase.html?ext=plantilla_supraplugin) | [plantilla_supra](../mapas/plantilla_supra/index.html) | Item de ejemplo en la barra supraplugin; el contador sube al pulsar. |
-| 36 | **pluginBase** | `miPlugin_base` | [muestra](./_comun/showcase.html?ext=pluginBase) | — (clase base) | Carga la clase base y su CSS; no añade botón propio. |
-| 37 | **pmtilesLayer** | `IDEE.layer.PMTiles`, `miPlugin_pmtilesLayer` | [muestra](./_comun/showcase.html?ext=pmtilesLayer) | [pmtiles](../mapas/tiposDeCapas/capas/pmtiles/index.html) | Capas PMTiles; requiere red. No tiene README. |
-| 38 | **quicklayers_cesium** | Parche, sin global | [muestra](./_comun/showcase.html?ext=quicklayers_cesium) | — (parche interno) | Carga sin errores; actúa al pasar a 3D. No tiene README. |
-| 39 | **selectorCapas** | `miPlugin_baseLayer`, `miPlugin_layerSwitcher` | [muestra](./_comun/showcase.html?ext=selectorCapas) | [Visualizador2](../mapas/Visualizador2/index.html) | Selector de capa base y de capas; cambiar de base sin errores. |
-| 40 | **storymap** | `miPlugin_storymap` | [muestra](./_comun/showcase.html?ext=storymap) | [LucesdeBohemia](../mapas/LucesdeBohemia/index.html) | Capítulos y pasos; navegación, autoplay y cierre. |
-| 41 | **supraplugin** | `miPlugin_supraplugin` | [muestra](./_comun/showcase.html?ext=supraplugin) | [plantilla_supra](../mapas/plantilla_supra/index.html) | Barra superior con items; se recoloca al cambiar 2D/3D. |
-| 42 | **upgradeLibs** | `miPlugin_upgradeLibs` | [muestra](./_comun/showcase.html?ext=upgradeLibs) | — (sin interfaz) | Carga OL/Cesium desde CDN y deja las versiones en el log, sin errores. |
-| 43 | **vueloFotogrametrico** | `miPlugin_vueloFotogrametrico` | [muestra](./_comun/showcase.html?ext=vueloFotogrametrico) | [vueloFotogrametrico](../mapas/vueloFotogrametrico/index.html) | Panel de vuelo y reproducción de la secuencia fotogramétrica. |
+| 8 | **controlLocation** | `miPlugin_controlLocation` | [muestra](./_comun/showcase.html?ext=controlLocation) | [CaminoDeLosFaros/etapa_1](../mapas/CaminoDeLosFaros/etapas/etapa_1/index.html) | Botón de geolocalización; pide permiso y centra el mapa. |
+| 9 | **controlRotate** | `miPlugin_controlRotate` | [muestra](./_comun/showcase.html?ext=controlRotate) | [CaminoDeLosFaros/etapa_1](../mapas/CaminoDeLosFaros/etapas/etapa_1/index.html) | Botón de rotación; gira y vuelve al norte. |
+| 10 | **copcLayer** | `IDEE.layer.COPC` | [muestra](./_comun/showcase.html?ext=copcLayer) | [copc](../mapas/tiposDeCapas/capas/copc/index.html) | Nube de puntos COPC; sin errores (mejor en 3D). |
+| 11 | **dashboard** | `IDEE.dashboard`, `IDEE.Dashboard` | [muestra](./_comun/showcase.html?ext=dashboard) | — (sin mapa propio) | Se monta el cuadro de mandos del README: pestañas, rejilla y componentes. |
+| 12 | **estereoscopia** | `miPlugin_estereoscopia` | [muestra](./_comun/showcase.html?ext=estereoscopia) | [estereoscopia](../mapas/estereoscopia/index.html) | Activación del modo estéreo y vuelta al normal sin romper el mapa. |
+| 13 | **flatgeobufLayer** | `IDEE.layer.FlatGeobuf` | [muestra](./_comun/showcase.html?ext=flatgeobufLayer) | [flatgeobuf](../mapas/tiposDeCapas/capas/flatgeobuf/index.html) | Capa `.fgb` en el selector y popups con atributos. |
+| 14 | **geoparquetLayer** | `IDEE.layer.GeoParquet` | [muestra](./_comun/showcase.html?ext=geoparquetLayer) | [geoparquet](../mapas/tiposDeCapas/capas/geoparquet/index.html) | Capas GeoParquet remotas; respeta `minZoom` y `limit`. |
+| 15 | **geoprocesos** | `miPlugin_geoprocesos` | [muestra](./_comun/showcase.html?ext=geoprocesos) | [Geoprocesos](../mapas/Geoprocesos/index.html) | Panel de geoprocesos añadido solo (no tiene README); sin errores. |
+| 16 | **georrefTeselas** | `miPlugin_georrefTeselas` | [muestra](./_comun/showcase.html?ext=georrefTeselas) | [georrefGrids](../mapas/georrefGrids/index.html) | Panel de georreferenciación, rejilla y puntos de control. Su CSS es `georrefTeselas .css` (con espacio). |
+| 17 | **geotiffLayer** | `IDEE.layer.GeoTIFF`, `window.geotiffLayer` | [muestra](./_comun/showcase.html?ext=geotiffLayer) | [geotiff](../mapas/tiposDeCapas/capas/geotiff/index.html) · [GDAL_JS](../mapas/GDAL_JS/index.html) | Ráster GeoTIFF cargado y panel del plugin. |
+| 18 | **getWMC_cesium** | Parche, sin global | [muestra](./_comun/showcase.html?ext=getWMC_cesium) | — (parche interno) | Carga sin errores; solo actúa con la implementación Cesium. No tiene README. |
+| 19 | **glbLayer** | `IDEE.layer.GLB` | [muestra](./_comun/showcase.html?ext=glbLayer) | [glb](../mapas/tiposDeCapas/capas/glb/index.html) | Modelo GLB en 3D. |
+| 20 | **graphic** | `IDEE.graphic`, `IDEE.Graphic`, `miPlugin_graphic` | [muestra](./_comun/showcase.html?ext=graphic) | — (sin mapa propio) | Gráfica del README y panel del plugin; sin errores. |
+| 21 | **ifcLayer** | `IDEE.layer.IFC` | [muestra](./_comun/showcase.html?ext=ifcLayer) | [ifc](../mapas/tiposDeCapas/capas/ifc/index.html) | Modelo IFC en 3D cargado sin errores. |
+| 22 | **imageLayer** | `IDEE.layer.Image` | [muestra](./_comun/showcase.html?ext=imageLayer) | [imagen](../mapas/tiposDeCapas/capas/imagen/index.html) | Imagen georreferenciada colocada sobre el mapa. |
+| 23 | **ineLayer** | `miPlugin_ineLayer` | [muestra](./_comun/showcase.html?ext=ineLayer) | — (sin visualizador) | Requiere red y CORS abierto. En local `servicios.ine.es` bloquea el `fetch` (ver limitaciones). |
+| 24 | **information** | `miPlugin_information` | [muestra](./_comun/showcase.html?ext=information) | [wms](../mapas/tiposDeCapas/capas/wms/index.html) | Botón de información; un clic en el mapa abre el popup por capa. |
+| 25 | **joinLayer** | `IDEE.layer.Join`, `miPlugin_joinLayer` | [muestra](./_comun/showcase.html?ext=joinLayer) | — (sin visualizador) | El ejemplo del README crea el join; la capa resultante aparece en el selector. |
+| 26 | **layergroup_cesium** | `IDEE.layer.LayerGroup` | [muestra](./_comun/showcase.html?ext=layergroup_cesium) | [layergroup](../mapas/tiposDeCapas/capas/layergroup/index.html) | Grupos y subgrupos de capas, también en 3D; no duplicar capas. |
+| 27 | **leyenda** | `miPlugin_leyenda` | [muestra](./_comun/showcase.html?ext=leyenda) | — (sin visualizador) | Panel de leyendas con casillas y una tarjeta por capa marcada. |
+| 28 | **madridOpenDataLayer** | `miPlugin_madridOpenDataLayer` | [muestra](./_comun/showcase.html?ext=madridOpenDataLayer) | — (sin visualizador) | Panel de búsqueda CKAN; consulta `datos.madrid.es` (requiere red). |
+| 29 | **mapInfo** | `miPlugin_mapInfo` | [muestra](./_comun/showcase.html?ext=mapInfo) | [Visualizador](../mapas/Visualizador/index.html) | Escala y coordenadas del puntero en la banda. |
+| 30 | **maplibreLayer** | `IDEE.layer.MapLibre` | [muestra](./_comun/showcase.html?ext=maplibreLayer) | [maplibre](../mapas/tiposDeCapas/capas/maplibre/index.html) | Estilo MapLibre y capas; puede avisar de un DEM externo (ver limitaciones). |
+| 31 | **mbtilesLayer** | `IDEE.layer.MBTiles` (+ variantes), `miPlugin_mbtilesLayer` | [muestra](./_comun/showcase.html?ext=mbtilesLayer) | [mbtiles](../mapas/tiposDeCapas/capas/mbtiles/index.html) | Teselas del `.mbtiles`; requiere red (`sql.js` y fixture remoto). |
+| 32 | **modal** | `miPlugin_modal` | [muestra](./_comun/showcase.html?ext=modal) | [PuntosHistoricosMadrid](../mapas/PuntosHistoricosMadrid/index.html) | Botón del modal; abre, cierra con Escape y no bloquea el mapa. |
+| 33 | **plantilla_plugin** | `miPlugin_plantilla` | [muestra](./_comun/showcase.html?ext=plantilla_plugin) | — (plantilla) | Panel de ejemplo añadido. El snippet del README usa `miPlugin_miHerramienta`, que es ilustrativo. |
+| 34 | **plantilla_supraplugin** | `miPlugin_plantillaItem` | [muestra](./_comun/showcase.html?ext=plantilla_supraplugin) | [plantilla_supra](../mapas/plantilla_supra/index.html) | Item de ejemplo en la barra supraplugin; el contador sube al pulsar. |
+| 35 | **pluginBase** | `miPlugin_base` | [muestra](./_comun/showcase.html?ext=pluginBase) | — (clase base) | Carga la clase base y su CSS; no añade botón propio. |
+| 36 | **pmtilesLayer** | `IDEE.layer.PMTiles`, `miPlugin_pmtilesLayer` | [muestra](./_comun/showcase.html?ext=pmtilesLayer) | [pmtiles](../mapas/tiposDeCapas/capas/pmtiles/index.html) | Capas PMTiles; requiere red. No tiene README. |
+| 37 | **quicklayers_cesium** | Parche, sin global | [muestra](./_comun/showcase.html?ext=quicklayers_cesium) | — (parche interno) | Carga sin errores; actúa al pasar a 3D. No tiene README. |
+| 38 | **selectorCapas** | `miPlugin_baseLayer`, `miPlugin_layerSwitcher` | [muestra](./_comun/showcase.html?ext=selectorCapas) | [Visualizador2](../mapas/Visualizador2/index.html) | Selector de capa base y de capas; cambiar de base sin errores. |
+| 39 | **storymap** | `miPlugin_storymap` | [muestra](./_comun/showcase.html?ext=storymap) | [LucesdeBohemia](../mapas/LucesdeBohemia/index.html) | Capítulos y pasos; navegación, autoplay y cierre. |
+| 40 | **supraplugin** | `miPlugin_supraplugin` | [muestra](./_comun/showcase.html?ext=supraplugin) | [plantilla_supra](../mapas/plantilla_supra/index.html) | Barra superior con items; se recoloca al cambiar 2D/3D. |
+| 41 | **upgradeLibs** | `miPlugin_upgradeLibs` | [muestra](./_comun/showcase.html?ext=upgradeLibs) | — (sin interfaz) | Carga OL/Cesium desde CDN y deja las versiones en el log, sin errores. |
+| 42 | **vueloFotogrametrico** | `miPlugin_vueloFotogrametrico` | [muestra](./_comun/showcase.html?ext=vueloFotogrametrico) | [vueloFotogrametrico](../mapas/vueloFotogrametrico/index.html) | Panel de vuelo y reproducción de la secuencia fotogramétrica. |
 
 El test automático de cada fila se llama exactamente **`ext/<extensión>`** y vive en
 `tests/extensiones.spec.js`. La casilla manual de la sección 5 corresponde a ese
@@ -187,7 +186,6 @@ sección de esa extensión del apartado 6.
 - [ ] **cambioImpl** — [muestra](./_comun/showcase.html?ext=cambioImpl) · [Visualizador](../mapas/Visualizador/index.html) · fecha: ____
 - [ ] **catalogo** — [muestra](./_comun/showcase.html?ext=catalogo) · [Visualizador2](../mapas/Visualizador2/index.html) · fecha: ____
 - [ ] **comparacionVistas** — [muestra](./_comun/showcase.html?ext=comparacionVistas) · [comparacionVistas](../mapas/comparacionVistas/index.html) · fecha: ____
-- [ ] **controlClampToGroundLayers** — [muestra](./_comun/showcase.html?ext=controlClampToGroundLayers) · [constelaciones](../mapas/constelaciones/index.html) · fecha: ____
 - [ ] **controlLocation** — [muestra](./_comun/showcase.html?ext=controlLocation) · [CaminoDeLosFaros/etapa_1](../mapas/CaminoDeLosFaros/etapas/etapa_1/index.html) · fecha: ____
 - [ ] **controlRotate** — [muestra](./_comun/showcase.html?ext=controlRotate) · [CaminoDeLosFaros/etapa_1](../mapas/CaminoDeLosFaros/etapas/etapa_1/index.html) · fecha: ____
 - [ ] **estereoscopia** — [muestra](./_comun/showcase.html?ext=estereoscopia) · [estereoscopia](../mapas/estereoscopia/index.html) · fecha: ____
@@ -334,12 +332,13 @@ que quede constancia de lo que ya se probó.
 
 #### comparacionVistas — [muestra](./_comun/showcase.html?ext=comparacionVistas) · [comparacionVistas](../mapas/comparacionVistas/index.html)
 
-- no funciona en apInfo el cambio de proyección al estar activada la extensión de comparacionVistas
-- un cambio en una vista la hace en todas. El cambio sólo debe hacerse en al vista activa, no en todas. Así se podrán comparar distintas vistas con distintas capas base y superpuestas
+- [x] 2026-12-22 · muestra comparacionVistas, visor comparacionVistas, mapInfo con el comparador abierto · No funcionaba el cambio de proyección de `mapInfo` al estar activada la extensión de comparación de vistas · consola: sin errores; el mapa anfitrión cambiaba de proyección pero la vista activa (iframe) no se enteraba, y `map.setProjection` en el iframe dejaba la pirámide de resoluciones heredada y el centro en (0,0) · corregido (este commit; el host escucha el cambio de proyección y lo envía por postMessage `cmpv:setProjection` a la vista activa, que aplica `setProjection`, rehace su pirámide de resoluciones y restaura resolución y centro reproyectados)
+- [x] 2026-12-22 · muestra comparacionVistas, visor comparacionVistas · Un cambio de capa base o superpuesta en una vista se hacía en todas; debía hacerse solo en la vista activa, para poder comparar vistas con distintas capas base y superpuestas · consola: sin errores; `_sincronizarCapasHost` propagaba las capas del anfitrión a todas las vistas con `_hostSync` en vez de solo a la activa, y al cambiar de vista activa no se sincronizaban las capas · corregido (este commit; las capas del anfitrión solo se envían a la vista activa y cada vista conserva su propia configuración de capas al cambiar de activa o recrearse)
 
 #### controlClampToGroundLayers — [muestra](./_comun/showcase.html?ext=controlClampToGroundLayers) · [constelaciones](../mapas/constelaciones/index.html)
 
-- Sin errores registrados.
+- [x] 2026-12-22 · catálogo `ext/index.html` y muestra · La extensión solo la usa un visualizador porque es un caso de uso muy específico; debía quitarse del listado del catálogo · consola: sin errores; tarjeta retirada de `ext/index.html` (contador de plugins de herramienta 24 → 23), de `tests/extensiones.spec.js` y de `tests/posiciones.spec.js` (clasificada en `NO_APLICA`) · corregido (este commit)
+- [x] 2026-12-22 · muestra controlClampToGroundLayers, panel/botón · El CSS se veía mal, como con el error registrado en controlRotate · consola: sin errores; regla `.m-herramientaC1 .m-herramienta-container` con `top/left` y fondo blanco del contenedor genérico de la API sobre el botón circular; medido: fondo blanco y contenedor desplazado · corregido (este commit; eliminada la regla `top/left` y añadido override específico con más especificidad que deja el contenedor transparente y redondo como el botón)
 
 #### controlLocation — [muestra](./_comun/showcase.html?ext=controlLocation) · [CaminoDeLosFaros/etapa_1](../mapas/CaminoDeLosFaros/etapas/etapa_1/index.html)
 
@@ -347,7 +346,7 @@ que quede constancia de lo que ya se probó.
 
 #### controlRotate — [muestra](./_comun/showcase.html?ext=controlRotate) · [CaminoDeLosFaros/etapa_1](../mapas/CaminoDeLosFaros/etapas/etapa_1/index.html)
 
-- 2026-12-18 · muestra controlRotate, botón/panel · El botón se veía como un cuadrado blanco por fuga de CSS global desde `ext_layerSwitcher.css` (`.m-panel-controls > div` y `.m-panel.opened` sin scope de plugin) · consola: sin errores; medido: reglas globales del selector de capas aplicaban fondo blanco a los divs internos de cualquier panel · corregido
+- [x] 2026-12-18 · muestra controlRotate, botón/panel · El botón se veía como un cuadrado blanco por fuga de CSS global desde `ext_layerSwitcher.css` (`.m-panel-controls > div` y `.m-panel.opened` sin scope de plugin) · consola: sin errores; medido: reglas globales del selector de capas aplicaban fondo blanco a los divs internos de cualquier panel · corregido (0c62604)
 
 #### estereoscopia — [muestra](./_comun/showcase.html?ext=estereoscopia) · [estereoscopia](../mapas/estereoscopia/index.html)
 
@@ -462,7 +461,7 @@ npx playwright test tests/extensiones.spec.js
 npm run test:extensiones
 ```
 
-Hay **un test por cada una de las 43 entradas del catálogo**, con el nombre
+Hay **un test por cada una de las 42 entradas del catálogo**, con el nombre
 `ext/<extensión>`. Cada test comprueba:
 
 1. Que el mapa se crea (`window.mapajs` con capas).
@@ -473,7 +472,7 @@ Hay **un test por cada una de las 43 entradas del catálogo**, con el nombre
 5. Que no hay errores de JavaScript no justificados. Las excepciones por red o
    datos externos están declaradas entrada a entrada en `tests/extensiones.spec.js`.
 
-Resultado esperado: `43 passed`. Si se añade o elimina una extensión del catálogo,
+Resultado esperado: `42 passed`. Si se añade o elimina una extensión del catálogo,
 hay que actualizar la lista `EXTENSIONES` de ese fichero; así el test y la tabla
 manual siguen cubriendo exactamente las mismas entradas.
 
@@ -490,7 +489,8 @@ npm run test:posiciones
 ```
 
 Cada plugin con botón se prueba en **TL, TR, BL y BR** (un test por extensión y
-esquina; 73 en total). El test abre el HTML de la extensión
+esquina; 69 en total: 68 de esquinas —17 extensiones × 4— más 1 final de
+clasificación). El test abre el HTML de la extensión
 (`ext/_comun/showcase.html?ext=<extensión>&position=<esquina>` — las
 `ext/<extensión>/index.html` solo redirigen ahí) y comprueba:
 
@@ -579,6 +579,7 @@ No deben volver a añadirse sin una decisión explícita:
 |---|---|---|
 | `areaControls` | Banda de controles compartida por `mapInfo` y `attribution`; se carga como dependencia, no como tarjeta propia. | `cd59e4c` |
 | `CalidadAireMadridTiempoReal` | Visualizador específico, no de interés general. | `fed99ed` |
+| `controlClampToGroundLayers` | Visualizador específico (`constelaciones`), no de interés general. | este commit |
 | `FiltroCapasPuntosHistoricos` | Visualizador específico, no de interés general. | `fed99ed` |
 | `bboxFeatures` | Se parametriza en los visualizadores WFS y OGC API Features (`bboxFeatures` de `anadirPluginsTipos`). | `4ba17f4` |
 

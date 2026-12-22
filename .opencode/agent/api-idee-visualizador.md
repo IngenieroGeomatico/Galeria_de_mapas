@@ -68,6 +68,12 @@ function checkImpl() {
 - **No modificar** `ext/layergroup_cesium/` salvo encargo explícito (no es un plugin registrado en el mapa; solo capas Cesium).
 - Pruebas manuales con el servidor local (p. ej. `http://localhost:8765/mapas/LucesdeBohemia/index.html`) y Playwright; el botón real del cambio 2D/3D es `#APIIDEE-herramienta-button` (clase `buttonHerramienta_cambImpl activated`).
 
+## Corrección de errores de verificación (extensiones)
+
+- Si se pide arreglar errores del `verification.md` de las extensiones, **leer primero** ese `verification.md` (o buscar `**/verification.md` en `ext/` si no se especifica la ruta) y comenzar a corregir los errores de forma directa, uno por uno.
+- Para cada corrección, aplicar el cambio en el fichero afectado y validar con `node --check <fichero>` antes de pasar al siguiente error.
+- No inventar correcciones: ceñirse a lo que describe el `verification.md` y al código real del plugin.
+
 ## Iconos
 
 - **Primera opción: la fuente de la propia API** (`g-cartografia`, glifos `\e950`, `\e86e`...) pintada con `content` en el CSS del plugin, para que el trazo sea el de la API.
