@@ -432,7 +432,227 @@ function svgToGeoJSON(svgInput, bbox) {
   const scaleX = x => minLng + ((x - vbX) / vbW) * (maxLng - minLng);
   const scaleY = y => maxLat - ((y - vbY) / vbH) * (maxLat - minLat); // invertimos Y
 
-  // 4) Recorrer paths y construir GeoJSON
+  // Tolerancia (en unidades SVG) para convertir curvas en polilíneas sin
+  // generar puntos redundantes ni perder detalle.
+  const tolerancia = Math.max(vbW, vbH) / 2000;
+
+  // ---------------------------------------------------------------------------
+  // Matrices affine de SVG [a, b, c, d, e, f]:
+  //   x' = a*x + c*y + e
+  //   y' = b*x + d*y + f
+  // ---------------------------------------------------------------------------
+  const multiplicar = (A, B) => [
+    A[0] * B[0] + A[2] * B[1],
+    A[1] * B[0] + A[3] * B[1],
+    A[0] * B[2] + A[2] * B[3],
+    A[1] * B[2] + A[3] * B[3],
+    A[0] * B[4] + A[2] * B[5] + A[4],
+    A[1] * B[4] + A[3] * B[5] + A[5],
+  ];
+
+  const parsearTransform = (texto) => {
+    let matriz = [1, 0, 0, 1, 0, 0];
+    if (!texto) return matriz;
+    const re = /(matrix|translate|scale|rotate|skewX|skewY)\s*\(([^)]*)\)/g;
+    let coincidencia;
+    while ((coincidencia = re.exec(texto)) !== null) {
+      const tipo = coincidencia[1];
+      const numeros = (coincidencia[2].match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) || [])
+        .map(Number);
+      let t = [1, 0, 0, 1, 0, 0];
+      switch (tipo) {
+        case 'matrix':
+          if (numeros.length >= 6) t = numeros.slice(0, 6);
+          break;
+        case 'translate':
+          t = [1, 0, 0, 1, numeros[0] || 0, numeros.length > 1 ? numeros[1] : 0];
+          break;
+        case 'scale':
+          t = [numeros[0] || 1, 0, 0, numeros.length > 1 ? numeros[1] : (numeros[0] || 1), 0, 0];
+          break;
+        case 'rotate': {
+          const ang = (numeros[0] || 0) * Math.PI / 180;
+          const cos = Math.cos(ang), sin = Math.sin(ang);
+          const rot = [cos, sin, -sin, cos, 0, 0];
+          if (numeros.length >= 3) {
+            const cx = numeros[1], cy = numeros[2];
+            t = multiplicar(
+              multiplicar([1, 0, 0, 1, cx, cy], rot),
+              [1, 0, 0, 1, -cx, -cy]
+            );
+          } else {
+            t = rot;
+          }
+          break;
+        }
+        case 'skewX':
+          t = [1, 0, Math.tan((numeros[0] || 0) * Math.PI / 180), 1, 0, 0];
+          break;
+        case 'skewY':
+          t = [1, Math.tan((numeros[0] || 0) * Math.PI / 180), 0, 1, 0, 0];
+          break;
+        default:
+          break;
+      }
+      matriz = multiplicar(matriz, t);
+    }
+    return matriz;
+  };
+
+  const matrizDePath = (path) => {
+    let matriz = [1, 0, 0, 1, 0, 0];
+    let nodo = path;
+    while (nodo && nodo !== svgEl) {
+      const tr = nodo.getAttribute && nodo.getAttribute('transform');
+      if (tr) matriz = multiplicar(parsearTransform(tr), matriz);
+      nodo = nodo.parentElement;
+    }
+    return matriz;
+  };
+
+  // ---------------------------------------------------------------------------
+  // Muestreo de curvas (Bézier cúbica/cuadrática y arco elíptico)
+  // ---------------------------------------------------------------------------
+  const distanciaASegmento = (p, a, b) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const largo2 = dx * dx + dy * dy;
+    if (largo2 === 0) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+    let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / largo2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+  };
+
+  const subdividirCubica = (p0, p1, p2, p3, profundidad, salida) => {
+    const desvio = Math.max(
+      distanciaASegmento(p1, p0, p3),
+      distanciaASegmento(p2, p0, p3)
+    );
+    if (profundidad >= 10 || desvio <= tolerancia) {
+      salida.push(p3);
+      return;
+    }
+    const p01 = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
+    const p12 = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
+    const p23 = [(p2[0] + p3[0]) / 2, (p2[1] + p3[1]) / 2];
+    const p012 = [(p01[0] + p12[0]) / 2, (p01[1] + p12[1]) / 2];
+    const p123 = [(p12[0] + p23[0]) / 2, (p12[1] + p23[1]) / 2];
+    const p0123 = [(p012[0] + p123[0]) / 2, (p012[1] + p123[1]) / 2];
+    subdividirCubica(p0, p01, p012, p0123, profundidad + 1, salida);
+    subdividirCubica(p0123, p123, p23, p3, profundidad + 1, salida);
+  };
+
+  const subdividirCuadratica = (p0, p1, p2, profundidad, salida) => {
+    if (profundidad >= 10 || distanciaASegmento(p1, p0, p2) <= tolerancia) {
+      salida.push(p2);
+      return;
+    }
+    const p01 = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
+    const p12 = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
+    const p012 = [(p01[0] + p12[0]) / 2, (p01[1] + p12[1]) / 2];
+    subdividirCuadratica(p0, p01, p012, profundidad + 1, salida);
+    subdividirCuadratica(p012, p12, p2, profundidad + 1, salida);
+  };
+
+  // Convierte un arco elíptico SVG (parametrización de punto final) en puntos.
+  const muestrearArco = (x0, y0, rx, ry, rotacion, arcoMayor, barrido, x, y) => {
+    rx = Math.abs(rx);
+    ry = Math.abs(ry);
+    if (rx === 0 || ry === 0) return [[x, y]];
+    if (x0 === x && y0 === y) return [];
+    const phi = rotacion * Math.PI / 180;
+    const cosPhi = Math.cos(phi), sinPhi = Math.sin(phi);
+    const dx2 = (x0 - x) / 2, dy2 = (y0 - y) / 2;
+    const x1p = cosPhi * dx2 + sinPhi * dy2;
+    const y1p = -sinPhi * dx2 + cosPhi * dy2;
+    const lambda = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
+    if (lambda > 1) {
+      const raiz = Math.sqrt(lambda);
+      rx *= raiz;
+      ry *= raiz;
+    }
+    const numerador = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p;
+    const denominador = rx * rx * y1p * y1p + ry * ry * x1p * x1p;
+    const signo = arcoMayor === barrido ? -1 : 1;
+    const coef = denominador === 0 ? 0 : signo * Math.sqrt(Math.max(0, numerador / denominador));
+    const cxp = coef * (rx * y1p / ry);
+    const cyp = coef * (-ry * x1p / rx);
+    const cx = cosPhi * cxp - sinPhi * cyp + (x0 + x) / 2;
+    const cy = sinPhi * cxp + cosPhi * cyp + (y0 + y) / 2;
+    const vectorAngulo = (ux, uy, vx, vy) => {
+      const dot = ux * vx + uy * vy;
+      const le = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+      let ang = Math.acos(Math.max(-1, Math.min(1, le === 0 ? 0 : dot / le)));
+      if (ux * vy - uy * vx < 0) ang = -ang;
+      return ang;
+    };
+    const theta1 = vectorAngulo(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry);
+    let deltaTheta = vectorAngulo(
+      (x1p - cxp) / rx, (y1p - cyp) / ry,
+      (-x1p - cxp) / rx, (-y1p - cyp) / ry
+    );
+    if (!barrido && deltaTheta > 0) deltaTheta -= 2 * Math.PI;
+    if (barrido && deltaTheta < 0) deltaTheta += 2 * Math.PI;
+
+    const radioMax = Math.max(rx, ry);
+    const anguloPaso = radioMax > 0
+      ? Math.min(Math.PI / 8, 2 * Math.acos(Math.max(-1, Math.min(1, 1 - tolerancia / radioMax))))
+      : Math.PI / 8;
+    const pasos = Math.max(2, Math.min(360, Math.ceil(Math.abs(deltaTheta) / Math.max(anguloPaso, 0.01))));
+    const salida = [];
+    for (let k = 1; k <= pasos; k++) {
+      const ang = theta1 + deltaTheta * (k / pasos);
+      const lx = rx * Math.cos(ang) * cosPhi - ry * Math.sin(ang) * sinPhi;
+      const ly = rx * Math.cos(ang) * sinPhi + ry * Math.sin(ang) * cosPhi;
+      salida.push([cx + lx, cy + ly]);
+    }
+    // El último punto debe coincidir exactamente con el punto final.
+    if (salida.length) salida[salida.length - 1] = [x, y];
+    return salida;
+  };
+
+  // ---------------------------------------------------------------------------
+  // Tokenizador de `d` y construcción de anillos por subtrazado
+  // ---------------------------------------------------------------------------
+  const parsearPathData = (d) => {
+    const tokens = [];
+    let i = 0;
+    while (i < d.length) {
+      const c = d[i];
+      if (/\s|,/.test(c)) { i++; continue; }
+      if (/[a-zA-Z]/.test(c)) {
+        tokens.push({ tipo: 'cmd', valor: c });
+        i++;
+        continue;
+      }
+      if (/[0-9+\-.]/.test(c)) {
+        const inicio = i;
+        if (d[i] === '+' || d[i] === '-') i++;
+        let conDigito = false;
+        while (i < d.length && /[0-9]/.test(d[i])) { i++; conDigito = true; }
+        if (d[i] === '.') {
+          i++;
+          while (i < d.length && /[0-9]/.test(d[i])) { i++; conDigito = true; }
+        }
+        if (!conDigito) { i = inicio + 1; continue; }
+        if (d[i] === 'e' || d[i] === 'E') {
+          const guardado = i;
+          i++;
+          if (d[i] === '+' || d[i] === '-') i++;
+          let conExp = false;
+          while (i < d.length && /[0-9]/.test(d[i])) { i++; conExp = true; }
+          if (!conExp) i = guardado;
+        }
+        tokens.push({ tipo: 'num', valor: parseFloat(d.slice(inicio, i)) });
+        continue;
+      }
+      i++;
+    }
+    return tokens;
+  };
+
+  // ---------------------------------------------------------------------------
+  // Recorrer paths y construir GeoJSON (soporta transform, curvas y huecos)
+  // ---------------------------------------------------------------------------
   const features = [];
   const paths = svgEl.querySelectorAll('path');
 
@@ -440,80 +660,299 @@ function svgToGeoJSON(svgInput, bbox) {
     const d = path.getAttribute('d');
     if (!d) return;
 
-    const commands = d.match(/[a-zA-Z][^a-zA-Z]*/g) || [];
+    const matriz = matrizDePath(path);
+    const transformarPunto = (px, py) => {
+      const tx = matriz[0] * px + matriz[2] * py + matriz[4];
+      const ty = matriz[1] * px + matriz[3] * py + matriz[5];
+      return [scaleX(tx), scaleY(ty)];
+    };
+
+    const tokens = parsearPathData(d);
+    const subcaminos = [];
     let x = 0, y = 0;
-    const points = [];
+    let sx = 0, sy = 0;
+    let actual = null;
+    let comando = null;
+    let ultimoTipo = '';
+    let ctrlCubico = null;
+    let ctrlCuadratico = null;
+    let i = 0;
 
-    commands.forEach(cmd => {
-      const type = cmd[0]; // respetamos mayúsc/minúsc
-      const nums = cmd.slice(1).trim().split(/[\s,]+/).filter(Boolean).map(Number);
+    const asegurarSubcamino = () => {
+      if (!actual) {
+        sx = x;
+        sy = y;
+        actual = [transformarPunto(x, y)];
+      }
+    };
 
-      switch (type) {
-        // Absolutos
-        case 'M':
-        case 'L': {
-          for (let i = 0; i < nums.length; i += 2) {
-            x = nums[i];
-            y = nums[i + 1];
-            points.push([scaleX(x), scaleY(y)]);
+    const cerrarSubcamino = (porZ) => {
+      if (actual && actual.length > 0) {
+        // Limpiar puntos consecutivos duplicados
+        const limpio = [];
+        for (let k = 0; k < actual.length; k++) {
+          const p = actual[k];
+          const previo = limpio[limpio.length - 1];
+          if (!previo || Math.abs(p[0] - previo[0]) > 1e-12 || Math.abs(p[1] - previo[1]) > 1e-12) {
+            limpio.push(p);
           }
+        }
+        if (limpio.length >= 3) {
+          const primero = limpio[0];
+          const ultimo = limpio[limpio.length - 1];
+          if (Math.abs(primero[0] - ultimo[0]) > 1e-12 || Math.abs(primero[1] - ultimo[1]) > 1e-12) {
+            limpio.push([primero[0], primero[1]]);
+          }
+          if (limpio.length >= 4) subcaminos.push(limpio);
+        }
+      }
+      actual = null;
+      if (porZ) {
+        x = sx;
+        y = sy;
+      }
+    };
+
+    const moverA = (nx, ny) => {
+      cerrarSubcamino(false);
+      x = nx;
+      y = ny;
+      sx = nx;
+      sy = ny;
+      actual = [transformarPunto(x, y)];
+    };
+
+    const lineaA = (nx, ny) => {
+      asegurarSubcamino();
+      x = nx;
+      y = ny;
+      actual.push(transformarPunto(x, y));
+    };
+
+    const emitirPuntos = (puntos) => {
+      for (let k = 0; k < puntos.length; k++) {
+        x = puntos[k][0];
+        y = puntos[k][1];
+        actual.push(transformarPunto(x, y));
+      }
+    };
+
+    while (i < tokens.length) {
+      if (tokens[i].tipo === 'cmd') {
+        comando = tokens[i].valor;
+        i++;
+      }
+      if (!comando) { i++; continue; }
+      const relativo = comando === comando.toLowerCase();
+      const tipo = comando.toUpperCase();
+      const aridad = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 }[tipo];
+      if (aridad === undefined) {
+        comando = null;
+        continue;
+      }
+      if (aridad === 0) {
+        cerrarSubcamino(true);
+        ctrlCubico = null;
+        ctrlCuadratico = null;
+        ultimoTipo = 'Z';
+        comando = null;
+        continue;
+      }
+      let hayNumeros = true;
+      for (let k = 0; k < aridad; k++) {
+        if (!tokens[i + k] || tokens[i + k].tipo !== 'num') { hayNumeros = false; break; }
+      }
+      if (!hayNumeros) {
+        comando = null;
+        continue;
+      }
+      const v = [];
+      for (let k = 0; k < aridad; k++) v.push(tokens[i + k].valor);
+      i += aridad;
+
+      switch (tipo) {
+        case 'M': {
+          let nx = v[0], ny = v[1];
+          if (relativo) { nx += x; ny += y; }
+          moverA(nx, ny);
+          ctrlCubico = null;
+          ctrlCuadratico = null;
+          ultimoTipo = 'M';
+          // Pares siguientes = lineto implícito (relativo o absoluto según la letra)
+          comando = relativo ? 'l' : 'L';
+          break;
+        }
+        case 'L': {
+          let nx = v[0], ny = v[1];
+          if (relativo) { nx += x; ny += y; }
+          lineaA(nx, ny);
+          ctrlCubico = null;
+          ctrlCuadratico = null;
+          ultimoTipo = 'L';
           break;
         }
         case 'H': {
-          nums.forEach(nx => { x = nx; points.push([scaleX(x), scaleY(y)]); });
+          let nx = v[0];
+          if (relativo) nx += x;
+          lineaA(nx, y);
+          ctrlCubico = null;
+          ctrlCuadratico = null;
+          ultimoTipo = 'H';
           break;
         }
         case 'V': {
-          nums.forEach(ny => { y = ny; points.push([scaleX(x), scaleY(y)]); });
+          let ny = v[0];
+          if (relativo) ny += y;
+          lineaA(x, ny);
+          ctrlCubico = null;
+          ctrlCuadratico = null;
+          ultimoTipo = 'V';
           break;
         }
-
-        // Relativos
-        case 'm':
-        case 'l': {
-          for (let i = 0; i < nums.length; i += 2) {
-            x += nums[i];
-            y += nums[i + 1];
-            points.push([scaleX(x), scaleY(y)]);
-          }
+        case 'C': {
+          const p0 = [x, y];
+          const p1 = [v[0] + (relativo ? x : 0), v[1] + (relativo ? y : 0)];
+          const p2 = [v[2] + (relativo ? x : 0), v[3] + (relativo ? y : 0)];
+          const p3 = [v[4] + (relativo ? x : 0), v[5] + (relativo ? y : 0)];
+          asegurarSubcamino();
+          const salida = [];
+          subdividirCubica(p0, p1, p2, p3, 0, salida);
+          emitirPuntos(salida);
+          ctrlCubico = p2;
+          ctrlCuadratico = null;
+          ultimoTipo = 'C';
           break;
         }
-        case 'h': {
-          nums.forEach(nx => { x += nx; points.push([scaleX(x), scaleY(y)]); });
+        case 'S': {
+          const p0 = [x, y];
+          const p1 = (ultimoTipo === 'C' || ultimoTipo === 'S') && ctrlCubico
+            ? [2 * x - ctrlCubico[0], 2 * y - ctrlCubico[1]]
+            : [x, y];
+          const p2 = [v[0] + (relativo ? x : 0), v[1] + (relativo ? y : 0)];
+          const p3 = [v[2] + (relativo ? x : 0), v[3] + (relativo ? y : 0)];
+          asegurarSubcamino();
+          const salida = [];
+          subdividirCubica(p0, p1, p2, p3, 0, salida);
+          emitirPuntos(salida);
+          ctrlCubico = p2;
+          ctrlCuadratico = null;
+          ultimoTipo = 'S';
           break;
         }
-        case 'v': {
-          nums.forEach(ny => { y += ny; points.push([scaleX(x), scaleY(y)]); });
+        case 'Q': {
+          const p0 = [x, y];
+          const p1 = [v[0] + (relativo ? x : 0), v[1] + (relativo ? y : 0)];
+          const p2 = [v[2] + (relativo ? x : 0), v[3] + (relativo ? y : 0)];
+          asegurarSubcamino();
+          const salida = [];
+          subdividirCuadratica(p0, p1, p2, 0, salida);
+          emitirPuntos(salida);
+          ctrlCuadratico = p1;
+          ctrlCubico = null;
+          ultimoTipo = 'Q';
           break;
         }
-
-        // Cierre
-        case 'Z':
-        case 'z': {
-          if (points.length > 0) points.push(points[0]);
+        case 'T': {
+          const p0 = [x, y];
+          const p1 = (ultimoTipo === 'Q' || ultimoTipo === 'T') && ctrlCuadratico
+            ? [2 * x - ctrlCuadratico[0], 2 * y - ctrlCuadratico[1]]
+            : [x, y];
+          const p2 = [v[0] + (relativo ? x : 0), v[1] + (relativo ? y : 0)];
+          asegurarSubcamino();
+          const salida = [];
+          subdividirCuadratica(p0, p1, p2, 0, salida);
+          emitirPuntos(salida);
+          ctrlCuadratico = p1;
+          ctrlCubico = null;
+          ultimoTipo = 'T';
           break;
         }
-
-        // Curvas: muestreo del path
-        default: {
-          const len = path.getTotalLength?.();
-          if (typeof len === 'number' && len > 0) {
-            for (let i = 0; i <= len; i++) {
-              const pt = path.getPointAtLength(i);
-              points.push([scaleX(pt.x), scaleY(pt.y)]);
-            }
-          } else {
-            console.warn(`Comando ${type} no soportado; se omite.`);
-          }
+        case 'A': {
+          const nx = v[5] + (relativo ? x : 0);
+          const ny = v[6] + (relativo ? y : 0);
+          asegurarSubcamino();
+          const puntos = muestrearArco(x, y, v[0], v[1], v[2], v[3] !== 0, v[4] !== 0, nx, ny);
+          emitirPuntos(puntos);
+          ctrlCubico = null;
+          ctrlCuadratico = null;
+          ultimoTipo = 'A';
           break;
         }
+        default:
+          break;
       }
+    }
+    cerrarSubcamino(false);
+
+    if (!subcaminos.length) return;
+
+    // Separar anillos exteriores y agujeros por contención (como compuestos SVG).
+    const areas = subcaminos.map(anillo => {
+      let a = 0;
+      for (let k = 0; k < anillo.length - 1; k++) {
+        a += anillo[k][0] * anillo[k + 1][1] - anillo[k + 1][0] * anillo[k][1];
+      }
+      return a / 2;
     });
 
-    if (points.length > 0) {
+    const puntoEnAnillo = (pt, anillo) => {
+      let dentro = false;
+      for (let k = 0; k < anillo.length - 1; k++) {
+        const a = anillo[k], b = anillo[k + 1];
+        const intersecta = ((a[1] > pt[1]) !== (b[1] > pt[1])) &&
+          (pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0]);
+        if (intersecta) dentro = !dentro;
+      }
+      return dentro;
+    };
+
+    const padre = subcaminos.map(() => -1);
+    for (let k = 0; k < subcaminos.length; k++) {
+      const areaK = Math.abs(areas[k]);
+      let mejor = -1;
+      let mejorArea = Infinity;
+      const punto = subcaminos[k][0];
+      for (let j = 0; j < subcaminos.length; j++) {
+        if (j === k) continue;
+        const areaJ = Math.abs(areas[j]);
+        if (areaJ <= areaK + 1e-14 || areaJ >= mejorArea) continue;
+        if (puntoEnAnillo(punto, subcaminos[j])) {
+          mejor = j;
+          mejorArea = areaJ;
+        }
+      }
+      padre[k] = mejor;
+    }
+
+    const profundidad = (idx) => {
+      let d0 = 0;
+      let p = padre[idx];
+      while (p !== -1) {
+        d0++;
+        p = padre[p];
+        if (d0 > subcaminos.length) break;
+      }
+      return d0;
+    };
+
+    const orientar = (anillo, ccw) => {
+      const indice = subcaminos.indexOf(anillo);
+      const area = areas[indice];
+      const esCcw = area > 0;
+      if (esCcw !== ccw) return anillo.slice().reverse();
+      return anillo;
+    };
+
+    for (let k = 0; k < subcaminos.length; k++) {
+      if (profundidad(k) % 2 !== 0) continue; // es agujero de otro anillo
+      const exterior = orientar(subcaminos[k], true);
+      const huecos = [];
+      for (let j = 0; j < subcaminos.length; j++) {
+        if (padre[j] === k) huecos.push(orientar(subcaminos[j], false));
+      }
       features.push({
         type: 'Feature',
-        geometry: { type: 'Polygon', coordinates: [points] },
+        geometry: { type: 'Polygon', coordinates: [exterior, ...huecos] },
         properties: { id: path.id || null }
       });
     }

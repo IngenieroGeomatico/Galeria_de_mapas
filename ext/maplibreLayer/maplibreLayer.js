@@ -1175,6 +1175,9 @@
                 if (profundidad) capa.drapeListo_ = true;
                 return profundidad || nula;
               },
+
+
+
               u_mapMatrix: () => matriz,
               u_opacity: () => capa.opacidad_(),
               u_derecha: () => ref.derecha,

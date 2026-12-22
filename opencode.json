@@ -11,17 +11,6 @@
           "cesium-mcp-dev"
         ]
       },
-      "openlayers": {
-        "type": "local",
-        "command": [
-          "npx",
-          "-y",
-          "openlayers-mcp-runtime"
-        ],
-        "env": {
-          "OL_MCP_PORT": "9300"
-        }
-      },
       "chrome-devtools": {
         "type": "local",
         "command": [

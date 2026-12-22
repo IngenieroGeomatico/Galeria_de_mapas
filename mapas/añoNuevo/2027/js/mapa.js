@@ -9,7 +9,7 @@ let mapajs;
 let svgTextCache = null;
 let intervaloEstiloSVG = null;
 
-const BBOX_3857 = [-412239.35093420884, 4922831.929902488, -410836.0230935663, 4923751.543313116];
+const BBOX_3857 = [ -411570.2587838476, 4922500.49617109, -410487.9888159498, 4923181.047073877 ];
 
 /**
  * Detecta la implementación activa: 'cesium' (3D) u 'ol' (2D).
@@ -279,7 +279,9 @@ function cargarSVGenMapa() {
 }
 
 /**
- * Obtiene el texto del SVG (desde caché o leyendo el <object> embebido) y lo carga en el mapa.
+ * Obtiene el texto del SVG y lo carga en el mapa.
+ * Se lee siempre por fetch: el <object> puede devolver un documento HTML
+ * (about:blank) si aún no ha terminado de cargar, y svgToGeoJSON fallaría.
  */
 function iniciarCargaSVG() {
   if (svgTextCache) {
@@ -287,37 +289,24 @@ function iniciarCargaSVG() {
     return;
   }
 
-  const svgObj = document.getElementById('svgObj');
-  if (!svgObj) {
-    // Si el <object> ya no está (p. ej. tras un swap), se carga el SVG por fetch.
-    fetch('./svg/2027.svg')
-      .then(function (r) { return r.text(); })
-      .then(function (text) {
-        svgTextCache = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
-        cargarSVGenMapa();
-      })
-      .catch(function (err) {
-        console.error('No se pudo cargar el SVG 2027:', err);
-      });
-    return;
-  }
-
-  const procesar = function () {
-    try {
-      svgTextCache = svgObj.contentDocument.documentElement;
-      svgObj.remove();
+  fetch('./svg/2027.svg')
+    .then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    })
+    .then(function (text) {
+      const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+      const error = doc.querySelector('parsererror');
+      if (error) throw new Error('SVG inválido: ' + (error.textContent || '').trim());
+      if (!doc.documentElement || String(doc.documentElement.tagName).toLowerCase() !== 'svg') {
+        throw new Error('El fichero no contiene un elemento <svg> válido.');
+      }
+      svgTextCache = doc.documentElement;
       cargarSVGenMapa();
-    } catch (err) {
-      console.error('No se pudo leer el SVG 2027:', err);
-    }
-  };
-
-  // Si el <object> ya terminó de cargar, procesamos; si no, esperamos al evento.
-  if (svgObj.contentDocument && svgObj.contentDocument.documentElement) {
-    procesar();
-  } else {
-    svgObj.addEventListener('load', procesar, { once: true });
-  }
+    })
+    .catch(function (err) {
+      console.error('No se pudo cargar el SVG 2027:', err);
+    });
 }
 
 /**
@@ -332,15 +321,15 @@ function mapa() {
   const opcionesMapa = es3D ? {
     container: 'mapa',
     maxZoom: 19,
-    center: { x: -3.69690594235771, y: 40.39350858589345 },
+    center: { x: -3.6918775072608874, y: 40.39019576830931 },
     zoom: '2000*m',
   } : {
     container: 'mapa',
     // Extensión centrada en el BBOX del SVG (mismo tamaño de vista que antes).
-    viewExtent: [-413324.3977643171, 4922411.409331809, -409750.976263458, 4924172.063883795],
+    viewExtent: [ -412402.93325428525, 4921668.088603624, -409388.44795128866, 4923643.508053369 ],
     maxZoom: 18,
-    center: { x: -411537.68701388757, y: 4923291.736607802 },
-    zoom: 15,
+    center: { x: -410895.69060278696, y: 4922655.7983284965 },
+    zoom: 16,
   };
 
   mapajs = IDEE.map(opcionesMapa);
