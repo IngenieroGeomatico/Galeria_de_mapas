@@ -21,6 +21,24 @@
         "env": {
           "OL_MCP_PORT": "9300"
         }
+      },
+      "chrome-devtools": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "chrome-devtools-mcp@latest",
+          "--no-usage-statistics",
+          "--no-performance-crux"
+        ]
+      },
+      "eslint": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@eslint/mcp@latest"
+        ]
       }
     }
   }

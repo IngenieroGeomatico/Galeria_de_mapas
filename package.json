@@ -4,12 +4,15 @@
   "scripts": {
     "check": "node scripts/check.js",
     "check:ext": "node scripts/check.js",
+    "lint": "eslint .",
     "test": "node --test tests/**/*.test.js",
     "test:extensiones": "playwright test tests/extensiones.spec.js",
     "test:posiciones": "playwright test tests/posiciones.spec.js",
     "test:estilos": "playwright test tests/estilos.spec.js"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.0"
+    "@playwright/test": "^1.65.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1"
   }
 }

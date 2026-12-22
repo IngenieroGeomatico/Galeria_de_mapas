@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+
+    <title>Feliz Año 2027 - Visualizador</title>
+
+    <!-- API-IDEE: implementación inicial según parámetro GET ?impl=3d|cesium (por defecto 2D/ol) -->
+    <script>
+      (function () {
+        var params = new URLSearchParams(location.search);
+        var impl = (params.get('impl') || '2d').toLowerCase();
+        var es3D = (impl === '3d' || impl === 'cesium');
+        window.__INIT_IMPL__ = es3D ? '3d' : '2d';
+        var base = 'https://componentes.idee.es/api-idee';
+        document.write('<link href="' + base + '/assets/css/apiidee.' + (es3D ? 'cesium' : 'ol') + '.min.css" rel="stylesheet" />');
+        document.write('<script type="text/javascript" src="' + base + '/vendor/browser-polyfill.js"><\/script>');
+        document.write('<script type="text/javascript" src="' + base + '/js/apiidee.' + (es3D ? 'cesium' : 'ol') + '.min.js"><\/script>');
+        document.write('<script type="text/javascript" src="' + base + '/js/configuration.js"><\/script>');
+      })();
+    </script>
+
+    <!-- Extensiones de la API-CNIG -->
+    <link type="text/css" rel="stylesheet" href="../../../ext/cambioImpl/cambioImpl.css">
+    <script src="../../../ext/cambioImpl/cambioImpl.js" type="text/javascript"></script>
+
+    <link type="text/css" rel="stylesheet" href="../../../ext/selectorCapas/ext_backgorundLayers.css">
+    <script src="../../../ext/selectorCapas/ext_backgorundLayers.js" type="text/javascript"></script>
+
+    <link type="text/css" rel="stylesheet" href="../../../ext/selectorCapas/ext_layerSwitcher.css">
+    <script src="../../../ext/selectorCapas/ext_layerSwitcher.js" type="text/javascript"></script>
+
+    <script src="../../../ext/layergroup_cesium/layergroup_cesium.js" type="text/javascript"></script>
+
+    <!-- Soporte 3D de IDEE.layer.MapLibre (fachada + drape en Cesium) -->
+    <script src="../../../ext/maplibreLayer/maplibreLayer.js" type="text/javascript"></script>
+
+    <!-- estilo básico -->
+    <link href="./css/mapa.css" rel="stylesheet" />
+
+    <!-- Importación librerías propias -->
+    <script type="text/javascript" src="../../../js/lib/transforms/formats.js"></script>
+</head>
+<body>
+
+  <!-- carga del SVG -->
+  <object id="svgObj" type="image/svg+xml" data="./svg/2027.svg" height="0px"></object>
+
+  <!-- Contenedor principal del mapa -->
+  <div id="mapa"></div>
+
+  <script type="text/javascript" src="./js/mapa.js"></script>
+</body>
+</html>

@@ -1,0 +1,377 @@
+/**
+ * Visualizador "Feliz Año 2027".
+ * - Carga un SVG (svg/2027.svg), lo convierte a GeoJSON y lo pinta en el mapa.
+ * - Extensiones: cambioImpl (2D/3D), selector de capas base y selector de capas superpuestas.
+ * - Parámetro GET para iniciar en 2D o 3D: ?impl=3d|cesium (por defecto 2D/ol).
+ */
+
+let mapajs;
+let svgTextCache = null;
+let intervaloEstiloSVG = null;
+
+const BBOX_3857 = [-412279.79, 4922499.57, -410346.28, 4923443.25];
+
+/**
+ * Detecta la implementación activa: 'cesium' (3D) u 'ol' (2D).
+ * @returns {'cesium'|'ol'}
+ */
+function checkImpl() {
+  return (window.IDEE && window.IDEE.impl && window.IDEE.impl.cesium) ? 'cesium' : 'ol';
+}
+
+// Estilo MapLibre de la capa base del callejero del Ayuntamiento de Madrid
+// (servicio ArcGIS VectorTileServer con estilos root.json).
+const URL_ESTILO_MAPLIBRE_CALLEJERO = 'https://tiles-eu1.arcgis.com/UrtTdLP2PYSxwtI6/arcgis/rest/services/CARTOBASE_CALLEJERO/VectorTileServer/resources/styles/root.json';
+
+// Estilo ya resuelto a URLs absolutas (se carga una vez y se reutiliza en el
+// cambio 2D/3D) y promesa de carga en curso.
+let estiloMapLibreCallejero = null;
+let promesaEstiloMapLibreCallejero = null;
+
+/**
+ * Pasa a absolutas las URL relativas del style.json y declara la fuente
+ * vectorial con la plantilla de teselas de ArcGIS (`tile/{z}/{y}/{x}.pbf`),
+ * porque la raiz del servicio no sirve TileJSON. Se conservan los tokens
+ * `{fontstack}`, `{range}`, `{z}`, `{y}` y `{x}` sin codificar.
+ * @param {Object} estilo Estilo tal y como lo devuelve root.json.
+ * @returns {Object} El mismo objeto ya corregido.
+ */
+function absolutizarEstiloMapLibre(estilo) {
+  const baseServicio = new URL('../../', URL_ESTILO_MAPLIBRE_CALLEJERO).href;
+  const resolver = function (valor, base) {
+    try { return new URL(valor, base || URL_ESTILO_MAPLIBRE_CALLEJERO).href; } catch (e) { return valor; }
+  };
+  const sinCodificarLlaves = function (valor) {
+    return String(valor).replace(/%7B/gi, '{').replace(/%7D/gi, '}');
+  };
+
+  if (typeof estilo.sprite === 'string') {
+    estilo.sprite = resolver(estilo.sprite);
+  }
+  if (typeof estilo.glyphs === 'string') {
+    estilo.glyphs = sinCodificarLlaves(resolver(estilo.glyphs));
+  }
+  if (estilo.sources && typeof estilo.sources === 'object') {
+    Object.keys(estilo.sources).forEach(function (clave) {
+      const fuente = estilo.sources[clave];
+      if (!fuente || typeof fuente !== 'object') return;
+      if (typeof fuente.url === 'string') {
+        fuente.tiles = [sinCodificarLlaves(resolver('tile/{z}/{y}/{x}.pbf', baseServicio))];
+        delete fuente.url;
+      }
+      if (Array.isArray(fuente.tiles)) {
+        fuente.tiles = fuente.tiles.map(function (t) {
+          return sinCodificarLlaves(resolver(t, baseServicio));
+        });
+      }
+    });
+  }
+  return estilo;
+}
+
+/**
+ * Carga (una sola vez) el estilo MapLibre del callejero desde su URL.
+ * @returns {Promise<Object|null>} El estilo corregido, o null si falla.
+ */
+function cargarEstiloMapLibreCallejero() {
+  if (estiloMapLibreCallejero) return Promise.resolve(estiloMapLibreCallejero);
+  if (!promesaEstiloMapLibreCallejero) {
+    promesaEstiloMapLibreCallejero = fetch(URL_ESTILO_MAPLIBRE_CALLEJERO, { mode: 'cors' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (json) {
+        estiloMapLibreCallejero = absolutizarEstiloMapLibre(json);
+        return estiloMapLibreCallejero;
+      })
+      .catch(function (err) {
+        console.error('No se pudo cargar el estilo MapLibre del callejero de Madrid:', err);
+        promesaEstiloMapLibreCallejero = null;
+        return null;
+      });
+  }
+  return promesaEstiloMapLibreCallejero;
+}
+
+/**
+ * Crea la capa base MapLibre del callejero de Madrid.
+ * En Cesium hay que instalar antes la fachada de ext/maplibreLayer.
+ * @returns {IDEE.layer.MapLibre|null}
+ */
+function crearCapaBaseMapLibreCallejero() {
+  if (!estiloMapLibreCallejero) return null;
+  try {
+    if (window.maplibreLayer && typeof window.maplibreLayer.instalar === 'function') {
+      window.maplibreLayer.instalar();
+    }
+    return new IDEE.layer.MapLibre({
+      maplibrestyle: estiloMapLibreCallejero,
+      name: '__base_CARTOBASE_CALLEJERO',
+      legend: 'Callejero Madrid',
+      visible: true,
+      isBase: true,
+      extract: true,
+    }, {
+      displayInLayerSwitcher: false,
+    });
+  } catch (e) {
+    console.warn('No se pudo crear la capa base MapLibre del callejero de Madrid:', e);
+    return null;
+  }
+}
+
+/**
+ * Configura las capas base disponibles en el selector.
+ */
+function updateConfigBaseLayer() {
+  const Base_IGNBaseTodo_TMS_2 = new IDEE.layer.TMS({
+    url: 'https://tms-ign-base.idee.es/1.0.0/IGNBaseTodo/{z}/{x}/{-y}.jpeg',
+    legend: 'IGNBaseTodo_2',
+    visible: true,
+    isBase: true,
+    tileGridMaxZoom: 17,
+    name: 'IGNBaseTodo_2',
+    attribution: '<p><b>Mapa base</b>: <a style="color: #0000FF" href="https://www.scne.es" target="_blank">SCNE</a></p>',
+  }, {
+    crossOrigin: 'anonymous',
+    displayInLayerSwitcher: false,
+  });
+
+  IDEE.addQuickLayers({
+    Base_IGNBaseTodo_TMS_2: Base_IGNBaseTodo_TMS_2,
+  });
+
+  IDEE.config('tms', {
+    base: 'QUICK*Base_IGNBaseTodo_TMS_2',
+  });
+
+  // Primera base del selector: MapLibre con el callejero del Ayuntamiento de Madrid.
+  const capaBaseMapLibre = crearCapaBaseMapLibreCallejero();
+  const capasBase = [];
+  if (capaBaseMapLibre) {
+    capasBase.push({
+      id: 'callejeroMadrid',
+      title: 'Callejero Madrid',
+      imgPreview: 'img/IGNBase.png',
+      layers: [capaBaseMapLibre],
+    });
+  }
+
+  capasBase.push(
+    {
+      id: 'mapa',
+      title: 'Callejero',
+      imgPreview: 'img/IGNBase.png',
+      layers: [
+        'QUICK*Base_IGNBaseTodo_TMS_2',
+      ],
+    },
+    {
+      id: 'imagen',
+      title: 'Imagen',
+      imgPreview: 'img/imagen.png',
+      layers: [
+        'QUICK*BASE_PNOA_MA_TMS',
+      ],
+    }
+  );
+
+  IDEE.config.backgroundlayers = capasBase;
+
+  IDEE.proxy(false);
+}
+
+/**
+ * Reproyecta un BBOX de EPSG:3857 a EPSG:4326.
+ * @param {number[]} bbox [xmin, ymin, xmax, ymax]
+ * @param {string} src
+ * @param {string} dst
+ * @returns {number[]} [lonMin, latMin, lonMax, latMax]
+ */
+function reprojectBBox(bbox, src = 'EPSG:3857', dst = 'EPSG:4326') {
+  const [xmin, ymin, xmax, ymax] = bbox;
+  const p1 = IDEE.utils.reproject([xmin, ymin], src, dst);
+  const p2 = IDEE.utils.reproject([xmax, ymax], src, dst);
+  return [p1[0], p1[1], p2[0], p2[1]];
+}
+
+/**
+ * Genera un entero aleatorio entre 1 y 255 (como cadena) para colores aleatorios.
+ * @returns {string}
+ */
+function rndInt0_255() {
+  return (Math.floor(Math.random() * 255) + 1).toString();
+}
+
+/**
+ * Crea el estilo del SVG. En 3D se extruye sobre el terreno; en 2D es plano.
+ * @param {'cesium'|'ol'} impl
+ * @returns {IDEE.style.Polygon}
+ */
+function crearEstiloSVG(impl) {
+  const opciones = {
+    fill: {
+      // Se usa función para que el color cambie en cada repintado/evento.
+      color: function () {
+        return 'rgba(' + rndInt0_255() + ',' + rndInt0_255() + ',' + rndInt0_255() + ',0.8)';
+      },
+      opacity: 0.8,
+    },
+    stroke: {
+      // Color de trazo fijo generado al crear el estilo.
+      color: 'rgba(' + rndInt0_255() + ',' + rndInt0_255() + ',' + rndInt0_255() + ',0.8)',
+      width: 2,
+    },
+  };
+
+  if (impl === 'cesium') {
+    opciones.extrudedHeight = 50;
+    opciones.perPositionHeight = false;
+    opciones.heightReference = IDEE.style.heightReference.RELATIVE_TO_GROUND;
+  }
+
+  return new IDEE.style.Polygon(opciones);
+}
+
+/**
+ * Carga el SVG (con caché) y lo añade como capa GeoJSON estilizada al mapa.
+ */
+function cargarSVGenMapa() {
+  if (!svgTextCache) return;
+  const impl = checkImpl();
+  const bbox = reprojectBBox(BBOX_3857);
+  const geojsonSVG = svgToGeoJSON(svgTextCache, bbox);
+
+  // Evita duplicados si la capa ya existe (p. ej. por transferencia shareLayers en un swap).
+  const existentes = mapajs.getLayers().filter(function (l) {
+    return l && (l.legend === 'Feliz 2027' || l.name === 'Feliz 2027');
+  });
+  if (existentes.length > 0) {
+    mapajs.removeLayers(existentes);
+  }
+
+  const capaGeojson = new IDEE.layer.GeoJSON({
+    name: 'Feliz 2027',
+    legend: 'Feliz 2027',
+    source: geojsonSVG,
+    extract: false,
+  });
+
+  mapajs.addLayers(capaGeojson);
+
+  const estilo = crearEstiloSVG(impl);
+  capaGeojson.setStyle(estilo, true);
+
+  // Limpia el intervalo anterior (si hubo un swap) y refresca el estilo cada segundo.
+  if (intervaloEstiloSVG) {
+    clearInterval(intervaloEstiloSVG);
+  }
+  intervaloEstiloSVG = setInterval(function () {
+    try {
+      capaGeojson.setStyle(estilo, true);
+    } catch (e) {
+      // Si la capa ya no existe tras un swap, se detiene el intervalo.
+      clearInterval(intervaloEstiloSVG);
+      intervaloEstiloSVG = null;
+    }
+  }, 1000);
+}
+
+/**
+ * Obtiene el texto del SVG (desde caché o leyendo el <object> embebido) y lo carga en el mapa.
+ */
+function iniciarCargaSVG() {
+  if (svgTextCache) {
+    cargarSVGenMapa();
+    return;
+  }
+
+  const svgObj = document.getElementById('svgObj');
+  if (!svgObj) {
+    // Si el <object> ya no está (p. ej. tras un swap), se carga el SVG por fetch.
+    fetch('./svg/2027.svg')
+      .then(function (r) { return r.text(); })
+      .then(function (text) {
+        svgTextCache = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+        cargarSVGenMapa();
+      })
+      .catch(function (err) {
+        console.error('No se pudo cargar el SVG 2027:', err);
+      });
+    return;
+  }
+
+  const procesar = function () {
+    try {
+      svgTextCache = svgObj.contentDocument.documentElement;
+      svgObj.remove();
+      cargarSVGenMapa();
+    } catch (err) {
+      console.error('No se pudo leer el SVG 2027:', err);
+    }
+  };
+
+  // Si el <object> ya terminó de cargar, procesamos; si no, esperamos al evento.
+  if (svgObj.contentDocument && svgObj.contentDocument.documentElement) {
+    procesar();
+  } else {
+    svgObj.addEventListener('load', procesar, { once: true });
+  }
+}
+
+/**
+ * Crea el mapa y registra las extensiones. Se re-ejecuta en cada cambio de implementación.
+ * @returns {IDEE.Map}
+ */
+function mapa() {
+  updateConfigBaseLayer();
+
+  const es3D = checkImpl() === 'cesium';
+
+  const opcionesMapa = es3D ? {
+    container: 'mapa',
+    maxZoom: 19,
+    center: { x: -3.629033974609562, y: 40.43021052548765 },
+    zoom: '2000*m',
+  } : {
+    container: 'mapa',
+    viewExtent: [-405800.2034844995, 4927827.20105894, -402226.7819836404, 4929587.855610927],
+    maxZoom: 18,
+    center: { x: -403965.9268097952, y: 4928708.155611674 },
+    zoom: 15,
+  };
+
+  mapajs = IDEE.map(opcionesMapa);
+  window.mapajs = mapajs;
+
+  if (es3D) {
+    const mapaCesium = mapajs.getMapImpl();
+    if (mapaCesium && mapaCesium.scene && mapaCesium.scene.globe) {
+      mapaCesium.scene.globe.depthTestAgainstTerrain = true;
+    }
+  }
+
+  mapajs.addPlugin(new IDEE.plugin.miPlugin_cambioImpl({
+    buttonTitle: 'Cambiar implementación 2D/3D',
+    mapsFunction: mapa,
+    sameMap: true,
+    shareView: true,
+    shareLayers: true,
+  }));
+  mapajs.addPlugin(new IDEE.plugin.miPlugin_baseLayer({ rows: 1 }));
+  mapajs.addPlugin(new IDEE.plugin.miPlugin_layerSwitcher());
+
+  // Carga el SVG sobre el mapa (usa caché si ya se leyó antes).
+  iniciarCargaSVG();
+
+  return mapajs;
+}
+
+window.mapa = mapa;
+
+// El estilo MapLibre se pide antes de crear el mapa y luego `mapa()` es
+// sincrono (lo exige cambioImpl); en los cambios 2D/3D se reutiliza la cache.
+cargarEstiloMapLibreCallejero().then(function () {
+  mapa();
+});
