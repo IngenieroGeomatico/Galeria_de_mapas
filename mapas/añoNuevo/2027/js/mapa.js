@@ -128,7 +128,7 @@ function updateConfigBaseLayer() {
   const Base_IGNBaseTodo_TMS_2 = new IDEE.layer.TMS({
     url: 'https://tms-ign-base.idee.es/1.0.0/IGNBaseTodo/{z}/{x}/{-y}.jpeg',
     legend: 'IGNBaseTodo_2',
-    visible: true,
+    visible: false,
     isBase: true,
     tileGridMaxZoom: 17,
     name: 'IGNBaseTodo_2',
@@ -142,10 +142,6 @@ function updateConfigBaseLayer() {
     Base_IGNBaseTodo_TMS_2: Base_IGNBaseTodo_TMS_2,
   });
 
-  IDEE.config('tms', {
-    base: 'QUICK*Base_IGNBaseTodo_TMS_2',
-  });
-
   // Primera base del selector: MapLibre con el callejero del Ayuntamiento de Madrid.
   const capaBaseMapLibre = crearCapaBaseMapLibreCallejero();
   const capasBase = [];
@@ -156,6 +152,12 @@ function updateConfigBaseLayer() {
       imgPreview: 'img/IGNBase.png',
       layers: [capaBaseMapLibre],
     });
+  } else {
+    // Sin estilo MapLibre, se usa el callejero IGN como base por defecto.
+    IDEE.config('tms', {
+      base: 'QUICK*Base_IGNBaseTodo_TMS_2',
+    });
+    Base_IGNBaseTodo_TMS_2.setVisible(true);
   }
 
   capasBase.push(
@@ -262,6 +264,14 @@ function cargarSVGenMapa() {
   });
 
   mapajs.addLayers(capaGeojson);
+
+  // La capa superpuesta debe quedar siempre por encima de las bases (también tras swap 3D→2D).
+  if (typeof capaGeojson.setZIndex === 'function') {
+    capaGeojson.setZIndex(99999);
+    setTimeout(() => {
+      try { capaGeojson.setZIndex(99999); } catch (e) { /* noop */ }
+    }, 500);
+  }
 
   const estilo = crearEstiloSVG(impl);
   capaGeojson.setStyle(estilo, true);
