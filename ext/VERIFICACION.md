@@ -339,6 +339,7 @@ que quede constancia de lo que ya se probó.
 - [x] 2026-12-22 · muestra comparacionVistas, modo espejo/configuración · No había selector de vista principal ni indicador visual; los plugins del host solo deben actuar sobre la vista principal · consola: sin errores · corregido (este commit; se añade columna/selector "Principal" en gestión de vistas, badge visual de vista principal y método setVistaPrincipal; los clicks/puntero reenviados al host se toman de la vista principal)
 - [x] 2026-12-22 · muestra comparacionVistas, panel de configuración · Faltaban colapsadores por secciones en la configuración de comparación · consola: sin errores · corregido (este commit; "Ventana sincronizada" y "Apariencia de los divisores" pasan a acordeones independientes, como el resto de secciones)
 - [x] 2026-12-22 · muestra comparacionVistas, mapInfo con comparador abierto · mapInfo no mostraba coordenadas ni actualizaba zoom/escala al estar activa la comparación · consola: sin errores; el host no recibía movimiento de vista ni puntero porque la interacción ocurría en el iframe · corregido (este commit; la vista principal sincroniza centro/resolución/rotación con el mapa host y reenvía pointermove al host para que mapInfo actualice coordenadas/zoom/escala)
+- [ ] Pensar cómo tienen que comportarse las extensioens cuando se está en modo comparación.
 
 #### controlClampToGroundLayers — [muestra](./_comun/showcase.html?ext=controlClampToGroundLayers) · [constelaciones](../mapas/constelaciones/index.html)
 
