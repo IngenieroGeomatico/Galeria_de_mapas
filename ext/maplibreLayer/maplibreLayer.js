@@ -121,9 +121,11 @@
  * DRAPE SOBRE EL MDT
  *
  * El overlay plano no conoce el relieve: se pinta también sobre el cielo y las
- * lomas no lo tapan. Por eso, cuando la escena lo permite, se monta además un
- * `PostProcessStage` que pinta el canvas de MapLibre **sobre el terreno visible**
- * (ver `crearDrape_` y `SHADER_DRAPE`). Para cada píxel:
+ * lomas no lo tapan. Por eso, cuando la escena lo permite, se añade a la escena
+ * un comando de pantalla completa propio (quad) en el pase
+ * `TERRAIN_CLASSIFICATION` que pinta el canvas de MapLibre **sobre el terreno
+ * visible** y antes de las entidades y capas superpuestas (ver `crearDrape_` y
+ * `SHADER_DRAPE`). Para cada píxel:
  *
  *   1. Lee la profundidad del globo y reconstruye la posición del terreno en el
  *      marco de la escena (ECEF en 3D; en los modos planos, ver más abajo).
@@ -198,11 +200,11 @@
  * a una textura de Cesium por frame: 0,29 ms de media a 1280x649.
  *
  * Se apaga con `vendorOptions.mapLibreOptions.drape: false` o cuando la escena no
- * lo permite (WebGL1 sin `depthTexture`, sin `PostProcessStage`...); en ese caso
- * se queda el overlay plano de siempre. También se apaga en caliente cuando la
- * vista no es representable en 2D (`drapeUtilizable_`): zoom por encima del
- * `maxZoom` de MapLibre (a pie de calle el canvas se queda corto) o inclinación
- * de MapLibre por encima de `MAX_INCLINACION_DRAPE` (casi horizonte, donde la
+ * lo permite (WebGL1 sin `depthTexture`, sin `createViewportQuadCommand`...); en
+ * ese caso se queda el overlay plano de siempre. También se apaga en caliente
+ * cuando la vista no es representable en 2D (`drapeUtilizable_`): zoom por
+ * encima del `maxZoom` de MapLibre (a pie de calle el canvas se queda corto) o
+ * inclinación de MapLibre por encima de `MAX_INCLINACION_DRAPE` (casi horizonte, donde la
  * proyección 2D estira el contenido). Mientras no hay profundidad de globo real
  * el div sigue visible, así que el cambio de una representación a otra no deja
  * hueco.
@@ -231,8 +233,8 @@
  *
  * Queda el overlay plano como reserva (`vistaDesdeCamaraPlana_` +
  * `aplicarTransformacionPlana_`), para cuando el drape no está disponible
- * (WebGL1 sin `depthTexture`, stage que no se pudo montar, zoom por encima del
- * máximo de MapLibre o una proyección que no es plate carrée). Ahí sí hay que
+ * (WebGL1 sin `depthTexture`, comando del drape que no se pudo montar, zoom por
+ * encima del máximo de MapLibre o una proyección que no es plate carrée). Ahí sí hay que
  * compensar que MapLibre pinta Mercator y el plano es una plate carrée: el
  * lienzo se recoloca con una homografía por frame, y como la homografía lleva la
  * pantalla a un cuadrilátero del lienzo, el contenedor se agranda un 30 %
@@ -372,7 +374,9 @@
    * ------------------------------------------------------------------ */
 
   const SHADER_DRAPE = [
-    'uniform sampler2D colorTexture;',
+    // No se lee `colorTexture`: el drape se dibuja como un comando propio en el
+    // pase TERRAIN_CLASSIFICATION (después del globo y antes de las entidades y
+    // capas superpuestas) y se mezcla con el color ya pintado por blending.
     'uniform sampler2D u_overlay;',
     'uniform sampler2D u_globeDepth;',
     'uniform mat4 u_mapMatrix;',
@@ -410,15 +414,12 @@
     'in vec2 v_textureCoordinates;',
     '',
     'void main() {',
-    '  vec4 color = texture(colorTexture, v_textureCoordinates);',
-    '',
     '  // 1. Punto de terreno bajo este píxel. La profundidad del globo solo existe',
     '  // donde hay terreno: el cielo y el fondo se dejan como estaban.',
     '  vec2 uvPantalla = gl_FragCoord.xy / czm_viewport.zw;',
     '  float profundidad = czm_unpackDepth(texture(u_globeDepth, uvPantalla));',
     '  if (profundidad <= 0.0 || profundidad >= 1.0) {',
-    '    out_FragColor = color;',
-    '    return;',
+    '    discard;',
     '  }',
     '  vec4 ojo = czm_windowToEyeCoordinates(gl_FragCoord.xy, profundidad);',
     '  // Vector cámara -> terreno: los ejes del ojo son unitarios y el vector es',
@@ -471,21 +472,23 @@
     '    clip = u_mapMatrix * vec4(mercRel, 0.0, 0.0) + u_clipCentro;',
     '  }',
     '  if (clip.w <= 0.0) {',
-    '    out_FragColor = color;',
-    '    return;',
+    '    discard;',
     '  }',
     // Medido: Cesium sube el canvas SIN voltear la Y (el texel v=0 es la fila
     // inferior del canvas), así que esta UV es ya la de la textura y no se toca.
     '  vec2 uv = clip.xy / clip.w * 0.5 + 0.5;',
     '  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {',
-    '    out_FragColor = color;',
-    '    return;',
+    '    discard;',
     '  }',
     '',
-    '  // El canvas de MapLibre llega con el alfa premultiplicado.',
+    '  // Medido: el canvas de MapLibre tiene el alfa premultiplicado, pero al',
+    '  // subirlo a la textura con UNPACK_PREMULTIPLY_ALPHA_WEBGL=false el',
+    '  // navegador lo entrega sin premultiplicar, así que se premultiplica aquí.',
     '  vec4 capa = texture(u_overlay, uv);',
     '  float alfa = capa.a * u_opacity;',
-    '  out_FragColor = vec4(capa.rgb * alfa + color.rgb * (1.0 - alfa), color.a);',
+    '  // Salida premultiplicada: el blending ONE / ONE_MINUS_SRC_ALPHA la compone',
+    '  // sobre el globo sin tocar las entidades, que se pintan en pases posteriores.',
+    '  out_FragColor = vec4(capa.rgb * alfa, alfa);',
     '}'
   ].join('\n');
 
@@ -643,9 +646,9 @@
           this.actualizarDrape_();
         });
 
-        // El stage se añade FUERA del render: medido, añadirlo en `preRender`
-        // deja el frame a medio montar y revienta en `_setUniforms` (el sampler
-        // automático del globo todavía no está enlazado).
+        // La primitiva del drape se añade FUERA del render: medido, añadir el
+        // comando en `preRender` deja el frame a medio montar y revienta en
+        // `_setUniforms` (el sampler automático del globo todavía no está enlazado).
         this.programarDrape_();
 
         this.setOpacity(this.opacity_);
@@ -819,7 +822,7 @@
         // igual: no hay globo que cortar y el plano va en la proyección de la
         // escena. La vista en perspectiva es la misma para el drape y para el div
         // (`vistaDesdeCamaraPlana_`); lo único que cambia es quién pinta el
-        // lienzo (el stage o el div) y que con drape no se recoloca con la
+        // lienzo (el drape o el div) y que con drape no se recoloca con la
         // homografía.
         const vista = plana
           ? this.vistaDesdeCamaraPlana_(viewer, ancho, alto)
@@ -1109,12 +1112,20 @@
       }
 
       /**
-       * Monta el drape: una textura con el canvas de MapLibre y un
-       * `PostProcessStage` que la pinta sobre el terreno visible.
+       * Monta el drape: una textura con el canvas de MapLibre y un comando
+       * propio de Cesium (quad de pantalla completa) que la pinta sobre el
+       * terreno visible.
+       *
+       * El comando va en el pase `TERRAIN_CLASSIFICATION`: después del globo
+       * (y de la copia de profundidad que usa el shader) y antes de las capas
+       * de teselas y de las entidades (pases OPAQUE/TRANSLUCENT). Así el
+       * blending compone la base sobre el globo y las capas superpuestas se
+       * dibujan encima; un `PostProcessStage` se aplicaría al final del frame y
+       * repintaría también los píxeles de las entidades.
        *
        * Se hace en el primer frame con tamaño, no al crear el mapa. Si la escena
-       * no lo permite (WebGL1 sin `depthTexture`, sin `PostProcessStage`, sin
-       * `Matrix4`...) se marca el error y se queda el overlay plano de siempre.
+       * no lo permite (WebGL1 sin `depthTexture`, sin `createViewportQuadCommand`,
+       * sin `Matrix4`...) se marca el error y se queda el overlay plano de siempre.
        *
        * @returns {boolean} `true` si el drape queda montado.
        */
@@ -1124,8 +1135,10 @@
 
         const Cesium = window.Cesium;
         const escena = this.viewer_ && this.viewer_.scene;
-        if (!Cesium || !Cesium.PostProcessStage || !Cesium.Texture || !Cesium.Matrix4
-          || !escena || !escena.postProcessStages || !escena.context
+        if (!Cesium || !Cesium.Texture || !Cesium.Matrix4
+          || !Cesium.RenderState || !Cesium.BlendFunction || !Cesium.BlendEquation
+          || !escena || !escena.primitives || !escena.context
+          || typeof escena.context.createViewportQuadCommand !== 'function'
           || !escena.context.depthTexture || !this.mapLibre_) {
           this.drapeError_ = true;
           return false;
@@ -1163,45 +1176,74 @@
             radProy: 6378137
           };
           const capa = this;
-          const stage = escena.postProcessStages.add(new Cesium.PostProcessStage({
-            name: 'maplibreDrape',
-            fragmentShader: SHADER_DRAPE,
-            uniforms: {
-              u_overlay: () => (capa.drape_ && capa.drape_.textura) || nula,
-              // La copia de profundidad del globo no existe en los primeros
-              // frames: se devuelve la textura nula y el shader no pinta.
-              u_globeDepth: () => {
-                const profundidad = escena.context.uniformState.globeDepthTexture;
-                if (profundidad) capa.drapeListo_ = true;
-                return profundidad || nula;
-              },
-
-
-
-              u_mapMatrix: () => matriz,
-              u_opacity: () => capa.opacidad_(),
-              u_derecha: () => ref.derecha,
-              u_arriba: () => ref.arriba,
-              u_atras: () => ref.atras,
-              u_desdeOrigen: () => ref.desdeOrigen,
-              u_este: () => ref.este,
-              u_norte: () => ref.norte,
-              u_escala: () => ref.escala,
-              u_clipCentro: () => ref.clipCentro,
-              u_origen: () => ref.origen,
-              u_mercCentroX: () => ref.mercCentroX,
-              u_global: () => ref.global,
-              u_plano: () => ref.plano,
-              u_radProy: () => ref.radProy
+          const uniforms = {
+            u_overlay: () => (capa.drape_ && capa.drape_.textura) || nula,
+            // La copia de profundidad del globo no existe en los primeros
+            // frames: se devuelve la textura nula y el shader no pinta.
+            u_globeDepth: () => {
+              const profundidad = escena.context.uniformState.globeDepthTexture;
+              if (profundidad) capa.drapeListo_ = true;
+              return profundidad || nula;
+            },
+            u_mapMatrix: () => matriz,
+            u_opacity: () => capa.opacidad_(),
+            u_derecha: () => ref.derecha,
+            u_arriba: () => ref.arriba,
+            u_atras: () => ref.atras,
+            u_desdeOrigen: () => ref.desdeOrigen,
+            u_este: () => ref.este,
+            u_norte: () => ref.norte,
+            u_escala: () => ref.escala,
+            u_clipCentro: () => ref.clipCentro,
+            u_origen: () => ref.origen,
+            u_mercCentroX: () => ref.mercCentroX,
+            u_global: () => ref.global,
+            u_plano: () => ref.plano,
+            u_radProy: () => ref.radProy
+          };
+          // La salida del shader va premultiplicada (ONE / ONE_MINUS_SRC_ALPHA)
+          // y el canal alfa se deja como estaba en el framebuffer.
+          const renderState = Cesium.RenderState.fromCache({
+            depthTest: { enabled: false },
+            depthMask: false,
+            cull: { enabled: false },
+            blending: {
+              enabled: true,
+              equationRgb: Cesium.BlendEquation.FUNC_ADD,
+              equationAlpha: Cesium.BlendEquation.FUNC_ADD,
+              functionSourceRgb: Cesium.BlendFunction.ONE,
+              functionDestinationRgb: Cesium.BlendFunction.ONE_MINUS_SRC_ALPHA,
+              functionSourceAlpha: Cesium.BlendFunction.ZERO,
+              functionDestinationAlpha: Cesium.BlendFunction.ONE
             }
-          }));
+          });
+          const comando = escena.context.createViewportQuadCommand(SHADER_DRAPE, {
+            renderState: renderState,
+            uniformMap: uniforms,
+            pass: (Cesium.Pass && Cesium.Pass.TERRAIN_CLASSIFICATION) || 3
+          });
+          // Primitiva mínima: Cesium la actualiza antes de montar los pases del
+          // frame y el comando cae en el pase indicado. Solo se añade en el
+          // render (no en picking, para no ensuciar la selección).
+          const primitiva = {
+            show: true,
+            activa: true,
+            update: (frameState) => {
+              if (!primitiva.activa || !frameState || !frameState.passes) return;
+              if (!frameState.passes.render || frameState.passes.pick || frameState.passes.pickVoxel) return;
+              frameState.commandList.push(comando);
+            },
+            isDestroyed: () => false,
+            destroy: () => { primitiva.activa = false; }
+          };
+          escena.primitives.add(primitiva);
 
           this.drape_ = {
             textura: textura,
             nula: nula,
             matriz: matriz,
             ref: ref,
-            stage: stage,
+            primitiva: primitiva,
             ancho: ancho,
             alto: alto,
             // ¿Se ha subido el canvas a la textura alguna vez? Hasta entonces el
@@ -1280,7 +1322,7 @@
       }
 
       /**
-       * Quita el stage y la textura del drape y devuelve el div a la vista.
+       * Quita la primitiva y la textura del drape y devuelve el div a la vista.
        */
       destruirDrape_() {
         const drape = this.drape_;
@@ -1288,8 +1330,10 @@
         this.drapeListo_ = false;
         if (drape) {
           try {
-            if (drape.stage && this.viewer_ && this.viewer_.scene) {
-              this.viewer_.scene.postProcessStages.remove(drape.stage);
+            if (drape.primitiva) drape.primitiva.activa = false;
+            if (drape.primitiva && this.viewer_ && this.viewer_.scene
+              && this.viewer_.scene.primitives) {
+              this.viewer_.scene.primitives.remove(drape.primitiva);
             }
           } catch (e) { /* defensivo */ }
           try {
@@ -1343,11 +1387,11 @@
         // renuncia a él si la escena no es una plate carrée (`usaDrape_`), y
         // entonces manda el overlay plano.
         const utilizable = this.usaDrape_();
-        drape.stage.enabled = this.visibility !== false && utilizable;
+        drape.primitiva.activa = this.visibility !== false && utilizable;
         if (!utilizable && this.overlay_ && this.overlay_.style.visibility === 'hidden') {
           this.overlay_.style.visibility = '';
         }
-        if (!drape.stage.enabled) return;
+        if (!drape.primitiva.activa) return;
 
         // El div se oculta solo cuando el drape ya ha pintado con profundidad
         // real y con el canvas subido al menos una vez; antes no hay copia de
@@ -1399,7 +1443,7 @@
             drape.fallos = (drape.fallos || 0) + 1;
             if (drape.fallos >= 30) {
               this.drapeError_ = true;
-              drape.stage.enabled = false;
+              drape.primitiva.activa = false;
               const capa = this;
               setTimeout(() => {
                 if (capa.drape_) capa.destruirDrape_();
@@ -1587,9 +1631,14 @@
        */
       usaDrape_() {
         const drape = this.drape_;
-        if (!drape || !drape.stage) return false;
+        if (!drape || !drape.primitiva) return false;
+        const escena = this.viewer_ && this.viewer_.scene;
+        // Con el globo translúcido Cesium ejecuta el pase TERRAIN_CLASSIFICATION
+        // en un framebuffer de clasificación; el quad del drape iría ahí y no
+        // compondría sobre el globo. En ese caso se usa el overlay plano.
+        if (escena && escena.globe && escena.globe.translucency
+          && escena.globe.translucency.enabled) return false;
         if (this.vistaPlana_(this.viewer_)) {
-          const escena = this.viewer_ && this.viewer_.scene;
           if (!this.marcoPlano_(escena)) return false;
         }
         return this.drapeUtilizable_();
@@ -2161,10 +2210,10 @@
         this.visibility = visible;
         if (this.overlay_) this.overlay_.style.display = visible ? 'block' : 'none';
         // Con drape, el div está oculto con `visibility` (para no pintar dos
-        // veces) y quien manda es el stage; también en los modos planos, donde
+        // veces) y quien manda es la primitiva; también en los modos planos, donde
         // el drape cae sobre el terreno igual que en 3D (ver `usaDrape_`).
-        if (this.drape_ && this.drape_.stage) {
-          this.drape_.stage.enabled = visible !== false && this.usaDrape_();
+        if (this.drape_ && this.drape_.primitiva) {
+          this.drape_.primitiva.activa = visible !== false && this.usaDrape_();
         }
         // Al volver a mostrarla hay que ponerse al día: mientras estaba oculta
         // no se ha llamado a `jumpTo`.

@@ -228,7 +228,10 @@ function crearEstiloSVG(impl) {
   if (impl === 'cesium') {
     opciones.extrudedHeight = 50;
     opciones.perPositionHeight = false;
-    opciones.heightReference = IDEE.style.heightReference.RELATIVE_TO_GROUND;
+    // La API de Cesium no convierte `height` en el estilo, así que
+    // `heightReference` sin altura se ignora (Cesium avisa y lo deja en 0,
+    // bajo el terreno). La altura relativa se pide con `extrudedHeightReference`.
+    opciones.extrudedHeightReference = IDEE.style.heightReference.RELATIVE_TO_GROUND;
   }
 
   return new IDEE.style.Polygon(opciones);
@@ -267,15 +270,46 @@ function cargarSVGenMapa() {
   if (intervaloEstiloSVG) {
     clearInterval(intervaloEstiloSVG);
   }
-  intervaloEstiloSVG = setInterval(function () {
-    try {
-      capaGeojson.setStyle(estilo, true);
-    } catch (e) {
-      // Si la capa ya no existe tras un swap, se detiene el intervalo.
-      clearInterval(intervaloEstiloSVG);
-      intervaloEstiloSVG = null;
-    }
-  }, 1000);
+  if (impl === 'cesium') {
+    // En Cesium no se reaplica el estilo completo cada segundo: con
+    // `extrudedHeightReference` eso reconstruye la geometría apoyada en el
+    // terreno y la capa desaparecía mientras duraba cada reconstrucción (en
+    // particular con el drape de la base MapLibre). Se actualiza solo el color
+    // del material de las entidades, que no toca la geometría.
+    intervaloEstiloSVG = setInterval(function () {
+      try {
+        const capa = capaGeojson.getImpl();
+        const ds = capa && capa.cesiumLayer;
+        const entidades = ds && ds.entities && ds.entities.values;
+        const Cesium = window.Cesium;
+        if (!entidades || !Cesium || !Cesium.Color || !Cesium.ConstantProperty) {
+          throw new Error('Capa o entidades de Cesium no disponibles');
+        }
+        entidades.forEach(function (entidad) {
+          const poligono = entidad && entidad.polygon;
+          if (!poligono || !poligono.material || !poligono.material.color) return;
+          const color = Cesium.Color.fromCssColorString(
+            'rgba(' + rndInt0_255() + ',' + rndInt0_255() + ',' + rndInt0_255() + ',0.8)'
+          );
+          poligono.material.color = new Cesium.ConstantProperty(color);
+        });
+      } catch (e) {
+        // Si la capa ya no existe tras un swap, se detiene el intervalo.
+        clearInterval(intervaloEstiloSVG);
+        intervaloEstiloSVG = null;
+      }
+    }, 1000);
+  } else {
+    intervaloEstiloSVG = setInterval(function () {
+      try {
+        capaGeojson.setStyle(estilo, true);
+      } catch (e) {
+        // Si la capa ya no existe tras un swap, se detiene el intervalo.
+        clearInterval(intervaloEstiloSVG);
+        intervaloEstiloSVG = null;
+      }
+    }, 1000);
+  }
 }
 
 /**

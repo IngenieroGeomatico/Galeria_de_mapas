@@ -175,7 +175,7 @@ sección de esa extensión del apartado 6.
 - [ ] **imageLayer** — [muestra](./_comun/showcase.html?ext=imageLayer) · [imagen](../mapas/tiposDeCapas/capas/imagen/index.html) · fecha: ____
 - [ ] **joinLayer** — [muestra](./_comun/showcase.html?ext=joinLayer) · sin visor propio · fecha: ____
 - [ ] **layergroup_cesium** — [muestra](./_comun/showcase.html?ext=layergroup_cesium) · [layergroup](../mapas/tiposDeCapas/capas/layergroup/index.html) · fecha: ____
-- [ ] **maplibreLayer** — [muestra](./_comun/showcase.html?ext=maplibreLayer) · [maplibre](../mapas/tiposDeCapas/capas/maplibre/index.html) · fecha: ____
+- [x] **maplibreLayer** — [muestra](./_comun/showcase.html?ext=maplibreLayer) · [maplibre](../mapas/tiposDeCapas/capas/maplibre/index.html) · fecha: 2026-12-22
 - [ ] **mbtilesLayer** — [muestra](./_comun/showcase.html?ext=mbtilesLayer) · [mbtiles](../mapas/tiposDeCapas/capas/mbtiles/index.html) · fecha: ____
 - [ ] **pmtilesLayer** — [muestra](./_comun/showcase.html?ext=pmtilesLayer) · [pmtiles](../mapas/tiposDeCapas/capas/pmtiles/index.html) · fecha: ____
 
@@ -302,17 +302,8 @@ que quede constancia de lo que ya se probó.
 
 #### maplibreLayer — [muestra](./_comun/showcase.html?ext=maplibreLayer) · [maplibre](../mapas/tiposDeCapas/capas/maplibre/index.html)
 
-- [ ] yo lo estoy probando en: http://127.0.0.1:5500/mapas/a%C3%B1oNuevo/2027/?impl=3d
-+32 commands, 1 edit, 39 thoughts, 11 tools
-Sí, lo confirmé.
-Causa (en ext/maplibreLayer/maplibreLayer.js, integración MapLibre→Cesium 3D):
-- La base MapLibre en 3D se dibuja con un drape implementado como PostProcessStage de pantalla completa (SHADER_DRAPE / crearDrape_). Ese stage reconstruye el terreno por profundidad y pinta la textura de MapLibre sobre el frame final.
-- El SVG “Feliz 2027” es una capa GeoJSON superpuesta renderizada como entidades de Cesium dentro de la escena.
-- Como el post-proceso se aplica al frame completo, repinta también los píxeles donde ya estaban las entidades: la base queda visualmente por encima de la capa superpuesta. (Lo reproduje en tu URL http://127.0.0.1:5500/mapas/a%C3%B1oNuevo/2027/?impl=3d: base __base_CARTOBASE_CALLEJERO activa, drape listo/activo, y la capa Feliz 2027 presente).
-- El fallback DOM (.m-maplibre-cesium, z-index:2 sobre el canvas) tiene el mismo efecto cuando el drape no está utilizable.
-Qué probé: intenté hacer que el shader no pintara donde hay una entidad delante del globo (comparando profundidad de escena vs. profundidad de globo). En esta build de Cesium la textura de profundidad de escena no queda expuesta por la vía que usé (uniformState.depthTexture no disponible; el depthTexture automático del stage no me compiló bien aquí), así que revertí el cambio para no romper el drape. Dejé ext/maplibreLayer/maplibreLayer.js limpio (vuelve a su estado anterior) y node --check OK.
-Estado real: es una limitación/bug del drape de maplibreLayer (afecta a cualquier capa superpuesta en 3D cuando la base es MapLibre drapeada), no del SVG. Arreglarlo bien pasa por obtener la profundidad de escena compatible con esta versión de Cesium en ese post-proceso (o cambiar la estrategia de renderizado de la base). No lo fuerzo más para no dejar roto el plugin compartido.
-Workaround inmediato para 2027: en 3D usa la base “Callejero” (TMS IGN) / “Imagen” desde el selector de base (esas sí quedan debajo del SVG). En 2D el MapLibre funciona bien. Si quieres, puedo implementar un workaround acotado en 2027 (p. ej. desactivar drape/forzar otra base al pasar a 3D) o meterme a fondo en maplibreLayer para resolver el depth de escena en esta versión de Cesium.
+- [x] 2026-12-22 · muestra maplibreLayer, visualizador maplibre y visualizador 2027 en 2D y 3D (`?impl=3d|cesium`) · La base MapLibre drapeada en 3D tapaba las capas superpuestas, como el SVG «Feliz 2027» · consola: sin errores; el drape era un `PostProcessStage` de pantalla completa que se aplicaba al final del frame y repintaba los píxeles donde ya estaban las entidades (además, en 2027 el estilo usaba `heightReference` sin altura, que Cesium deja en 0 bajo el terreno, y reaplicaba `setStyle` cada segundo) · corregido (este commit; el drape pasa a un comando de pantalla completa propio creado con `createViewportQuadCommand` y expuesto por una primitiva de la escena en el pase `TERRAIN_CLASSIFICATION`, con blending premultiplicado `ONE`/`ONE_MINUS_SRC_ALPHA`, de modo que se dibuja después del globo y antes de las capas de teselas y entidades; se mantiene el overlay plano como respaldo, también con el globo translúcido; en 2027 se usa `extrudedHeightReference: RELATIVE_TO_GROUND` y el refresco de color actualiza solo el material de las entidades)
+
 #### mbtilesLayer — [muestra](./_comun/showcase.html?ext=mbtilesLayer) · [mbtiles](../mapas/tiposDeCapas/capas/mbtiles/index.html)
 
 - Sin errores registrados.
