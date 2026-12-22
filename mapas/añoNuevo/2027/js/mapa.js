@@ -332,13 +332,14 @@ function mapa() {
   const opcionesMapa = es3D ? {
     container: 'mapa',
     maxZoom: 19,
-    center: { x: -3.629033974609562, y: 40.43021052548765 },
+    center: { x: -3.6948878589808762, y: 40.39131697981466 },
     zoom: '2000*m',
   } : {
     container: 'mapa',
-    viewExtent: [-405800.2034844995, 4927827.20105894, -402226.7819836404, 4929587.855610927],
+    // Extensión centrada en el BBOX del SVG (mismo tamaño de vista que antes).
+    viewExtent: [-413099.7457504296, 4922091.082724007, -409526.3242495705, 4923851.737275993],
     maxZoom: 18,
-    center: { x: -403965.9268097952, y: 4928708.155611674 },
+    center: { x: -411313.035, y: 4922971.41 },
     zoom: 15,
   };
 
