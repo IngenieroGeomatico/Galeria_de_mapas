@@ -294,7 +294,61 @@ function cargarSVGenMapa() {
     clearInterval(intervaloEstiloSVG);
     intervaloEstiloSVG = null;
   }
-  if (impl !== 'cesium') {
+  if (impl === 'cesium') {
+    // En Cesium se anima el color cambiando el atributo de color de la
+    // instancia en el primitivo ya creado (no la propiedad de la entidad), para
+    // no forzar reconstrucción de geometría (batches) ni parpadeo.
+    intervaloEstiloSVG = setInterval(function () {
+      try {
+        const Cesium = window.Cesium;
+        const implCapa = typeof capaGeojson.getImpl === 'function' ? capaGeojson.getImpl() : null;
+        const ds = implCapa && implCapa.cesiumLayer;
+        const entidades = ds && ds.entities && ds.entities.values;
+        if (!entidades || !Cesium || !Cesium.Color || !Cesium.ColorGeometryInstanceAttribute) {
+          return;
+        }
+        const colorCss = 'rgba(' + rndInt0_255() + ',' + rndInt0_255() + ',' + rndInt0_255() + ',0.8)';
+        const color = Cesium.Color.fromCssColorString(colorCss);
+        // Recoge primitivos con atributos de instancia (batches de geometría).
+        const prims = [];
+        const recoger = function (o, d) {
+          if (!o || typeof o !== 'object' || d > 6) return;
+          if (typeof o.getGeometryInstanceAttributes === 'function' && o.geometryInstances) {
+            prims.push(o);
+          }
+          const hijos = o._primitives;
+          if (Array.isArray(hijos)) {
+            for (let k = 0; k < hijos.length; k++) recoger(hijos[k], d + 1);
+          }
+        };
+        if (ds._primitives) recoger(ds._primitives, 0);
+        if (ds._groundPrimitives) recoger(ds._groundPrimitives, 0);
+        if (!prims.length) return;
+        let cambiado = false;
+        for (let i = 0; i < entidades.length; i++) {
+          const ent = entidades[i];
+          for (let j = 0; j < prims.length; j++) {
+            try {
+              const attrs = prims[j].getGeometryInstanceAttributes(ent);
+              if (attrs && attrs.color) {
+                attrs.color = Cesium.ColorGeometryInstanceAttribute.toValue(color, attrs.color);
+                cambiado = true;
+                break;
+              }
+            } catch (e) { /* entidad sin instancia en este primitivo */ }
+          }
+        }
+        if (cambiado) {
+          const escena = mapajs && mapajs.getMapImpl && mapajs.getMapImpl().scene;
+          if (escena && typeof escena.requestRender === 'function') escena.requestRender();
+        }
+      } catch (e) {
+        // Si la capa ya no existe tras un swap, se detiene el intervalo.
+        clearInterval(intervaloEstiloSVG);
+        intervaloEstiloSVG = null;
+      }
+    }, 1000);
+  } else {
     intervaloEstiloSVG = setInterval(function () {
       try {
         capaGeojson.setStyle(estilo, true);
@@ -305,9 +359,6 @@ function cargarSVGenMapa() {
       }
     }, 1000);
   }
-  // En Cesium no se anima el color: mutar material/propiedades de entidad
-  // obliga a Cesium a reconstruir la geometría (batches) y la capa parpadea o
-  // desaparece. El color aleatorio inicial del estilo es suficiente.
 }
 
 /**
@@ -350,17 +401,36 @@ function mapa() {
 
   const es3D = checkImpl() === 'cesium';
 
+  // Centro del SVG (BBOX_3857) para arrancar centrado en la zona del dibujo.
+  const centroSVG3857 = [(BBOX_3857[0] + BBOX_3857[2]) / 2, (BBOX_3857[1] + BBOX_3857[3]) / 2];
+  const centroSVG4326 = (window.IDEE && IDEE.utils && typeof IDEE.utils.reproject === 'function')
+    ? IDEE.utils.reproject(centroSVG3857, 'EPSG:3857', 'EPSG:4326')
+    : (function () {
+      const x = centroSVG3857[0];
+      const y = centroSVG3857[1];
+      return [x / 20037508.34 * 180, (Math.atan(Math.exp(y / 20037508.34 * Math.PI)) * 360 / Math.PI) - 90];
+    }());
+
+  // Extensión inicial 2D del mismo tamaño que antes, centrada en el SVG.
+  const anchoVista = 3014.485302996589;
+  const altoVista = 1975.4194497452118;
+  const viewExtent = [
+    centroSVG3857[0] - anchoVista / 2,
+    centroSVG3857[1] - altoVista / 2,
+    centroSVG3857[0] + anchoVista / 2,
+    centroSVG3857[1] + altoVista / 2,
+  ];
+
   const opcionesMapa = es3D ? {
     container: 'mapa',
     maxZoom: 19,
-    center: { x: -3.6918775072608874, y: 40.39019576830931 },
+    center: { x: centroSVG4326[0], y: centroSVG4326[1] },
     zoom: '2000*m',
   } : {
     container: 'mapa',
-    // Extensión centrada en el BBOX del SVG (mismo tamaño de vista que antes).
-    viewExtent: [ -412402.93325428525, 4921668.088603624, -409388.44795128866, 4923643.508053369 ],
+    viewExtent: viewExtent,
     maxZoom: 18,
-    center: { x: -410895.69060278696, y: 4922655.7983284965 },
+    center: { x: centroSVG3857[0], y: centroSVG3857[1] },
     zoom: 16,
   };
 
