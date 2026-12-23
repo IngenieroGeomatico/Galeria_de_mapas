@@ -277,3 +277,12 @@ definición serializable del plugin (tipo + parámetros) o el string API-IDEE.
 - El visualizador debe exponer en `window` lo que necesiten las vistas heredadas del mapa vivo
   (las capas las serializa el propio plugin con `constructorParameters`).
 - Validación de sintaxis tras editar: `node --check ext/comparacionVistas/comparacionVistas.js`.
+
+## Compatibilidad de plugins/supraplugins (transversal)
+
+Los plugins pueden declarar `compatibilidadComparador`:
+- `host` (defecto): la UI del plugin permanece en el host durante la comparacion.
+- `vista`: herramienta pensada para actuar sobre una vista concreta; su UI de host se oculta mientras la comparacion esta activa.
+- `ocultar`: no tiene sentido durante la comparacion; su UI de host se oculta mientras la comparacion esta activa.
+
+El comparador aplica esta taxonomia de forma generica recorriendo `map.getPlugins()` (sin hardcode por nombre). Los plugins base (`miPlugin_base`) y la plantilla incluyen la propiedad por defecto (`host`); `miPlugin_comparacionVistas` usa `ocultar` por defecto para evitar comparadores anidados.

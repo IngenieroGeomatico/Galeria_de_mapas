@@ -2308,6 +2308,9 @@
     constructor(options = {}) {
       this.name = "miPlugin_comparacionVistas";
       this.options = options || {};
+      // Comportamiento ante comparacionVistas (transversal). Un comparador anidado
+      // no tiene sentido dentro de otro comparador: por defecto 'ocultar'.
+      this.compatibilidadComparador = this.options.compatibilidadComparador || 'ocultar';
       this.id = this.options.id || ("comparacionVistas-" + nextUid());
       this.initLon = (typeof this.options.lon === "number") ? this.options.lon : -3.70;
       this.initLat = (typeof this.options.lat === "number") ? this.options.lat : 40.42;
@@ -2840,6 +2843,7 @@
       } else {
         this._aplicarVisibilidadControlesHost(true);
         this._ajustarZIndexEscenario(false);
+        this._aplicarCompatibilidadPluginsHost(false);
       }
       // El mapa de debajo lleva toda la vida con su tamaño, pero se le avisa
       // por si el navegador lo había recortado al estar tapado.
@@ -2855,6 +2859,8 @@
       this._aplicarVisibilidadControlesHost(mostrar);
       // Cuando los controles están visibles, el escenario no debe taparlos.
       this._ajustarZIndexEscenario(mostrar);
+      // Compatibilidad transversal por plugin/supraplugin.
+      this._aplicarCompatibilidadPluginsHost(true);
       return this;
     }
 
@@ -2872,10 +2878,76 @@
       return this;
     }
 
+    _elementoPanelDePlugin(plugin) {
+      if (!plugin) return null;
+      var candidates = [plugin._panel, plugin.panel, plugin.panel_, plugin._panel_];
+      for (var i = 0; i < candidates.length; i++) {
+        var pan = candidates[i];
+        if (!pan) continue;
+        try { if (pan._element) return pan._element; } catch (e) {}
+        try { if (typeof pan.getElement === 'function') { var el = pan.getElement(); if (el) return el; } } catch (e) {}
+        try {
+          if (typeof pan.getButtonPanel === 'function') {
+            var btn = pan.getButtonPanel();
+            if (btn && btn.parentElement) return btn.parentElement;
+          }
+        } catch (e) {}
+      }
+      try {
+        var name = String(plugin.name || '').replace(/^miPlugin_/i, '');
+        if (name && this._map && typeof this._map.getContainer === 'function') {
+          var cont = this._map.getContainer();
+          var root = cont && cont.closest ? (cont.closest('.m-api-idee-container') || cont) : cont;
+          if (root && root.querySelector) {
+            var el2 = root.querySelector('.m-panel.m-plugin-' + name + ', .m-panel[class*="' + name + '"]');
+            if (el2) return el2;
+          }
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    _setPluginHostVisible(plugin, visible) {
+      var el = this._elementoPanelDePlugin(plugin);
+      if (el && el.style) {
+        el.style.display = visible ? '' : 'none';
+        return true;
+      }
+      // Fallback: botones montados en barra supraplugin.
+      var tocado = false;
+      try {
+        if (plugin._supraBoton && plugin._supraBoton.style) {
+          plugin._supraBoton.style.display = visible ? '' : 'none';
+          tocado = true;
+        }
+        if (plugin._wrapSupraAjena && plugin._wrapSupraAjena.style) {
+          plugin._wrapSupraAjena.style.display = visible ? '' : 'none';
+          tocado = true;
+        }
+      } catch (e) {}
+      return tocado;
+    }
+
     /**
-     * Ajusta el z-index para que el escenario no tape los paneles del mapa
-     * cuando los controles deben seguir visibles.
+     * Aplica la taxonomía transversal de compatibilidad con el comparador.
+     * - host (defecto): la UI del plugin permanece en el host.
+     * - vista: la herramienta actúa sobre una vista concreta; se oculta su UI
+     *   host mientras la comparación está activa.
+     * - ocultar: no tiene sentido durante la comparación; se oculta su UI host.
      */
+    _aplicarCompatibilidadPluginsHost(activa) {
+      if (!this._map || typeof this._map.getPlugins !== 'function') return this;
+      var self = this;
+      var plugins = [];
+      try { plugins = this._map.getPlugins() || []; } catch (e) { plugins = []; }
+      plugins.forEach(function (p) {
+        if (!p || p === self) return;
+        var compat = (typeof p.compatibilidadComparador === 'string') ? p.compatibilidadComparador : 'host';
+        if (compat !== 'vista' && compat !== 'ocultar') return;
+        self._setPluginHostVisible(p, !activa);
+      });
+      return this;
+    }
     _ajustarZIndexEscenario(mostrarControles) {
       var cont = (this._map && typeof this._map.getContainer === 'function') ? this._map.getContainer() : null;
       if (!cont) return this;

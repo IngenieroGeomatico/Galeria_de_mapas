@@ -206,6 +206,11 @@
         ? Number(options.order)
         : null;
 
+      // Comportamiento ante comparacionVistas (transversal): 'host' (defecto,
+      // la UI vive en el host), 'vista' (la herramienta actua sobre una vista
+      // concreta) u 'ocultar' (no tiene sentido durante la comparacion).
+      this.compatibilidadComparador = options.compatibilidadComparador || 'host';
+
       // Colores de interfaz
       this.color1 = (options.color1 !== undefined) ? options.color1 : { active: '#ffffff', deactive: 'orangered' };
       this.color2 = (options.color2 !== undefined) ? options.color2 : { active: '#71A7D3', deactive: '#ffffff' };
