@@ -899,3 +899,22 @@
 .cmpv-sidenav__resizer::before{content:'';position:absolute;left:2px;top:50%;transform:translateY(-50%);width:3px;height:36px;border-radius:2px;background:rgba(0,0,0,.18);}
 .cmpv-sidenav__resizer:hover::before,.cmpv-sidenav__resizer.is-dragging::before{background:rgba(245,113,5,.8);}
 .cmpv-sidenav.is-resizing{transition:none !important;user-select:none;}
+
+/* Chip de foco: vista principal sobre la que actúan las extensiones del host. */
+.cmpv-focus-chip {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 30;
+  max-width: calc(100% - 24px);
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(0,0,0,0.68);
+  color: #fff;
+  font: 600 12px/1.3 'Muli', 'Segoe UI', system-ui, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+}

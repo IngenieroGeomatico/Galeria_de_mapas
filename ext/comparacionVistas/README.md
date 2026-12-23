@@ -77,7 +77,7 @@ A todos se les ha quitado el grosor propio (unos traían 1, otros 1,5 y otros 2)
 | `slots` | `Array<number\|string>` | sin definir | Qué vista ocupa cada slot inicial (por índice o por id). |
 | `sync` | `boolean` | `true` | Sincronizar el encuadre entre vistas (`options.sync !== false`). |
 | `syncMode` | `"extent"` \| `"center"` | `"extent"` | Estrategia de sincronización. Cualquier valor distinto de `"center"` usa `"extent"`. |
-| `showControls` | `boolean` | `true` | Mostrar controles/plugins de IDEE y el botón 2D/3D dentro de cada vista. |
+| `showControls` | `boolean \| "minimo"` | `true` | Controles dentro de cada vista: `true` = controles completos solo en la vista principal (compatibilidad), `false` = ninguno, `"minimo"` = en cada iframe se muestra etiqueta de vista + botón 2D/3D de la celda y solo los plugins declarados explícitamente en `views[].plugins` (se ocultan los controles/plugins de la API duplicados). La UI de extensiones del host sigue siendo la única y se mantiene visible sobre el comparador en todos los modos salvo `false`. |
 | `windowKind` | `"tab"` \| `"popup"` | `"tab"` | Cómo abrir la ventana sincronizada: pestaña reutilizable o ventana nueva. |
 | `mold` | `Object` \| `Array<Object>` | `[{}]` | Molde(s). Cada uno: `id`, `shape` (`circle`, `ellipse`, `rect`, `triangle`, `diamond`, `pentagon`, `hexagon`, `octagon`, `star`, `heart`, `duck`), `topId` (vista recortada), `cx`, `cy` (% del escenario), `radius` (% del lado menor), `angle` (grados), `followPointer`, `zoom` (aumentos de lupa). Por defecto `shape:"circle"`, `cx:50`, `cy:50`, `radius:25`, `angle:0`. |
 | `lon` | `number` | `-3.70` | Centro inicial (longitud). Retrocompatibilidad. |

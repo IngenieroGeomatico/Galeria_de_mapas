@@ -195,9 +195,15 @@
     var INIT_LAT = (typeof P.lat === "number") ? P.lat : parseFloat(P.lat);
     var INIT_ZOOM = (typeof P.zoom === "number") ? P.zoom : parseFloat(P.zoom);
     var INIT_EPSG = (typeof P.epsg === "string" && P.epsg) ? P.epsg : null;
+    var VISTA_NOMBRE = (typeof P.name === "string" && P.name) ? P.name : "";
     if (isNaN(INIT_LON)) INIT_LON = -3.70;
     if (isNaN(INIT_LAT)) INIT_LAT = 40.42;
     if (isNaN(INIT_ZOOM)) INIT_ZOOM = 12;
+
+    // Label visible de la vista (solo se muestra en el modo "minimo" de
+    // controles, ver applyControlsVisibility).
+    var ETIQUETA = document.getElementById("cmpv-vista-label");
+    if (ETIQUETA) ETIQUETA.textContent = VISTA_NOMBRE || "Vista";
 
     var BASE_HOST = "https://componentes.idee.es/api-idee";
     var SVGCarga = document.getElementById("cargaSVG");
@@ -860,7 +866,14 @@
 
     var _map = null;
     var _prog = 0;
+    // Modo de controles dentro del iframe: true (todos), false (ninguno) o
+    // "minimo" (label + botón 2D/3D + plugins declarados en views[].plugins).
     var _controlsVisible = true;
+    // Nombres de los plugins declarados explícitamente en la config de esta
+    // vista (views[].plugins): sus paneles son los únicos que siguen visibles
+    // en el modo "minimo".
+    var _declaredPluginNames = [];
+    var _panelObserver = null;
     var _configApplied = false;
     var _parentSynced = false; // el padre ya envió cmpv:setView con resolución
 
@@ -986,7 +999,8 @@
         var msg = buildViewMsg();
         if (msg) postToParent(msg);
       } else if (d.type === "cmpv:setControls") {
-        applyControlsVisibility(d.visible !== false);
+        if (typeof d.name === "string" && d.name && ETIQUETA) ETIQUETA.textContent = d.name;
+        applyControlsVisibility(d.visible);
       } else if (d.type === "cmpv:setConfig") {
         applyConfig(d.config, d.replace === true);
       } else if (d.type === "cmpv:setProjection") {
@@ -1219,6 +1233,36 @@
       }
     }
 
+    // Marca los paneles (.m-panel) que pertenecen a plugins declarados en
+    // views[].plugins. En modo "minimo" solo esos paneles siguen visibles; el
+    // resto (controles/plugins de la API duplicados del host) se ocultan por CSS.
+    function marcarPanelesDeclarados() {
+      if (!_declaredPluginNames.length) return;
+      var panels = document.querySelectorAll(".m-panel");
+      for (var i = 0; i < panels.length; i++) {
+        var p = panels[i];
+        if (p.classList && p.classList.contains("cmpv-plugin-declarado")) continue;
+        var etiqueta = ((typeof p.className === "string" ? p.className : "") + " " + (p.id || "")).toLowerCase();
+        for (var j = 0; j < _declaredPluginNames.length; j++) {
+          var sufijo = String(_declaredPluginNames[j] || "").replace(/^miPlugin_/i, "").toLowerCase();
+          if (sufijo && etiqueta.indexOf(sufijo) !== -1) {
+            p.classList.add("cmpv-plugin-declarado");
+            break;
+          }
+        }
+      }
+    }
+
+    // Algunos plugins crean su panel de forma asíncrona (tras COMPLETED, tras
+    // cargar datos...). Un observador vuelve a marcar los paneles nuevos.
+    function vigilarPanelesDeclarados() {
+      if (_panelObserver || typeof window.MutationObserver !== "function") return;
+      try {
+        _panelObserver = new window.MutationObserver(function () { marcarPanelesDeclarados(); });
+        _panelObserver.observe(document.body, { childList: true, subtree: true });
+      } catch (e) { _panelObserver = null; }
+    }
+
     // Reconstruye capas/plugins/controles serializados con el IDEE del iframe.
     // Controles y plugins solo se aplican una vez (no cambian con el anfitrión);
     // las capas se reconcilian en cada envío para reflejar el estado actual.
@@ -1235,11 +1279,24 @@
         try {
           (cfg.plugins || []).forEach(function (p) {
             if (!p || !p.name) return;
+            _declaredPluginNames.push(p.name);
+            var antes = [];
+            try { antes = Array.prototype.slice.call(document.querySelectorAll(".m-panel")); } catch (e) {}
             if (IDEE.plugin && IDEE.plugin[p.name]) {
               try { _map.addPlugin(new IDEE.plugin[p.name](p.params || {})); }
               catch (e) { console.warn("[vista] Plugin " + p.name + " no reconstruible:", e); }
             } else { console.warn("[vista] Plugin no disponible en este iframe:", p.name); }
+            // Lo que haya añadido el plugin se marca como declarado, aunque
+            // su nombre de clase no siga la convención g-herramienta_<name>.
+            try {
+              var despues = document.querySelectorAll(".m-panel");
+              for (var k = 0; k < despues.length; k++) {
+                if (antes.indexOf(despues[k]) === -1) despues[k].classList.add("cmpv-plugin-declarado");
+              }
+            } catch (e) {}
+            marcarPanelesDeclarados();
           });
+          vigilarPanelesDeclarados();
         } catch (e) { console.warn("[vista] Error añadiendo plugins:", e); }
       }
       if (exacto || primera) {
@@ -1250,12 +1307,17 @@
     }
 
     // Oculta/muestra el chrome del mapa (controles/plugins IDEE + botón 2D/3D).
+    // Acepta true (todo), false (nada) o "minimo" (label de la vista, botón
+    // 2D/3D y solo los plugins declarados en views[].plugins).
     function applyControlsVisibility(visible) {
-      _controlsVisible = (visible !== false);
+      var modo = (visible === false) ? false : ((visible === "minimo") ? "minimo" : true);
+      _controlsVisible = modo;
       var areas = document.querySelectorAll(".m-area");
-      for (var i = 0; i < areas.length; i++) areas[i].style.display = _controlsVisible ? "" : "none";
+      for (var i = 0; i < areas.length; i++) areas[i].style.display = (modo === false) ? "none" : "";
+      if (modo === "minimo") marcarPanelesDeclarados();
+      if (document.body) document.body.classList.toggle("cmpv-minimo", modo === "minimo");
       var camb = document.querySelector(".cmpv-cambimpl");
-      if (camb) camb.style.display = _controlsVisible ? "" : "none";
+      if (camb) camb.style.display = (modo === false) ? "none" : "";
     }
 
     // --- Arranque ---------------------------------------------------------
@@ -2197,7 +2259,10 @@
      * @param {Object} [options.swipe] Cortinilla: { layout:"1x1"|"2x1"|"1x2"|"2x2" }.
      * @param {Object} [options.layout] Espejo: { type:"grid", rows, cols } o { type:"custom", spec:[1,3,1] }.
      * @param {boolean} [options.sync=true] Sincronizar encuadre entre vistas.
-     * @param {boolean} [options.showControls=true] Mostrar controles/plugins de IDEE + botón 2D/3D.
+     * @param {boolean|string} [options.showControls=true] Controles en vistas:
+     *   `true` (compat, solo vista principal con controles completos), `false`
+     *   (ninguno) o `'minimo'` (etiqueta + botón 2D/3D en cada vista y solo los
+     *   plugins declarados en `views[].plugins`).
      * @param {("tab"|"popup")} [options.windowKind="tab"] Cómo abrir la ventana
      *   sincronizada: "tab" (pestaña reutilizable) o "popup" (ventana nueva).
      *
@@ -2299,7 +2364,8 @@
         ? this.options.mode : "single";
       this.sync = (this.options.sync !== false);
       this.syncMode = (this.options.syncMode === "center") ? "center" : "extent";
-      this.showControls = (this.options.showControls !== false);
+      this.showControls = (this.options.showControls === false) ? false
+        : (this.options.showControls === 'minimo' ? 'minimo' : true);
       this.activeViewId = null;
 
       // Cortinilla: divisor vertical siempre presente (izq|der). Opcionalmente,
@@ -2755,6 +2821,7 @@
       // deshacia (medido: las vistas se apilaban y media pantalla se
       // quedaba en blanco).
       if (this._workArea) this._workArea.classList.toggle("cmpv-stage--oculto", !v);
+      if (this._focusChip) this._focusChip.style.display = v ? "" : "none";
       // El panel de configuracion es de la barra: cerrado el comparador se
       // cierra tambien.
       if (!v && this._nav) this._nav.classList.remove("cmpv-sidenav--open");
@@ -2786,9 +2853,11 @@
 
     /** Muestra u oculta los paneles de controles/plugins del mapa anfitrión. */
     _aplicarVisibilidadControlesHost(visible) {
-      // Las extensiones del host solo deben verse sobre el mapa principal.
-      // En modos con varias vistas visibles, el host cubriría mapas no principales.
-      var mostrar = (visible !== false) && (this.mode === 'single');
+      // La UI de extensiones vive en el host (una sola) y debe quedar visible
+      // por encima del escenario en TODOS los modos (single/swipe/mirror/molde).
+      // Solo se oculta cuando "Mostrar controles" está en false. El modo
+      // 'minimo' sigue mostrando la UI del host (dueño de extensiones).
+      var mostrar = (visible !== false);
       var cont = (this._map && typeof this._map.getContainer === 'function') ? this._map.getContainer() : null;
       if (!cont) return this;
       var areas = cont.querySelectorAll('.m-areas');
@@ -2815,10 +2884,13 @@
       if (mostrarControles) {
         // Los paneles (.m-areas, dentro de overlaycontainer-stopevent) quedan
         // por encima del escenario para seguir siendo usables durante la comparación.
+        // El overlay tiene pointer-events:none y los paneles pointer-events:auto,
+        // así que no bloquea la interacción con los iframes del escenario.
         if (stage) stage.style.zIndex = '0';
         if (overlay) overlay.style.zIndex = '10';
       } else {
-        if (stage) stage.style.zIndex = '';
+        // Sin controles del host, el escenario puede ir por encima.
+        if (stage) stage.style.zIndex = '5';
         if (overlay) overlay.style.zIndex = '';
       }
       return this;
@@ -3147,6 +3219,20 @@
         host.appendChild(stage);
       }
       this._workArea = stage;
+      // Chip permanente de foco: indica sobre qué vista actúan las extensiones
+      // del host y en qué motor está. Va en el host (no dentro del stage) para
+      // quedar por encima del overlay/stage sin bloquear eventos.
+      if (!this._focusChip) {
+        var chip = document.createElement("div");
+        chip.className = "cmpv-focus-chip";
+        chip.setAttribute("data-role", "focus-chip");
+        chip.textContent = "Actuando sobre: —";
+        chip.style.display = "none";
+        host.appendChild(chip);
+        this._focusChip = chip;
+      } else if (this._focusChip.parentNode !== host) {
+        host.appendChild(this._focusChip);
+      }
     }
 
     // La vista primaria también es un iframe (así todas son homogéneas y el 3D
@@ -3609,7 +3695,7 @@
       div.appendChild(iframe);
       this._workArea.appendChild(div);
       // El iframe ya está en el DOM (about:blank): escribimos su documento.
-      this._writeIframeDoc(iframe, id, impl, lon, lat, zoom, projection);
+      this._writeIframeDoc(iframe, id, impl, lon, lat, zoom, projection, opts.name || ("Vista " + (this.views.length + 1)));
 
       var view = {
         id: id,
@@ -3641,9 +3727,11 @@
     //    rutas relativas (spinner ../../img, cambioImpl.css) resuelvan.
     //  - Los parámetros van en window.__CMPV_PARAMS (no en query string).
     //  - El script de la vista es _vistaBoot serializado con .toString().
-    _buildVistaSrcdoc(vpId, impl, lon, lat, zoom, epsg) {
+    _buildVistaSrcdoc(vpId, impl, lon, lat, zoom, epsg, name) {
       var params = {
         impl: impl, vp: vpId,
+        nombre: name || vpId,
+        name: name || "",
         lon: Number(lon), lat: Number(lat), zoom: Number(zoom),
         epsg: (typeof epsg === "string" && epsg) ? epsg : undefined,
       };
@@ -3675,9 +3763,16 @@
         ".cmpv-cambimpl{position:absolute;top:10px;left:10px;z-index:40}" +
         ".cmpv-cambimpl .buttonHerramienta_cambImpl{width:40px;height:40px;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;box-sizing:border-box}" +
         ".cmpv-cambimpl .buttonHerramienta_cambImpl:before{display:block;line-height:1;margin:0}" +
+        // Label de la vista (visible solo en modo "minimo").
+        ".cmpv-vista-label{display:none;position:absolute;top:10px;right:10px;z-index:35;max-width:calc(100% - 70px);padding:6px 10px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font:600 13px/1.2 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}" +
+        "body.cmpv-minimo .cmpv-vista-label{display:block}" +
+        // Modo "minimo": oculta los paneles/controles de la API (duplicados del
+        // host) salvo los de los plugins declarados en views[].plugins.
+        "body.cmpv-minimo .m-panel:not(.cmpv-plugin-declarado){display:none !important}" +
         "</style></head><body>" +
         "<div id=\"cargaSVG\"><img src=\"" + spinner + "\"></div>" +
         "<div id=\"mapaDIV\"></div>" +
+        "<div id=\"cmpv-vista-label\" class=\"cmpv-vista-label\"></div>" +
         "<script>window.__CMPV_PARAMS=" + JSON.stringify(params) + ";</scr" + "ipt>" +
         "<script>(" + _vistaBoot.toString() + ")();</scr" + "ipt>" +
         "</body></html>";
@@ -3729,8 +3824,8 @@
     //  - Hereda la URL base del padre, así las rutas relativas de datos del
     //    usuario (p.ej. ../../datos/x.geojson) resuelven correctamente.
     //  - Autocontenido: el HTML se genera aquí, sin ficheros externos.
-    _writeIframeDoc(iframe, vpId, impl, lon, lat, zoom, epsg) {
-      var html = this._buildVistaSrcdoc(vpId, impl, lon, lat, zoom, epsg);
+    _writeIframeDoc(iframe, vpId, impl, lon, lat, zoom, epsg, name) {
+      var html = this._buildVistaSrcdoc(vpId, impl, lon, lat, zoom, epsg, name);
       var write = function () {
         try {
           var doc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
@@ -4156,14 +4251,25 @@
     }
 
     // Envía a una vista el estado de visibilidad de controles/plugins.
-    // Solo la vista principal muestra extensiones/controles.
+    //  - true  (compat): solo la vista principal muestra controles/plugins IDEE.
+    //  - false: ninguna vista muestra controles.
+    //  - 'minimo': todas las vistas muestran etiqueta + botón 2D/3D y solo los
+    //    plugins declarados explícitamente en views[].plugins (sin duplicados).
     _sendControls(v) {
       if (!v || !v.iframe || !v.iframe.contentWindow) return;
       var principal = this.getPrincipalView();
-      var visible = !!(this.showControls && principal && v.id === principal.id);
+      var mode;
+      if (this.showControls === false) {
+        mode = false;
+      } else if (this.showControls === 'minimo') {
+        mode = 'minimo';
+      } else {
+        // Retrocompat: true = controles completos solo en la vista principal.
+        mode = !!(principal && v.id === principal.id);
+      }
       try {
         v.iframe.contentWindow.postMessage(
-          { type: "cmpv:setControls", target: v.id, visible: visible }, "*");
+          { type: "cmpv:setControls", target: v.id, visible: mode, name: v.name }, "*");
       } catch (e) {}
     }
 
@@ -4176,7 +4282,7 @@
         this._aplicarControlesHost();
       }
       // Propaga también a las ventanas sincronizadas: el snapshot incluye
-      // showControls y la ventana lo aplica en onState (applyControlsVisibility).
+      // showControls y la ventana lo aplica en onState.
       if (this._syncShares()) this._publishState();
     }
 
@@ -4420,7 +4526,7 @@
         activeViewId: this.activeViewId,
         sync: Boolean(this.sync),
         syncMode: this.syncMode === "center" ? "center" : "extent",
-        showControls: Boolean(this.showControls),
+        showControls: (this.showControls === 'minimo') ? 'minimo' : Boolean(this.showControls),
         swipe: {
           layout: (this.swipe && this.swipe.layout) ? this.swipe.layout : "1x1",
           slots: (this.swipe && Array.isArray(this.swipe.slots)) ? this.swipe.slots.slice() : [],
@@ -4597,7 +4703,7 @@
         // 2) Estado global y sincronización.
         if (typeof s.sync === "boolean") this.sync = s.sync;
         if (s.syncMode === "center" || s.syncMode === "extent") this.syncMode = s.syncMode;
-        if (typeof s.showControls === "boolean") this.showControls = s.showControls;
+        if (typeof s.showControls === "boolean" || s.showControls === 'minimo') this.showControls = s.showControls;
         if (typeof s.activeViewId === "string" && this.getView(s.activeViewId)) {
           this.activeViewId = s.activeViewId;
         } else if (!this.getView(this.activeViewId) && this.views[0]) {
@@ -4615,7 +4721,13 @@
             syncModeSel.value = this.syncMode;
           }
           var ctrlChk = this.ui.querySelector('[data-role="controls"]');
-          if (ctrlChk) ctrlChk.checked = this.showControls;
+          if (ctrlChk) {
+            if (ctrlChk.tagName === 'SELECT') {
+              ctrlChk.value = (this.showControls === false) ? 'false' : (this.showControls === 'minimo' ? 'minimo' : 'true');
+            } else {
+              ctrlChk.checked = this.showControls !== false;
+            }
+          }
         }
 
         // 3) Estructuras de los modos.
@@ -4761,7 +4873,12 @@
         '            <option value="extent">Extensión (sincronización total)</option>' +
         '            <option value="center">Solo centro (zoom independiente)</option>' +
         '          </select></label>' +
-        '        <label class="cmpv-field"><input type="checkbox" data-role="controls" checked> Mostrar controles</label>' +
+        '        <label class="cmpv-field">Controles en vistas' +
+        '          <select class="cmpv-select" data-role="controls">' +
+        '            <option value="true">Todos (vista principal)</option>' +
+        '            <option value="minimo">Mínimo (etiqueta + 2D/3D)</option>' +
+        '            <option value="false">Ninguno</option>' +
+        '          </select></label>' +
         '      </div>' +
         '    </div>' +
         '    <div class="cmpv-accordion cmpv-accordion--collapsed" data-role="acc-ventana">' +
@@ -4942,9 +5059,15 @@
         // Propaga el modo de sincronización a las ventanas sincronizadas.
         if (self._syncShares()) self._publishState();
       });
-      root.querySelector('[data-role="controls"]').addEventListener("change", function () {
-        self.showControls = this.checked; self._broadcastControls();
-      });
+      var controlsSel = root.querySelector('[data-role="controls"]');
+      if (controlsSel) {
+        controlsSel.value = (this.showControls === false) ? 'false' : (this.showControls === 'minimo' ? 'minimo' : 'true');
+        controlsSel.addEventListener("change", function () {
+          var v = this.value;
+          self.showControls = (v === 'false') ? false : (v === 'minimo' ? 'minimo' : true);
+          self._broadcastControls();
+        });
+      }
 
       // --- Disposición de la cortinilla: selector de layout ---
       var swipeLayoutSel = root.querySelector('[data-role="swipe-layout"]');
@@ -5102,6 +5225,25 @@
       return root;
     }
 
+    _actualizarChipFoco() {
+      var chip = this._focusChip;
+      if (!chip && this._workArea) {
+        chip = this._workArea.querySelector('[data-role="focus-chip"]');
+        this._focusChip = chip;
+      }
+      if (!chip) return;
+      var v = this.getPrincipalView ? this.getPrincipalView() : null;
+      if (!v) {
+        chip.textContent = "Actuando sobre: —";
+        chip.title = "Vista activa para las extensiones del host";
+        return;
+      }
+      var motor = (v.impl === "cesium") ? "3D" : "2D";
+      var nombre = v.name || v.id || "Vista";
+      chip.textContent = "Actuando sobre: " + nombre + " · " + motor;
+      chip.title = "Las extensiones del host actúan sobre esta vista (" + motor + ")";
+    }
+
     _refreshUI() {
       if (!this.ui) return;
       var self = this;
@@ -5121,6 +5263,7 @@
       this._renderMoldSelect();
       this._renderSyncViewSelect();
       if (self.mode === "molde") this._selectMold(this.moldSelId);
+      this._actualizarChipFoco();
       // Los cambios de estado se difunden a las ventanas espejo (con debounce).
       this._schedulePublishState();
     }
@@ -5309,7 +5452,7 @@
         var name = document.createElement("input");
         name.type = "text"; name.className = "cmpv-vname"; name.value = v.name;
         name.title = v.isPrimary ? "Vista principal" : "Nombre de la vista";
-        name.addEventListener("change", function () { v.name = this.value || v.name; self._refreshUI(); });
+        name.addEventListener("change", function () { v.name = this.value || v.name; self._refreshUI(); self._broadcastControls(); });
         tdName.appendChild(name);
 
         var tdPrimary = document.createElement("td");
@@ -5464,7 +5607,7 @@
     // Reescribe el documento del iframe de una vista (para cambiar 2D<->3D).
     // Recreamos el iframe para partir de un about:blank limpio (evita restos del
     // motor anterior en el mismo documento).
-    _setIframeDoc(v, impl, lon, lat, zoom, epsg) {
+    _setIframeDoc(v, impl, lon, lat, zoom, epsg, name) {
       var old = v.iframe;
       var iframe = document.createElement("iframe");
       iframe.className = "cmpv-iframe";
@@ -5473,7 +5616,7 @@
       if (old && old.parentNode) old.parentNode.replaceChild(iframe, old);
       else if (v.div) v.div.appendChild(iframe);
       v.iframe = iframe;
-      this._writeIframeDoc(iframe, v.id, impl, lon, lat, zoom, (epsg !== undefined ? epsg : (v && v.projection)));
+      this._writeIframeDoc(iframe, v.id, impl, lon, lat, zoom, (epsg !== undefined ? epsg : (v && v.projection)), (name !== undefined ? name : (v && v.name)));
     }
 
     // =====================================================================
@@ -6821,6 +6964,8 @@
       // cosas no molesta: quitar un nodo ya desligado es un no-op.
       if (this._nav && this._nav.parentNode) this._nav.parentNode.removeChild(this._nav);
       this._nav = null;
+      if (this._focusChip && this._focusChip.parentNode) this._focusChip.parentNode.removeChild(this._focusChip);
+      this._focusChip = null;
       // La barra la lleva el comparador, asi que también es suya: se desmonta
       // entera antes de soltar la referencia, o se queda colgando en el host
       // cuando el mapa se destruye (por ejemplo al cambiar 2D/3D).
