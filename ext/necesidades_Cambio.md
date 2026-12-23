@@ -373,7 +373,9 @@ Ordenadas por bloques para poder abordarlas de una en una:
 > No se listan los plugins de infraestructura (`pluginBase`, `supraplugin`,
 > `areaControls`) ni las utilidades (`upgradeLibs`, `georrefTeselas`) por no ser
 > herramientas con funcionalidad propia, aunque los plugins de arriba puedan usarlos.
-> Tampoco se listan capas ni formatos que no aparecen en los visores de referencia.
+> Los **plugins de capa y formatos** (`copcLayer`, `ifcLayer`, `glbLayer`,
+> `imageLayer`, `MVTLayer`, `geotiffLayer`, etc.) tampoco llevan casilla: los importa
+> internamente `catalogo` (`ext/catalogo`) al añadir la capa correspondiente.
 
 ### 5.1. Extensiones de `ext/` que hay que añadir (marcar al añadirlas)
 
@@ -392,13 +394,6 @@ Capas y consulta:
 - [ ] `catalogo` — añadir datos por catálogo, URL o archivo
 - [ ] `information` — información del punto / popups al clic
 - [ ] `alphanumericLayer` — capas y tablas de datos alfanuméricos
-
-Capas 3D de los visores temáticos:
-
-- [ ] `copcLayer` — nubes de puntos COPC (3D) y huella (2D)
-- [ ] `ifcLayer` — modelos IFC/BIM
-- [ ] `glbLayer` — modelos glTF/GLB
-- [ ] `imageLayer` — imágenes no georreferenciadas (imágenes orientadas sueltas)
 
 Estadística, paneles y publicación:
 
