@@ -320,15 +320,15 @@ que quede constancia de lo que ya se probó.
 
 - Sin errores registrados.
 
+#### bigqueryLayer — [muestra](./_comun/showcase.html?ext=bigqueryLayer) · [BigQuery](../mapas/BigQuery/index.html)
+
+- [x] 2026-12-21 · muestra bigqueryLayer · Debía estar en "capas y formatos" y no tener plugin de panel, solo el constructor de la capa (`IDEE.layer.BigQuery`, ya definido en `ext/alphanumericLayer/alphanumericLayer.js`) · consola: la muestra cargaba el plugin de panel `miPlugin_bigqueryLayer` · corregido (HASH; la muestra `ext=bigqueryLayer` carga `alphanumericLayer.js` y presenta el constructor de `IDEE.layer.BigQuery`, sin panel de plugin; el plugin `ext/bigqueryLayer` se mantiene por compatibilidad con el visualizador BigQuery y el catálogo)
+
 ### 6.2. Plugins de herramienta
 
 #### attribution — [muestra](./_comun/showcase.html?ext=attribution) · [LucesdeBohemia](../mapas/LucesdeBohemia/index.html)
 
 - Sin errores registrados.
-
-#### bigqueryLayer — [muestra](./_comun/showcase.html?ext=bigqueryLayer) · [BigQuery](../mapas/BigQuery/index.html)
-
-- [x] 2026-12-21 · muestra bigqueryLayer · Debía estar en "capas y formatos" y no tener plugin de panel, solo el constructor de la capa (`IDEE.layer.BigQuery`, ya definido en `ext/alphanumericLayer/alphanumericLayer.js`) · consola: la muestra cargaba el plugin de panel `miPlugin_bigqueryLayer` · corregido (HASH; la muestra `ext=bigqueryLayer` carga `alphanumericLayer.js` y presenta el constructor de `IDEE.layer.BigQuery`, sin panel de plugin; el plugin `ext/bigqueryLayer` se mantiene por compatibilidad con el visualizador BigQuery y el catálogo)
 
 #### cambioImpl — [muestra](./_comun/showcase.html?ext=cambioImpl) · [Visualizador](../mapas/Visualizador/index.html)
 
@@ -432,15 +432,7 @@ que quede constancia de lo que ya se probó.
 
 ### 6.3. Utilidades y parches
 
-#### dashboard — [muestra](./_comun/showcase.html?ext=dashboard)
-
-- Sin errores registrados.
-
 #### getWMC_cesium — [muestra](./_comun/showcase.html?ext=getWMC_cesium)
-
-- Sin errores registrados.
-
-#### graphic — [muestra](./_comun/showcase.html?ext=graphic)
 
 - Sin errores registrados.
 
@@ -449,6 +441,16 @@ que quede constancia de lo que ya se probó.
 - Sin errores registrados.
 
 #### quicklayers_cesium — [muestra](./_comun/showcase.html?ext=quicklayers_cesium)
+
+- Sin errores registrados.
+
+### 6.4. Utilidades
+
+#### graphic — [muestra](./_comun/showcase.html?ext=graphic)
+
+- Sin errores registrados.
+
+#### dashboard — [muestra](./_comun/showcase.html?ext=dashboard)
 
 - Sin errores registrados.
 
