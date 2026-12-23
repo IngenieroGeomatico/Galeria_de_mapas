@@ -210,6 +210,14 @@ function rndInt0_255() {
 }
 
 /**
+ * Color RGBA aleatorio (alfa 0.8), reutilizado en 2D y 3D.
+ * @returns {string}
+ */
+function colorAleatorioSVG() {
+  return 'rgba(' + rndInt0_255() + ',' + rndInt0_255() + ',' + rndInt0_255() + ',0.8)';
+}
+
+/**
  * Crea el estilo del SVG. En 3D se extruye sobre el terreno; en 2D es plano.
  * @param {'cesium'|'ol'} impl
  * @returns {IDEE.style.Polygon}
@@ -219,7 +227,7 @@ function crearEstiloSVG(impl) {
     fill: {
       // Se usa función para que el color cambie en cada repintado/evento.
       color: function () {
-        return 'rgba(' + rndInt0_255() + ',' + rndInt0_255() + ',' + rndInt0_255() + ',0.8)';
+        return colorAleatorioSVG();
       },
       opacity: 0.8,
     },
@@ -307,8 +315,6 @@ function cargarSVGenMapa() {
         if (!entidades || !Cesium || !Cesium.Color || !Cesium.ColorGeometryInstanceAttribute) {
           return;
         }
-        const colorCss = 'rgba(' + rndInt0_255() + ',' + rndInt0_255() + ',' + rndInt0_255() + ',0.8)';
-        const color = Cesium.Color.fromCssColorString(colorCss);
         // Recoge primitivos con atributos de instancia (batches de geometría).
         // Se buscan en la escena (los batches del DataSourceDisplay acaban ahí).
         const escena = mapajs && mapajs.getMapImpl && mapajs.getMapImpl().scene;
@@ -331,12 +337,22 @@ function cargarSVGenMapa() {
         if (ds._primitives) recoger(ds._primitives, 0);
         if (ds._groundPrimitives) recoger(ds._groundPrimitives, 0);
         if (!prims.length) return;
+        const pt = Cesium.PrimitiveType;
+        const esLinea = function (tipo) {
+          return pt && (tipo === pt.LINES || tipo === pt.LINE_LOOP || tipo === pt.LINE_STRIP);
+        };
         let cambiado = false;
         for (let i = 0; i < entidades.length; i++) {
           const ent = entidades[i];
+          // Un color aleatorio por entidad (como en 2D), manteniendo el borde fijo.
+          const color = Cesium.Color.fromCssColorString(colorAleatorioSVG());
           for (let j = 0; j < prims.length; j++) {
             try {
-              const attrs = prims[j].getGeometryInstanceAttributes(ent);
+              const prim = prims[j];
+              // Solo relleno: se mantiene fijo el borde/contorno (líneas).
+              const tipo = prim && prim._primitiveType;
+              if (esLinea(tipo)) continue;
+              const attrs = prim.getGeometryInstanceAttributes(ent);
               if (attrs && attrs.color) {
                 attrs.color = Cesium.ColorGeometryInstanceAttribute.toValue(color, attrs.color);
                 cambiado = true;
