@@ -12,7 +12,7 @@ let intervaloEstiloSVG = null;
 const BBOX_3857 = [ -411570.2587838476, 4922500.49617109, -410487.9888159498, 4923181.047073877 ];
 // Altura (m) de la extrusión del SVG en 3D y margen mínimo sobre el terreno
 // para que la base del polígono no quede oculta por el MDT.
-const ALTURA_EXTRUSION_SVG = 50;
+const ALTURA_EXTRUSION_SVG = 20;
 
 /**
  * Detecta la implementación activa: 'cesium' (3D) u 'ol' (2D).
