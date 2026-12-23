@@ -310,10 +310,15 @@ function cargarSVGenMapa() {
         const colorCss = 'rgba(' + rndInt0_255() + ',' + rndInt0_255() + ',' + rndInt0_255() + ',0.8)';
         const color = Cesium.Color.fromCssColorString(colorCss);
         // Recoge primitivos con atributos de instancia (batches de geometría).
+        // Se buscan en la escena (los batches del DataSourceDisplay acaban ahí).
+        const escena = mapajs && mapajs.getMapImpl && mapajs.getMapImpl().scene;
         const prims = [];
+        const vistos = [];
         const recoger = function (o, d) {
-          if (!o || typeof o !== 'object' || d > 6) return;
-          if (typeof o.getGeometryInstanceAttributes === 'function' && o.geometryInstances) {
+          if (!o || typeof o !== 'object' || d > 7) return;
+          if (vistos.indexOf(o) !== -1) return;
+          vistos.push(o);
+          if (typeof o.getGeometryInstanceAttributes === 'function') {
             prims.push(o);
           }
           const hijos = o._primitives;
@@ -321,6 +326,8 @@ function cargarSVGenMapa() {
             for (let k = 0; k < hijos.length; k++) recoger(hijos[k], d + 1);
           }
         };
+        if (escena && escena.primitives) recoger(escena.primitives, 0);
+        if (escena && escena.groundPrimitives) recoger(escena.groundPrimitives, 0);
         if (ds._primitives) recoger(ds._primitives, 0);
         if (ds._groundPrimitives) recoger(ds._groundPrimitives, 0);
         if (!prims.length) return;
@@ -333,14 +340,12 @@ function cargarSVGenMapa() {
               if (attrs && attrs.color) {
                 attrs.color = Cesium.ColorGeometryInstanceAttribute.toValue(color, attrs.color);
                 cambiado = true;
-                break;
               }
             } catch (e) { /* entidad sin instancia en este primitivo */ }
           }
         }
-        if (cambiado) {
-          const escena = mapajs && mapajs.getMapImpl && mapajs.getMapImpl().scene;
-          if (escena && typeof escena.requestRender === 'function') escena.requestRender();
+        if (cambiado && escena && typeof escena.requestRender === 'function') {
+          escena.requestRender();
         }
       } catch (e) {
         // Si la capa ya no existe tras un swap, se detiene el intervalo.
