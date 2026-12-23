@@ -611,6 +611,19 @@ class miPlugin_layerSwitcher {
   // Cesium `isBase` significa "la primera capa visible" y cambia segun lo que
   // se encienda (medido: con el fondo Esri encendido y los demas apagados, la
   // propia API marcaba ese fondo como base).
+  // ¿La capa es una capa base? En 2D lo marca `isBase` y, como respaldo, la
+  // implementación. Se usa para que una base no pueda quedar nunca por encima
+  // de una superpuesta al capturar o restaurar el orden de apilado.
+  _esCapaBase(l) {
+    try {
+      if (l && l.isBase === true) return true;
+      const impl = (l && typeof l.getImpl === 'function') ? l.getImpl() : null;
+      return !!(impl && impl.isBase === true);
+    } catch (e) {
+      return false;
+    }
+  }
+
   _restaurarOrdenZ(mapRef, orden) {
     if (!mapRef || !Array.isArray(orden) || orden.length < 2) return;
     const capas = [];
@@ -623,12 +636,20 @@ class miPlugin_layerSwitcher {
     }
     if (capas.length < 2) return;
 
-    const validos = capas.map((c) => this._zReal(c)).filter((z) => typeof z === 'number' && isFinite(z)).sort((a, b) => a - b);
+    // Invariante: una capa base nunca por encima de una superpuesta. Aunque el
+    // estado capturado viniera con una base delante (p. ej. porque en 3D dos
+    // capas empataban en z), al restaurar se agrupan las superpuestas arriba y
+    // las bases abajo conservando el orden relativo dentro de cada grupo.
+    const superpuestas = capas.filter((c) => !this._esCapaBase(c));
+    const bases = capas.filter((c) => this._esCapaBase(c));
+    const ordenadas = superpuestas.concat(bases);
+
+    const validos = ordenadas.map((c) => this._zReal(c)).filter((z) => typeof z === 'number' && isFinite(z)).sort((a, b) => a - b);
     const zMin = validos.length ? validos[0] : 0;
-    capas.slice().reverse().forEach((capa, i) => {
+    ordenadas.slice().reverse().forEach((capa, i) => {
       // Con los z completos se permutan los existentes; si alguno venia nulo,
       // se rellena una escalera desde el menor.
-      const z = (validos.length === capas.length) ? validos[i] : (zMin + i);
+      const z = (validos.length === ordenadas.length) ? validos[i] : (zMin + i);
       this._escribirZ(capa, z);
     });
   }
@@ -717,9 +738,14 @@ class miPlugin_layerSwitcher {
       this._capasConZ(this._map).forEach((capa) => {
         const ident = this._identificadorDe(capa);
         if (!ident) return;
-        entradas.push({ ident, z: this._zReal(capa) });
+        entradas.push({ ident, z: this._zReal(capa), esBase: this._esCapaBase(capa) });
       });
       entradas.sort((a, b) => {
+        // Las bases siempre al final (abajo) del orden de arriba abajo: una
+        // base no puede quedar por encima de una superpuesta. En 3D dos capas
+        // pueden empatar en z (medido: base MapLibre y GeoJSON a z=1), así que
+        // el empate no puede decidir el orden por el orden de creación.
+        if (a.esBase !== b.esBase) return a.esBase ? 1 : -1;
         if (a.z == null && b.z == null) return 0;
         if (a.z == null) return 1;
         if (b.z == null) return -1;

@@ -10,6 +10,9 @@ let svgTextCache = null;
 let intervaloEstiloSVG = null;
 
 const BBOX_3857 = [ -411570.2587838476, 4922500.49617109, -410487.9888159498, 4923181.047073877 ];
+// Altura (m) de la extrusión del SVG en 3D y margen mínimo sobre el terreno
+// para que la base del polígono no quede oculta por el MDT.
+const ALTURA_EXTRUSION_SVG = 50;
 
 /**
  * Detecta la implementación activa: 'cesium' (3D) u 'ol' (2D).
@@ -228,11 +231,11 @@ function crearEstiloSVG(impl) {
   };
 
   if (impl === 'cesium') {
-    opciones.extrudedHeight = 50;
     opciones.perPositionHeight = false;
-    // La API de Cesium no convierte `height` en el estilo, así que
-    // `heightReference` sin altura se ignora (Cesium avisa y lo deja en 0,
-    // bajo el terreno). La altura relativa se pide con `extrudedHeightReference`.
+    opciones.extrudedHeight = ALTURA_EXTRUSION_SVG;
+    // En Cesium la API no convierte `height` en el estilo. Se usa
+    // `extrudedHeightReference` para que la extrusión quede relativa al
+    // terreno y la capa no dependa de una cota absoluta del MDT.
     opciones.extrudedHeightReference = IDEE.style.heightReference.RELATIVE_TO_GROUND;
   }
 
@@ -240,30 +243,20 @@ function crearEstiloSVG(impl) {
 }
 
 /**
- * Asegura que la capa superpuesta quede la última (por encima de las bases)
- * usando el orden de la colección de capas, sin forzar z-index.
+ * Fija en Cesium la altura y la extrusión absolutas de cada polígono del SVG
+ * a partir del MDT. Las entidades de la capa GeoJSON se crean de forma diferida
+ * (medido: varios segundos después de `addLayers`), así que si todavía no hay
+ * entidades se reintenta. Las alturas se consultan con
+ * `sampleTerrainMostDetailed` y, mientras llegan, se usa la cota que ya tenga
+ * el globo.
  * @param {IDEE.layer.GeoJSON} capa
+ * @param {number} [intento] Reintentos ya realizados.
  */
-function asegurarOverlayEncima(capa) {
-  if (!capa || !mapajs) return;
-  try {
-    const capas = mapajs.getLayers();
-    if (!capas || !capas.length) return;
-    const ultima = capas[capas.length - 1];
-    if (ultima === capa) return;
-    // Reinsertar al final para que quede encima de las bases.
-    mapajs.removeLayers(capa);
-    mapajs.addLayers(capa);
-  } catch (e) {
-    // No bloquear la carga por un fallo de reordenación.
-  }
-}
-
 /**
  * Carga el SVG (con caché) y lo añade como capa GeoJSON estilizada al mapa.
  */
 function cargarSVGenMapa() {
-  if (!svgTextCache) return;
+  if (!svgTextCache || !mapajs) return;
   const impl = checkImpl();
   const bbox = reprojectBBox(BBOX_3857);
   const geojsonSVG = svgToGeoJSON(svgTextCache, bbox);
@@ -283,53 +276,25 @@ function cargarSVGenMapa() {
     extract: false,
   });
 
+  // La capa superpuesta se anade despues de la base; el orden base/superpuesta
+  // lo mantiene el selector de capas por z-index (en 2D) y el drape de Cesium
+  // (en 3D). Reinsertarla dentro de un evento ADDED_LAYER provocaba recursion
+  // (remove/add -> ADDED_LAYER -> remove/add) y rompia el cambio 2D/3D.
   mapajs.addLayers(capaGeojson);
-  // Orden de construcción: añadir la superpuesta al final, después de la base.
-  asegurarOverlayEncima(capaGeojson);
-  // Si la restauración de plugins/base reordena capas tras el swap, mantener la superpuesta al final.
-  if (M && M.evt && M.evt.ADDED_LAYER) {
-    mapajs.on(M.evt.ADDED_LAYER, function () {
-      asegurarOverlayEncima(capaGeojson);
-    });
-  }
 
   const estilo = crearEstiloSVG(impl);
   capaGeojson.setStyle(estilo, true);
 
-  // Limpia el intervalo anterior (si hubo un swap) y refresca el estilo cada segundo.
+  // En 3D la extrusión relativa al terreno se define en el estilo; no se
+  // mutan propiedades de entidad tras el setStyle para evitar reconstrucciones
+  // continuas de la geometría (batches) que hacen parpadear/desaparecer el SVG.
+
+  // Limpia el intervalo anterior (si hubo un swap) y refresca el estilo.
   if (intervaloEstiloSVG) {
     clearInterval(intervaloEstiloSVG);
+    intervaloEstiloSVG = null;
   }
-  if (impl === 'cesium') {
-    // En Cesium no se reaplica el estilo completo cada segundo: con
-    // `extrudedHeightReference` eso reconstruye la geometría apoyada en el
-    // terreno y la capa desaparecía mientras duraba cada reconstrucción (en
-    // particular con el drape de la base MapLibre). Se actualiza solo el color
-    // del material de las entidades, que no toca la geometría.
-    intervaloEstiloSVG = setInterval(function () {
-      try {
-        const capa = capaGeojson.getImpl();
-        const ds = capa && capa.cesiumLayer;
-        const entidades = ds && ds.entities && ds.entities.values;
-        const Cesium = window.Cesium;
-        if (!entidades || !Cesium || !Cesium.Color || !Cesium.ConstantProperty) {
-          throw new Error('Capa o entidades de Cesium no disponibles');
-        }
-        entidades.forEach(function (entidad) {
-          const poligono = entidad && entidad.polygon;
-          if (!poligono || !poligono.material || !poligono.material.color) return;
-          const color = Cesium.Color.fromCssColorString(
-            'rgba(' + rndInt0_255() + ',' + rndInt0_255() + ',' + rndInt0_255() + ',0.8)'
-          );
-          poligono.material.color = new Cesium.ConstantProperty(color);
-        });
-      } catch (e) {
-        // Si la capa ya no existe tras un swap, se detiene el intervalo.
-        clearInterval(intervaloEstiloSVG);
-        intervaloEstiloSVG = null;
-      }
-    }, 1000);
-  } else {
+  if (impl !== 'cesium') {
     intervaloEstiloSVG = setInterval(function () {
       try {
         capaGeojson.setStyle(estilo, true);
@@ -340,6 +305,9 @@ function cargarSVGenMapa() {
       }
     }, 1000);
   }
+  // En Cesium no se anima el color: mutar material/propiedades de entidad
+  // obliga a Cesium a reconstruir la geometría (batches) y la capa parpadea o
+  // desaparece. El color aleatorio inicial del estilo es suficiente.
 }
 
 /**
