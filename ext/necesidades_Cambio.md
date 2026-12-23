@@ -30,6 +30,9 @@ extensiones existentes se pueden montar.
   los conceptos («configuración de la aplicación», «escena web», «widget», etc.).
 - El **apartado 5** es la lista con casillas de los plugins que hay que añadir al
   visualizador base para igualar la funcionalidad de los visores de referencia.
+- Las tablas de herramientas y controles de los **apartados 1 y 2** llevan también
+  una columna **Hecho** con `[ ]`: se marca `[x]` cuando esa herramienta o control
+  quede implementado en el visualizador base.
 - **Criterio de origen**: aunque una herramienta ya exista como plugin en la
   API-IDEE (catálogo de plugins de la API), en este proyecto **también se hará desde
   `ext/`**, con plugin propio y contrato `getState()`/`setState()`, sin cargar el
@@ -58,58 +61,58 @@ servicios de contexto.
 
 ### 1.1. Controles fijos de pantalla
 
-| Herramienta (rótulo) | Dónde | Qué hace |
-|---|---|---|
-| Cabecera (`HeaderController`) | Arriba, a todo el ancho | Título, logo y acceso al panel de herramientas. |
-| Logo del Ayuntamiento (`LogoIde`) | Pie de la esquina inferior izquierda | Marca corporativa del Geoportal. |
-| Barra de escala (`Scalebar`) | Esquina inferior izquierda | Barra métrica de escala. |
-| Coordenadas (`Coordinate`) | Esquina inferior izquierda | Coordenadas del puntero en EPSG:3857 y ETRS89 UTM huso 30 (selector de SRS). |
-| Zoom deslizante (`ZoomSlider`) | Lateral izquierdo | Control de zoom con deslizador. |
-| Botón Inicio (`HomeButton`) | Lateral izquierdo | Vuelve a la extensión inicial. |
-| Mi ubicación (`MyLocation`) | Lateral izquierdo | Geolocaliza al usuario y centra el mapa. |
-| Pantalla completa (`FullScreen`) | Lateral izquierdo | Alterna pantalla completa. |
-| Extensiones anterior/siguiente (`ExtentNavigate`) | Lateral izquierdo | Historial de navegación por extensiones visitadas. |
-| Tabla de atributos (`AttributeTable`) | Flotante (oculta hasta usarla) | Tabla de la capa seleccionada: filtros, filtro por extensión, selección, zoom, resaltado, exportación a CSV, registros relacionados y acciones de entidad. |
-| Añadir datos (`LayerLoader`) | Flotante sobre el mapa | Pestañas «Buscar», «Dirección URL» y «Archivo»; carga capas por URL y servicios de mapas. |
-| 5 huecos de botón | Esquina inferior izquierda (`_5` … `_9`) | Posiciones reservadas en la configuración sin widget declarado; servirían para botones personalizados. |
+| Hecho | Herramienta (rótulo) | Dónde | Qué hace |
+|---|---|---|---|
+| [ ] | Cabecera (`HeaderController`) | Arriba, a todo el ancho | Título, logo y acceso al panel de herramientas. |
+| [ ] | Logo del Ayuntamiento (`LogoIde`) | Pie de la esquina inferior izquierda | Marca corporativa del Geoportal. |
+| [ ] | Barra de escala (`Scalebar`) | Esquina inferior izquierda | Barra métrica de escala. |
+| [ ] | Coordenadas (`Coordinate`) | Esquina inferior izquierda | Coordenadas del puntero en EPSG:3857 y ETRS89 UTM huso 30 (selector de SRS). |
+| [ ] | Zoom deslizante (`ZoomSlider`) | Lateral izquierdo | Control de zoom con deslizador. |
+| [ ] | Botón Inicio (`HomeButton`) | Lateral izquierdo | Vuelve a la extensión inicial. |
+| [ ] | Mi ubicación (`MyLocation`) | Lateral izquierdo | Geolocaliza al usuario y centra el mapa. |
+| [ ] | Pantalla completa (`FullScreen`) | Lateral izquierdo | Alterna pantalla completa. |
+| [ ] | Extensiones anterior/siguiente (`ExtentNavigate`) | Lateral izquierdo | Historial de navegación por extensiones visitadas. |
+| [ ] | Tabla de atributos (`AttributeTable`) | Flotante (oculta hasta usarla) | Tabla de la capa seleccionada: filtros, filtro por extensión, selección, zoom, resaltado, exportación a CSV, registros relacionados y acciones de entidad. |
+| [ ] | Añadir datos (`LayerLoader`) | Flotante sobre el mapa | Pestañas «Buscar», «Dirección URL» y «Archivo»; carga capas por URL y servicios de mapas. |
+| [ ] | 5 huecos de botón | Esquina inferior izquierda (`_5` … `_9`) | Posiciones reservadas en la configuración sin widget declarado; servirían para botones personalizados. |
 
 ### 1.2. Panel de herramientas (barra derecha)
 
-| Herramienta (rótulo) | Widget | Qué hace |
-|---|---|---|
-| Buscador BDC (`Search`) | `Search` | Geocodificador del Ayuntamiento (servicio `SIGMA_WRGEOCODE`): direcciones y lugares, con sugerencias, resultados locales y ficha al seleccionar. |
-| Contenido (`LayerListIDE`) | `LayerListIDE` | Gestor de contenido con pestañas (Capas, Leyenda, Mapa Base, Servicios Visor, Ser. GEOPORTAL, Planos Base, Planos): capas operacionales y mapas base; zoom a capa, activar/desactivar popup, mover arriba/abajo, tabla de atributos, descripción/XML/detalles del servicio, descarga de datos, eliminar capa, etiquetas on/off, impresión de la extensión actual / CSV y alta de servicio externo por URL. La transparencia está desactivada en esta configuración; la leyenda también existe como widget independiente. |
-| Descargas (`DescargasIDE`) | `DescargasIDE` | Dibujar un área de descarga sobre el mapa y consultar las descargas disponibles para ese ámbito (`descargasDisponibles.iam`), con resaltado de la geometría. |
-| Extraer datos del mapa (`ExtractData`) | `ExtractData` | Elegir capas, limitar por la extensión actual o por un área dibujada, ver resultados, elegir formato de salida y añadir el resultado como capa. Límite de 1000 geometrías por servicio. |
-| Consultas espacial (`QuerySpatial`) | `QuerySpatial` | Seleccionar capas consultables y lanzar una consulta espacial por extensión actual o área dibujada; los resultados se pueden conservar como capa operacional. |
-| Time Slider (`TimeSlider`) | `TimeSlider` | Línea temporal para capas con dimensión temporal (autoplay, formato automático). |
-| Visor Geoportal 3D (`OpenURL`) | `openURL` | Abre el visor 3D (gemelo digital) en otra ventana. |
+| Hecho | Herramienta (rótulo) | Widget | Qué hace |
+|---|---|---|---|
+| [ ] | Buscador BDC (`Search`) | `Search` | Geocodificador del Ayuntamiento (servicio `SIGMA_WRGEOCODE`): direcciones y lugares, con sugerencias, resultados locales y ficha al seleccionar. |
+| [ ] | Contenido (`LayerListIDE`) | `LayerListIDE` | Gestor de contenido con pestañas (Capas, Leyenda, Mapa Base, Servicios Visor, Ser. GEOPORTAL, Planos Base, Planos): capas operacionales y mapas base; zoom a capa, activar/desactivar popup, mover arriba/abajo, tabla de atributos, descripción/XML/detalles del servicio, descarga de datos, eliminar capa, etiquetas on/off, impresión de la extensión actual / CSV y alta de servicio externo por URL. La transparencia está desactivada en esta configuración; la leyenda también existe como widget independiente. |
+| [ ] | Descargas (`DescargasIDE`) | `DescargasIDE` | Dibujar un área de descarga sobre el mapa y consultar las descargas disponibles para ese ámbito (`descargasDisponibles.iam`), con resaltado de la geometría. |
+| [ ] | Extraer datos del mapa (`ExtractData`) | `ExtractData` | Elegir capas, limitar por la extensión actual o por un área dibujada, ver resultados, elegir formato de salida y añadir el resultado como capa. Límite de 1000 geometrías por servicio. |
+| [ ] | Consultas espacial (`QuerySpatial`) | `QuerySpatial` | Seleccionar capas consultables y lanzar una consulta espacial por extensión actual o área dibujada; los resultados se pueden conservar como capa operacional. |
+| [ ] | Time Slider (`TimeSlider`) | `TimeSlider` | Línea temporal para capas con dimensión temporal (autoplay, formato automático). |
+| [ ] | Visor Geoportal 3D (`OpenURL`) | `openURL` | Abre el visor 3D (gemelo digital) en otra ventana. |
 
 Grupo **«Herramientas»** (mismo panel, agrupado):
 
-| Herramienta (rótulo) | Widget | Qué hace |
-|---|---|---|
-| Leyenda (`Leyenda`) | `Leyenda` | Leyenda de las capas activas, actualizada, respetando la escala actual. |
-| Imprimir (`Print`) | `Print` | Impresión a PDF A4 horizontal mediante el servicio de impresión; cabecera y autoría «Ayuntamiento de Madrid» por defecto. |
-| Medición (`Measurement`) | `Measurement` | Medir distancias (metros) y áreas (metros cuadrados). |
-| Cambiar escala (`ChangeScale`) | `ChangeScale` | Fijar la escala numérica del mapa. |
-| Vista general (`OverviewMap_Window`) | `OverviewMap_Window` | Mapa de situación en ventana flotante (350×510 por defecto). |
-| Compartir (`Share`) | `Share` | Compartir la aplicación por correo, Facebook, LinkedIn, Twitter/X y BlueSky, o insertarla en una web. |
+| Hecho | Herramienta (rótulo) | Widget | Qué hace |
+|---|---|---|---|
+| [ ] | Leyenda (`Leyenda`) | `Leyenda` | Leyenda de las capas activas, actualizada, respetando la escala actual. |
+| [ ] | Imprimir (`Print`) | `Print` | Impresión a PDF A4 horizontal mediante el servicio de impresión; cabecera y autoría «Ayuntamiento de Madrid» por defecto. |
+| [ ] | Medición (`Measurement`) | `Measurement` | Medir distancias (metros) y áreas (metros cuadrados). |
+| [ ] | Cambiar escala (`ChangeScale`) | `ChangeScale` | Fijar la escala numérica del mapa. |
+| [ ] | Vista general (`OverviewMap_Window`) | `OverviewMap_Window` | Mapa de situación en ventana flotante (350×510 por defecto). |
+| [ ] | Compartir (`Share`) | `Share` | Compartir la aplicación por correo, Facebook, LinkedIn, Twitter/X y BlueSky, o insertarla en una web. |
 
 ### 1.3. Comportamiento del mapa y servicios de contexto
 
-- **Popup de identificación**: al pinchar en una entidad se abre la ficha con los
+- [ ] **Popup de identificación**: al pinchar en una entidad se abre la ficha con los
   atributos y, en capas del Ayuntamiento, enlaces a fichas de detalle externas
   (NDP, expedientes, etc.) y formularios incrustados con funciones de enfoque
   (`Enfocar_Por_Campo`, `Enfocar_Por_Campo_XY`, `Iluminar_Por_Campo`).
-- **Mapa base y capas operacionales**: definidos en un mapa 2D del Geoportal
+- [ ] **Mapa base y capas operacionales**: definidos en un mapa 2D del Geoportal
   (la configuración declara 2D activo y 3D desactivado).
-- **Enlaces y servicios declarados en la configuración**:
-  - comparador de mapas (`visor_din.iam?clave=CDIN`);
-  - visor urbanístico (`urlViurb`) y normativa urbanística (`urlNormativa`);
-  - ayuda (`urlAyuda`) y gemelo digital / visor 3D (`urlGemeloDigital`, usado por el botón «Visor Geoportal 3D»);
-  - informe de distancia entre NDP (`urlInformeDistancia`), alertas (`alertasVisor.iam`) y obtención del NDP más cercano (`locateNDPendPointUrl`, `ndpslayerUrl`);
-  - proxy de servicios (`proxy.jsp`) y servicio de geometría.
+- [ ] **Enlaces y servicios declarados en la configuración**:
+  - [ ] comparador de mapas (`visor_din.iam?clave=CDIN`);
+  - [ ] visor urbanístico (`urlViurb`) y normativa urbanística (`urlNormativa`);
+  - [ ] ayuda (`urlAyuda`) y gemelo digital / visor 3D (`urlGemeloDigital`, usado por el botón «Visor Geoportal 3D»);
+  - [ ] informe de distancia entre NDP (`urlInformeDistancia`), alertas (`alertasVisor.iam`) y obtención del NDP más cercano (`locateNDPendPointUrl`, `ndpslayerUrl`);
+  - [ ] proxy de servicios (`proxy.jsp`) y servicio de geometría.
 
 ---
 
@@ -122,15 +125,15 @@ configuración.
 
 ### 2.1. Marco común a todas las páginas
 
-| Elemento | Detalle |
-|---|---|
-| Cabecera | Logo enlazado al geoportal 2D (abre en ventana nueva), título «Visualizador Geoportal 3D» y menú lateral desplegable (drawer) para navegar entre páginas. |
-| Pie | «Ayuntamiento de Madrid, 2026. Accesibilidad, Contactar, Aviso legal, Protección de datos» con enlaces externos. |
-| Portada inicial | Diálogo «Portada_Inicial» con contenido de novedades incrustado (vídeo/experiencia externa) y botón de cierre. |
-| Ayuda | Diálogo «Ayuda» con una guía incrustada y botón de cierre. |
-| Controles de mapa | Zoom, Inicio, navegación (pan), brújula/compás y pantalla completa. La barra de escala no se muestra; la búsqueda de la barra del mapa está desactivada porque cada página tiene su buscador. La página «Modelo 3D vectorial» activa además la vista general (overview). |
-| Selección y popups | Selección de entidades y popup al seleccionar en las escenas (`showPopupUponSelection`). |
-| Enlaces de imagen | Varias imágenes/logo abren el geoportal 2D en ventana nueva. |
+| Hecho | Elemento | Detalle |
+|---|---|---|
+| [ ] | Cabecera | Logo enlazado al geoportal 2D (abre en ventana nueva), título «Visualizador Geoportal 3D» y menú lateral desplegable (drawer) para navegar entre páginas. |
+| [ ] | Pie | «Ayuntamiento de Madrid, 2026. Accesibilidad, Contactar, Aviso legal, Protección de datos» con enlaces externos. |
+| [ ] | Portada inicial | Diálogo «Portada_Inicial» con contenido de novedades incrustado (vídeo/experiencia externa) y botón de cierre. |
+| [ ] | Ayuda | Diálogo «Ayuda» con una guía incrustada y botón de cierre. |
+| [ ] | Controles de mapa | Zoom, Inicio, navegación (pan), brújula/compás y pantalla completa. La barra de escala no se muestra; la búsqueda de la barra del mapa está desactivada porque cada página tiene su buscador. La página «Modelo 3D vectorial» activa además la vista general (overview). |
+| [ ] | Selección y popups | Selección de entidades y popup al seleccionar en las escenas (`showPopupUponSelection`). |
+| [ ] | Enlaces de imagen | Varias imágenes/logo abren el geoportal 2D en ventana nueva. |
 
 ### 2.2. Herramientas por página
 
@@ -138,98 +141,98 @@ configuración.
 
 Escena `MODELO_3D_REALISTA_PUBLICO`. Título «Modelo 3D realista».
 
-| Herramienta | Detalle |
-|---|---|
-| Capas modelo 3D realista | Panel de capas de la escena. |
-| Galería de mapas base M3DR | Selector de mapas base de la escena. |
-| Medición M3DR | Distancia y área (unidades métricas). |
-| Caja de herramientas 3D M3DR | **Sol y sombras** (fecha, hora, animación y sombras), **tiempo/atmosfera** (soleado, nublado, lluvia, nieve, niebla), **sombras proyectadas** (análisis de visibilidad por umbral con fecha), **línea de visión** y **sección/corte** (slice). |
-| Controlador de vuelo M3DR | **ROTATE** (giro de cámara), **PATH** (recorrido) y **ROUTE** (ruta); por defecto ROTATE activo y PATH/ROUTE desactivados. |
-| Buscar en modelo realista | Geocodificador de viales y NDP del Ayuntamiento, con sugerencias y resultados en el panel. |
+| Hecho | Herramienta | Detalle |
+|---|---|---|
+| [ ] | Capas modelo 3D realista | Panel de capas de la escena. |
+| [ ] | Galería de mapas base M3DR | Selector de mapas base de la escena. |
+| [ ] | Medición M3DR | Distancia y área (unidades métricas). |
+| [ ] | Caja de herramientas 3D M3DR | **Sol y sombras** (fecha, hora, animación y sombras), **tiempo/atmosfera** (soleado, nublado, lluvia, nieve, niebla), **sombras proyectadas** (análisis de visibilidad por umbral con fecha), **línea de visión** y **sección/corte** (slice). |
+| [ ] | Controlador de vuelo M3DR | **ROTATE** (giro de cámara), **PATH** (recorrido) y **ROUTE** (ruta); por defecto ROTATE activo y PATH/ROUTE desactivados. |
+| [ ] | Buscar en modelo realista | Geocodificador de viales y NDP del Ayuntamiento, con sugerencias y resultados en el panel. |
 
 #### 2.2.2. Modelo 3D vectorial
 
 Escena `MODELO_3D_VECTORIAL_PUBLICO`. Título «Modelo 3D vectorial».
 
-| Herramienta | Detalle |
-|---|---|
-| Capas modelo 3D vectorial | Panel de capas de la escena. |
-| Galería de mapas base M3DV | Selector de mapas base. |
-| Medición M3DV | Distancia y área. |
-| Caja de herramientas 3D M3DV | Las cinco herramientas de la caja 3D (sol/sombras, tiempo, sombras proyectadas, línea de visión, sección). |
-| Controlador de vuelo M3DV | ROTATE/PATH/ROUTE. |
-| Buscar en modelo vectorial | Geocodificador de viales y NDP. |
-| Resumen arbolado (tarjeta) | Indicadores con recuento de árboles: ARBOLADO INTERBLOQUES, ARBOLADO ZONAS VERDES y ARBOLADO PARQUES Y VIVEROS (`COUNT({FID})`). |
-| Vista general | La página activa el control de mapa de situación (`canOverviewMap`). |
+| Hecho | Herramienta | Detalle |
+|---|---|---|
+| [ ] | Capas modelo 3D vectorial | Panel de capas de la escena. |
+| [ ] | Galería de mapas base M3DV | Selector de mapas base. |
+| [ ] | Medición M3DV | Distancia y área. |
+| [ ] | Caja de herramientas 3D M3DV | Las cinco herramientas de la caja 3D (sol/sombras, tiempo, sombras proyectadas, línea de visión, sección). |
+| [ ] | Controlador de vuelo M3DV | ROTATE/PATH/ROUTE. |
+| [ ] | Buscar en modelo vectorial | Geocodificador de viales y NDP. |
+| [ ] | Resumen arbolado (tarjeta) | Indicadores con recuento de árboles: ARBOLADO INTERBLOQUES, ARBOLADO ZONAS VERDES y ARBOLADO PARQUES Y VIVEROS (`COUNT({FID})`). |
+| [ ] | Vista general | La página activa el control de mapa de situación (`canOverviewMap`). |
 
 #### 2.2.3. Nubes de puntos
 
 Escena `NUBE_PUNTOS_PUBLICO` (también carga el mapa 2D `TUNELES`). Título «Nubes de puntos».
 
-| Herramienta | Detalle |
-|---|---|
-| Capas modelo nube de puntos | Panel de capas. |
-| Medición NP | Distancia y área. |
-| Caja de herramientas 3D NP | Sol/sombras, tiempo, sombras proyectadas, línea de visión y sección. |
-| Controlador de vuelo NP | ROTATE/PATH/ROUTE. |
-| Mapa incrustado «TÚNELES» | Mapa 2D dentro de la página (escena/mapa de túneles) con zoom, inicio, navegación y buscador propios. |
-| Buscar en nube de puntos | Geocodificador de viales y NDP. |
+| Hecho | Herramienta | Detalle |
+|---|---|---|
+| [ ] | Capas modelo nube de puntos | Panel de capas. |
+| [ ] | Medición NP | Distancia y área. |
+| [ ] | Caja de herramientas 3D NP | Sol/sombras, tiempo, sombras proyectadas, línea de visión y sección. |
+| [ ] | Controlador de vuelo NP | ROTATE/PATH/ROUTE. |
+| [ ] | Mapa incrustado «TÚNELES» | Mapa 2D dentro de la página (escena/mapa de túneles) con zoom, inicio, navegación y buscador propios. |
+| [ ] | Buscar en nube de puntos | Geocodificador de viales y NDP. |
 
 #### 2.2.4. Imágenes orientadas
 
 Escenas `ESCENA_IMAGENES_ORIENTADAS_PUBLICO` y `MODELO_3D_REALISTA_PUBLICO_IO`. Título «Imágenes orientadas».
 
-| Herramienta | Detalle |
-|---|---|
-| Navegador de vistas 2024 / 2019 | Selector de dos vistas de la escena (la vista 2019 está marcada «¡EN CONSTRUCCIÓN!»). |
-| Visor de imágenes orientadas | Visor específico de ortoimágenes inclinadas con huellas y foco. Opciones activas: herramientas del visor, galería de imágenes, ventanas emergentes, navegación y **captura de datos**. Opciones desactivadas: mejora de imagen, conversión mapa-imagen, medición, superposiciones y navegación direccional/secuencial. |
-| Galería de mapas base | Selector de mapas base. |
-| Capas del mapa | Panel de capas. |
-| Caja de herramientas 3D | Sol/sombras, tiempo, sombras proyectadas, línea de visión y sección. |
-| Controlador de vuelo | ROTATE/PATH/ROUTE. |
-| Buscar | Geocodificador de viales y NDP. |
-| Medición | Distancia y área. |
-| Tarjeta «Ayuda» | Guía ilustrada de 6 pasos sobre el visor de imágenes orientadas: visualizar imágenes, huella actual/demás huellas/puntos de vista, herramienta de navegación, galería de imágenes y cambio de imagen, ventanas emergentes y descarga de imágenes (la descarga se hace abriendo la imagen en otra pestaña y guardándola). |
+| Hecho | Herramienta | Detalle |
+|---|---|---|
+| [ ] | Navegador de vistas 2024 / 2019 | Selector de dos vistas de la escena (la vista 2019 está marcada «¡EN CONSTRUCCIÓN!»). |
+| [ ] | Visor de imágenes orientadas | Visor específico de ortoimágenes inclinadas con huellas y foco. Opciones activas: herramientas del visor, galería de imágenes, ventanas emergentes, navegación y **captura de datos**. Opciones desactivadas: mejora de imagen, conversión mapa-imagen, medición, superposiciones y navegación direccional/secuencial. |
+| [ ] | Galería de mapas base | Selector de mapas base. |
+| [ ] | Capas del mapa | Panel de capas. |
+| [ ] | Caja de herramientas 3D | Sol/sombras, tiempo, sombras proyectadas, línea de visión y sección. |
+| [ ] | Controlador de vuelo | ROTATE/PATH/ROUTE. |
+| [ ] | Buscar | Geocodificador de viales y NDP. |
+| [ ] | Medición | Distancia y área. |
+| [ ] | Tarjeta «Ayuda» | Guía ilustrada de 6 pasos sobre el visor de imágenes orientadas: visualizar imágenes, huella actual/demás huellas/puntos de vista, herramienta de navegación, galería de imágenes y cambio de imagen, ventanas emergentes y descarga de imágenes (la descarga se hace abriendo la imagen en otra pestaña y guardándola). |
 
 #### 2.2.5. Levantamientos topográficos
 
 Escena `LEVANTAMIENTOS_TOPOGRAFICOS_PUBLICO`. Título «Levantamientos topográficos».
 
-| Herramienta | Detalle |
-|---|---|
-| Barra lateral (mapa + tabla) | Dividida en mapa y tabla. La tabla es de `AMBITOS_LEVANTAMIENTOS_TOPOGRAFICOS` con los campos OBJECTID, Código_LT, Denominación, Fecha, Año, Shape__Area y Shape__Length, paginación de 50 y selección de filas. |
-| Gráfico | Gráfico de columnas con el recuento de registros (`OBJECTID`) agrupado por **Año**. |
-| Perfil de elevación | Perfil sobre el terreno (`Terrain3D`) con exportación, ejes, leyenda y estadísticas: distancia máxima, elevación máxima/media/mínima, ganancia y pérdida de elevación y pendientes negativas/positivas máximas y medias. |
-| Galería de mapas base 2 | Selector de mapas base. |
-| Capas del mapa 2 | Panel de capas. |
-| Medición 2 | Distancia y área. |
+| Hecho | Herramienta | Detalle |
+|---|---|---|
+| [ ] | Barra lateral (mapa + tabla) | Dividida en mapa y tabla. La tabla es de `AMBITOS_LEVANTAMIENTOS_TOPOGRAFICOS` con los campos OBJECTID, Código_LT, Denominación, Fecha, Año, Shape__Area y Shape__Length, paginación de 50 y selección de filas. |
+| [ ] | Gráfico | Gráfico de columnas con el recuento de registros (`OBJECTID`) agrupado por **Año**. |
+| [ ] | Perfil de elevación | Perfil sobre el terreno (`Terrain3D`) con exportación, ejes, leyenda y estadísticas: distancia máxima, elevación máxima/media/mínima, ganancia y pérdida de elevación y pendientes negativas/positivas máximas y medias. |
+| [ ] | Galería de mapas base 2 | Selector de mapas base. |
+| [ ] | Capas del mapa 2 | Panel de capas. |
+| [ ] | Medición 2 | Distancia y área. |
 
 #### 2.2.6. Modelos BIM existentes
 
 Escena `MODELOS_BIM_PUBLICO`. Título «Modelos BIM existentes».
 
-| Herramienta | Detalle |
-|---|---|
-| Capas del mapa 3 | Panel de capas. |
-| Explorador de edificios | Explorador de edificios con filtro y zoom a capa. |
-| Buscar 2 | Geocodificador de viales y NDP. |
-| Caja de herramientas 3D 2 | Sol/sombras, tiempo, sombras proyectadas, línea de visión y sección. |
-| Controlador de vuelo 2 | ROTATE/PATH/ROUTE. |
+| Hecho | Herramienta | Detalle |
+|---|---|---|
+| [ ] | Capas del mapa 3 | Panel de capas. |
+| [ ] | Explorador de edificios | Explorador de edificios con filtro y zoom a capa. |
+| [ ] | Buscar 2 | Geocodificador de viales y NDP. |
+| [ ] | Caja de herramientas 3D 2 | Sol/sombras, tiempo, sombras proyectadas, línea de visión y sección. |
+| [ ] | Controlador de vuelo 2 | ROTATE/PATH/ROUTE. |
 
 #### 2.2.7. Descargas
 
 Escena `DESCARGAS_PUBLICO`, capas `DISTRITOS_PARA_DESCARGA`, `BARRIOS_PARA_DESCARGA` y `MANZANAS_PARA_DESCARGA`, y el servicio de la vista `Tabla_para_descarga_Distritos_vista`. Título «Descargas».
 
-| Herramienta | Detalle |
-|---|---|
-| Escena 3D de descargas | Escena de edificaciones y construcciones con selección de entidades, zoom, inicio, navegación, brújula y pantalla completa. |
-| Buscar en descargas | Geocodificador de viales y NDP. |
-| Leyenda | Leyenda de las capas de la escena. |
-| Lista de descargas 1 (barrios, IFC4x3) | Lista filtrable de barrios (código y nombre) con botón por registro que abre la descarga de «Edificaciones y construcciones con MDT por BARRIOS en formato IFC4x3». |
-| Lista de descargas 2 (distritos, Multipatch) | Lista de distritos con botón por registro: «Edificaciones y construcciones por DISTRITOS en formato Multipatch». |
-| Lista de descargas 3 (barrios, Multipatch) | Lista de barrios con botón por registro: «Edificaciones y construcciones con MDT por BARRIOS en formato Multipatch». |
-| Lista de descargas 4 (manzanas, Multipatch) | Lista de manzanas con botón por registro: «Edificaciones y construcciones por MANZANAS en formato Multipatch». |
-| Lista de descargas 5 (manzanas, OBJ) | Lista de manzanas con botón por registro: «Edificaciones y construcciones por MANZANAS en formato OBJ». |
+| Hecho | Herramienta | Detalle |
+|---|---|---|
+| [ ] | Escena 3D de descargas | Escena de edificaciones y construcciones con selección de entidades, zoom, inicio, navegación, brújula y pantalla completa. |
+| [ ] | Buscar en descargas | Geocodificador de viales y NDP. |
+| [ ] | Leyenda | Leyenda de las capas de la escena. |
+| [ ] | Lista de descargas 1 (barrios, IFC4x3) | Lista filtrable de barrios (código y nombre) con botón por registro que abre la descarga de «Edificaciones y construcciones con MDT por BARRIOS en formato IFC4x3». |
+| [ ] | Lista de descargas 2 (distritos, Multipatch) | Lista de distritos con botón por registro: «Edificaciones y construcciones por DISTRITOS en formato Multipatch». |
+| [ ] | Lista de descargas 3 (barrios, Multipatch) | Lista de barrios con botón por registro: «Edificaciones y construcciones con MDT por BARRIOS en formato Multipatch». |
+| [ ] | Lista de descargas 4 (manzanas, Multipatch) | Lista de manzanas con botón por registro: «Edificaciones y construcciones por MANZANAS en formato Multipatch». |
+| [ ] | Lista de descargas 5 (manzanas, OBJ) | Lista de manzanas con botón por registro: «Edificaciones y construcciones por MANZANAS en formato OBJ». |
 
 Cada botón toma la URL de descarga de un campo del registro (`URL_IFC`,
 `URL_DIS`, `URL_MULTI`, `URL_MULTIP`, `URL_OBJ`).
