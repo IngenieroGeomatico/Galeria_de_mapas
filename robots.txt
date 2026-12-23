@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ingenierogeomatico.github.io/Galeria_de_mapas/sitemap.xml
