@@ -28,19 +28,19 @@ extensiones existentes se pueden montar.
 - En este documento **no se nombran fichas, productos ni dominios del fabricante** de
   la plataforma sobre la que están montados los visores de referencia. Se describen
   los conceptos («configuración de la aplicación», «escena web», «widget», etc.).
-- El **apartado 5** es una lista con casillas para ir marcando los plugins a medida
-  que se añaden a un visualizador base.
+- El **apartado 5** es la lista con casillas de los plugins que hay que añadir al
+  visualizador base para igualar la funcionalidad de los visores de referencia.
 - **Criterio de origen**: aunque una herramienta ya exista como plugin en la
   API-IDEE (catálogo de plugins de la API), en este proyecto **también se hará desde
   `ext/`**, con plugin propio y contrato `getState()`/`setState()`, sin cargar el
-  plugin de la API. El apartado 5.3 recoge esas extensiones de la API-IDEE como
-  tareas pendientes.
+  plugin de la API. En el apartado 5.2 se indica entre paréntesis el plugin de la
+  API-IDEE de referencia cuando el hueco ya tiene equivalente en ella.
 
 En las tablas de herramientas:
 
 | Término | Significado |
 |---|---|
-| **Nativo** | Lo da un control o plugin de la propia API-IDEE. Aunque venga en la API, también se hará desde `ext/` (ver apartado 5.3). |
+| **Nativo** | Lo da un control o plugin de la propia API-IDEE. Aunque venga en la API, también se hará desde `ext/` (ver apartado 5.2). |
 | **Cubierta** | Existe una extensión de `ext/` que ofrece la misma función. |
 | **Parcial** | Hay una extensión que sirve de base, pero falta una parte de la función. |
 | **Falta** | No hay equivalente en `ext/`. |
@@ -352,7 +352,7 @@ Ordenadas por bloques para poder abordarlas de una en una:
   cero: se amplían las extensiones existentes (`selectorCapas`, `catalogo`, `modal`,
   `storymap`, `dashboard`, `copcLayer`, `ifcLayer`, `glbLayer`, `imageLayer`).
 - Aunque una herramienta ya exista como **plugin en la API-IDEE**, también se hace
-  desde `ext/` (apartado 5.3), con plugin propio y contrato de estado.
+  desde `ext/` (apartado 5.2), con plugin propio y contrato de estado.
 - Todo plugin nuevo debe implementar `getState()`/`setState(state, map)` y guardar
   identificadores estables (`legend`/`name`), no `idLayer`, para sobrevivir al
   cambio 2D/3D (`cambioImpl`).
@@ -361,151 +361,87 @@ Ordenadas por bloques para poder abordarlas de una en una:
 
 ## 5. Lista de plugins para el visualizador base (casillas)
 
-> Ir cambiando `[ ]` por `[x]` a medida que se incorporen al visualizador base.
-> Las líneas marcadas **(nuevo)** son huecos sin extensión en `ext/` que hay que
-> crear antes de poder marcarlas. El bloque 5.3 recoge las extensiones que ya
-> existen en la API-IDEE y que también se van a hacer desde `ext/`.
+> Solo se listan los plugins que hay que añadir al visualizador base para conseguir
+> la misma funcionalidad que los visores de referencia del Ayuntamiento de Madrid.
+> Ir cambiando `[ ]` por `[x]` a medida que se incorporen.
+>
+> - **5.1**: extensiones que ya existen en `ext/` y hay que añadir.
+> - **5.2**: plugins nuevos que hay que crear en `ext/`. Entre paréntesis se indica
+>   el plugin de la API-IDEE que ya ofrece una función equivalente, que también se
+>   hará desde `ext/` en vez de cargarlo de la API.
+>
+> No se listan los plugins de infraestructura (`pluginBase`, `supraplugin`,
+> `areaControls`) ni las utilidades (`upgradeLibs`, `georrefTeselas`) por no ser
+> herramientas con funcionalidad propia, aunque los plugins de arriba puedan usarlos.
+> Tampoco se listan capas ni formatos que no aparecen en los visores de referencia.
 
-### 5.1. Extensión existente en `ext/` (marcar al añadirla)
+### 5.1. Extensiones de `ext/` que hay que añadir (marcar al añadirlas)
 
-Base y controles:
+Controles y marco del mapa:
 
-- [ ] `pluginBase` — plugin base semilla
-- [ ] `supraplugin` — infraestructura de barra/ítems agrupados
-- [ ] `areaControls` — banda de controles
 - [ ] `cambioImpl` — cambio de implementación 2D/3D
-- [ ] `comparacionVistas` — comparador de vistas 2D/3D sincronizado
-- [ ] `mapInfo` — escala, zoom, coordenadas y selector de SRS
+- [ ] `mapInfo` — escala, zoom, coordenadas del puntero y selector de SRS (incluye cambiar escala)
 - [ ] `controlLocation` — botón «Mi ubicación»
-- [ ] `controlRotate` — dial de rotación (brújula)
+- [ ] `controlRotate` — dial de rotación / brújula
 - [ ] `attribution` — atribución y créditos
-- [ ] `upgradeLibs` — actualizador de librerías
-- [ ] `georrefTeselas` — georreferenciador de teselas
 
-Capas y gestión de capas:
+Capas y consulta:
 
 - [ ] `selectorCapas` — galería de mapas base (`miPlugin_baseLayer`) y árbol de capas (`miPlugin_layerSwitcher`)
 - [ ] `leyenda` — leyenda de capas
-- [ ] `catalogo` — catálogo de capas y alta por URL/ficheros
-- [ ] `information` — información del punto (identify/popups)
-- [ ] `alphanumericLayer` — capas alfanuméricas
-- [ ] `joinLayer` — unión de capas
-- [ ] `bboxFeatures` — objetos geográficos por BBOX/páginas
-- [ ] `ineLayer` — datos del INE
-- [ ] `madridOpenDataLayer` — datos abiertos del Ayuntamiento de Madrid
-- [ ] `CalidadAireMadridTiempoReal` — calidad del aire en tiempo real
-- [ ] `FiltroCapasPuntosHistoricos` — filtro de puntos históricos
-- [ ] `controlClampToGroundLayers` — proyección de geometrías sobre el terreno
+- [ ] `catalogo` — añadir datos por catálogo, URL o archivo
+- [ ] `information` — información del punto / popups al clic
+- [ ] `alphanumericLayer` — capas y tablas de datos alfanuméricos
 
-Formatos de capa:
+Capas 3D de los visores temáticos:
 
-- [ ] `MVTLayer` — teselas vectoriales MVT
-- [ ] `maplibreLayer` — MapLibre
-- [ ] `pmtilesLayer` — PMTiles
-- [ ] `mbtilesLayer` — MBTiles
-- [ ] `flatgeobufLayer` — FlatGeobuf
-- [ ] `geoparquetLayer` — GeoParquet
-- [ ] `geotiffLayer` — GeoTIFF
-- [ ] `bigqueryLayer` — BigQuery
 - [ ] `copcLayer` — nubes de puntos COPC (3D) y huella (2D)
-- [ ] `ifcLayer` — IFC/BIM
-- [ ] `glbLayer` — glTF/GLB no georreferenciados
-- [ ] `imageLayer` — imágenes no georreferenciadas
-- [ ] `getWMC_cesium` — carga de servicios WMC (Web Map Context) en 3D
-- [ ] `quicklayers_cesium` — capas rápidas en 3D
-- [ ] `layergroup_cesium` — grupos de capas en 3D (no modificar salvo encargo)
+- [ ] `ifcLayer` — modelos IFC/BIM
+- [ ] `glbLayer` — modelos glTF/GLB
+- [ ] `imageLayer` — imágenes no georreferenciadas (imágenes orientadas sueltas)
 
-Estadística, análisis y paneles:
+Estadística, paneles y publicación:
 
-- [ ] `graphic` — gráficas estadísticas
-- [ ] `dashboard` — cuadros de mandos
-- [ ] `geoprocesos` — geoprocesos vectoriales y ráster
-- [ ] `estereoscopia` — vista estéreo
-- [ ] `vueloFotogrametrico` — vuelo fotogramétrico
-- [ ] `modal` — ventanas modales
-- [ ] `storymap` — recorrido de pasos
+- [ ] `graphic` — gráfico estadístico de la página de levantamientos
+- [ ] `dashboard` — tarjetas KPI (resumen arbolado) y paneles de datos
+- [ ] `modal` — diálogos de portada y ayuda
+- [ ] `storymap` — pasos/carrusel de la ayuda guiada
+- [ ] `comparacionVistas` — comparador de vistas 2D/3D sincronizado
 
-Plantillas de referencia (no se añaden al visualizador, sin casilla):
+### 5.2. Plugins nuevos que hay que crear en `ext/` (marcar al implementarlos)
 
-- `plantilla_plugin` — plantilla de plugin
-- `plantilla_supraplugin` — plantilla de ítem de supraplugin
+Búsqueda y consulta de datos:
 
-### 5.2. Herramientas nuevas por crear (marcar al implementarlas)
+- [ ] **Buscador / geocodificador** con sugerencias, resultados en panel y ficha (referencia API-IDEE: `locator` / `locatorscn`)
+- [ ] **Consulta espacial** por extensión actual o área dibujada, con resultado como capa (`QuerySpatial`)
+- [ ] **Extraer datos del mapa** por capa y ámbito, con formato de salida (`ExtractData`)
+- [ ] **Descargas por ámbito dibujado** (`DescargasIDE`)
+- [ ] **Centro de descargas 3D** con listas filtrables por distrito/barrio/manzana y URL por registro (`Descargas`)
 
-Búsqueda y consulta:
+Tiempo y medición:
 
-- [ ] **(nuevo)** Buscador / geocodificador con sugerencias (`Search`, viales y NDP) — ver 5.3: `locator`, `locatorscn`
-- [ ] **(nuevo)** Consulta espacial por extensión o área dibujada (`QuerySpatial`)
-- [ ] **(nuevo)** Extraer datos del mapa por capa y ámbito (`ExtractData`)
-- [ ] **(nuevo)** Descargas por ámbito dibujado (`DescargasIDE`)
-- [ ] **(nuevo)** Centro de descargas 3D con listas y URL por registro (`Descargas`)
-- [ ] **(nuevo)** Time Slider temporal — ver 5.3: `timeline`
+- [ ] **Time Slider** temporal (referencia API-IDEE: `timeline`)
+- [ ] **Medición de distancia y área** 2D/3D (referencia API-IDEE: `measurebar`)
+- [ ] **Caja de herramientas 3D**: sol y sombras, tiempo/atmósfera, sombras proyectadas, línea de visión y sección/corte
+- [ ] **Controlador de vuelo 3D**: ROTATE, PATH y ROUTE
+- [ ] **Perfil de elevación** sobre el terreno con exportación y estadísticas (referencia API-IDEE: `vectorsmanagement`)
 
-Medición y análisis 3D:
+Capas y tablas (ampliaciones y utilidades):
 
-- [ ] **(nuevo)** Medición de distancia y área 2D/3D (`Measurement`) — ver 5.3: `measurebar`
-- [ ] **(nuevo)** Caja de herramientas 3D (plugin con pestañas):
-  - [ ] Sol y sombras (`daylight`)
-  - [ ] Tiempo / atmósfera (`weather`)
-  - [ ] Sombras proyectadas (`shadowcast`)
-  - [ ] Línea de visión (`lineofsight`)
-  - [ ] Sección / corte (`slice`)
-- [ ] **(nuevo)** Controlador de vuelo 3D (`fly-controller`: ROTATE, PATH, ROUTE)
-- [ ] **(nuevo)** Perfil de elevación con exportación y estadísticas — ver 5.3: `vectorsmanagement`
+- [ ] **Ampliar `selectorCapas`**: conmutador de popups y etiquetas por capa
+- [ ] **Ampliar `selectorCapas`**: visor de metadatos/XML y descripción del servicio
+- [ ] **Ampliar `selectorCapas`**: exportación CSV, filtros y registros relacionados de la tabla de atributos (referencia API-IDEE: `queryattributes`)
+- [ ] **Vista general** en ventana/panel flotante (referencia API-IDEE: `overviewmap`)
 
-Visores temáticos y publicación:
+Visores temáticos 3D:
 
-- [ ] **(nuevo)** Visor de imágenes orientadas (galería, huellas, foco, navegación, popups, captura y descarga)
-- [ ] **(nuevo)** Explorador de edificios BIM (filtro y zoom por edificio sobre IFC/GLB)
-- [ ] **(nuevo)** Navegador entre páginas/vistas y ayuda guiada paso a paso — ver 5.3: `help`, `viewmanagement`
-- [ ] **(nuevo)** Imprimir por servicio de impresión (PDF A4 horizontal) — ver 5.3: `printviewmanagement`
-- [ ] **(nuevo)** Compartir (redes, correo, insertar en web) — ver 5.3: `sharemap` (y `contactlink`)
+- [ ] **Visor de imágenes orientadas**: galería, huellas, foco, navegación, popups, captura y descarga
+- [ ] **Explorador de edificios BIM**: filtro y zoom por edificio sobre modelos IFC/GLB
+- [ ] **Mapa 2D incrustado** en una página 3D (caso TÚNELES)
 
-Ampliaciones de extensiones existentes:
+Navegación y publicación:
 
-- [ ] **(ampliar `selectorCapas`)** Conmutador de popups y etiquetas por capa
-- [ ] **(ampliar `selectorCapas`)** Visor de metadatos/XML del servicio
-- [ ] **(ampliar `selectorCapas`)** Exportación CSV y filtros/registros relacionados de la tabla de atributos — ver 5.3: `queryattributes`
-- [ ] **(ampliar `selectorCapas`)** Vista general en ventana flotante (si no se usa solo el control nativo `OverviewMap`) — ver 5.3: `overviewmap`
-- [ ] **(nuevo)** Historial de extensiones (anterior/siguiente) para el 2D — ver 5.3: `viewmanagement`
-
-### 5.3. Plugins que ya existen en API-IDEE y también hay que hacer desde `ext/`
-
-Plugin de la API-IDEE → plugin propio en `ext/`, con `getState()`/`setState()` y
-sin cargar el plugin original de la API. Se indica el equivalente o relación que ya
-haya en `ext/`. La casilla se marca cuando la función quede añadida al visualizador
-base con una extensión propia de `ext/`.
-
-- [ ] `backimglayer` — selector de capa de fondo con miniaturas (equivalente en `ext/`: `selectorCapas` → `miPlugin_baseLayer`)
-- [ ] `basic` — plugin básico para crear otros plugins (equivalente en `ext/`: `pluginBase`)
-- [ ] `catalogmanager` — catálogos STAC: alta por URL, colecciones, filtros, huella, TIF y descarga (parcial en `ext/`: `catalogo`)
-- [ ] `comparators` — comparadores cortina, «spy eye» y espejo (relacionado con `comparacionVistas`, que compara vistas 2D/3D sincronizadas)
-- [ ] `contactlink` — enlaces a sitios, redes sociales y correo institucionales (sin equivalente en `ext/`)
-- [ ] `filteredsearch` — filtros sobre capas, consultas guardadas/combinadas y exportación de resultados (sin equivalente en `ext/`)
-- [ ] `help` — ayuda de cada herramienta en HTML y PDF (sin equivalente en `ext/`; base para la ayuda guiada de 5.2)
-- [ ] `incicarto` — notificación de incidencias sobre la cartografía (sin equivalente en `ext/`)
-- [ ] `infocoordinates` — coordenadas de un clic: geográficas y proyectadas, ETRS89/WGS84/REGCAN95, decimal/GGMMSS y añadir EPSG (parcial en `ext/`: `mapInfo`)
-- [ ] `information` — información GetFeatureInfo (equivalente en `ext/`: `information`)
-- [ ] `layerswitcher` — listado y gestión de capas y alta de servicios por listado o URL (parcial en `ext/`: `selectorCapas` + `catalogo`)
-- [ ] `locator` — geocodificador directo e inverso, catastro, referencia catastral, búsqueda por polígono/parcela y coordenadas (sin equivalente en `ext/`; cubre el buscador de 5.2)
-- [ ] `locatorscn` — geocodificador Pelias directo e inverso (sin equivalente en `ext/`; cubre el buscador de 5.2)
-- [ ] `magnify` — lupa/zoom sobre una o varias capas (sin equivalente en `ext/`)
-- [ ] `mapfooter` — pie de página HTML configurable con estilos (sin equivalente en `ext/`)
-- [ ] `mapheader` — cabecera de página HTML configurable (sin equivalente en `ext/`)
-- [ ] `maxextzoom` — botón a la extensión y posición original del mapa base (sin equivalente en `ext/`; control nativo `HomeButton`/`ZoomToExtent`)
-- [ ] `measurebar` — medición de distancias y áreas, trazado a mano alzada con Shift (sin equivalente en `ext/`; cubre la medición de 5.2)
-- [ ] `modal` — ventana modal de información y manual de uso (equivalente en `ext/`: `modal`)
-- [ ] `mousesrs` — coordenadas del puntero en el SRS elegido, con alta de EPSG (parcial en `ext/`: `mapInfo`)
-- [ ] `overviewmap` — vista general en panel (parcial en `ext/`: control nativo `OverviewMap`; pendiente la ventana flotante de 5.2)
-- [ ] `printviewmanagement` — impresión con plantilla, imagen de cliente, capas precargadas, WLD y DPI (sin equivalente en `ext/`; cubre la impresión de 5.2)
-- [ ] `queryattributes` — tabla de atributos con filtros por extensión/polígono, columnas configurables, refresco al desplazar y exportación (parcial en `ext/`: `selectorCapas` tabla + `alphanumericLayer`)
-- [ ] `rastermanagement` — edición de estilos de capas ráster GeoTIFF (parcial en `ext/`: `geoprocesos` + `geotiffLayer`)
-- [ ] `selectionzoom` — elección del área geográfica de la capa de fondo con vistas predefinidas (sin equivalente en `ext/`)
-- [ ] `sharemap` — copiar la URL del mapa con todas las capas cargadas (sin equivalente en `ext/`; cubre «Compartir» de 5.2)
-- [ ] `stereoscopic` — vista 3D por anaglifos y orbitación 3D (equivalente en `ext/`: `estereoscopia`)
-- [ ] `storymap` — historia en carrusel por pasos (equivalente en `ext/`: `storymap`)
-- [ ] `stylemanager` — simbología vectorial: simple, coropletas, proporcionales, categorías, estadísticos, cluster y mapas de calor (sin equivalente en `ext/`)
-- [ ] `timeline` — línea del tiempo simple, relativa y absoluta (sin equivalente en `ext/`; cubre el Time Slider de 5.2)
-- [ ] `vectorsmanagement` — dibujo y edición de geometrías, perfiles topográficos, áreas de influencia y descarga (parcial en `ext/`: `geoprocesos`; cubre el perfil de elevación de 5.2)
-- [ ] `viewmanagement` — vistas: centrar vistas, zoom por caja, historial de vistas visitadas y zoom a vista (sin equivalente en `ext/`; cubre el historial de 5.2)
-- [ ] `wfstcontrols` — edición WFST: dibujar, modificar, eliminar, editar atributos y guardar cambios (sin equivalente en `ext/`)
+- [ ] **Navegador entre páginas y vistas** (menú lateral y vistas 2024/2019) y ayuda guiada paso a paso (referencia API-IDEE: `viewmanagement` / `help`)
+- [ ] **Historial de extensiones** anterior/siguiente para el 2D (referencia API-IDEE: `viewmanagement`)
+- [ ] **Imprimir** por servicio de impresión a PDF A4 horizontal (referencia API-IDEE: `printviewmanagement`)
+- [ ] **Compartir** por redes, correo o inserción en web (referencia API-IDEE: `sharemap`)
