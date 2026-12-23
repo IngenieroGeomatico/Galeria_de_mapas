@@ -2798,11 +2798,18 @@
      * @returns {Object} this
      */
     cerrarBarra() {
+      // Consolidar estado al cerrar: el host recupera el encuadre de la vista
+      // principal para que el mapa base quede coherente al volver.
+      try {
+        var principal = this.getPrincipalView();
+        if (principal && principal.lastView) this._sincronizarHostDesdeVista(principal.lastView);
+      } catch (e) { /* no bloquear el cierre */ }
       if (this._supra) this._supra.setVisible(false);
       this._mostrarEscenario(false);
       this._botonMapaOculto(false);
       this._detenerVigilanciaCapasHost();
       this._sincronizarSupra();
+      this._emitActiveViewEvent(this.getPrincipalView());
       return this;
     }
 
@@ -3599,10 +3606,12 @@
       this._engancharVigilanciaCapasHost();
       if (this._hostPollTimer) return this;
       var self = this;
+      // Fallback de seguridad para cambios sin evento fiable (p. ej. opacidad).
+      // Los cambios estructurales se capturan por eventos en _engancharVigilanciaCapasHost.
       this._hostPollTimer = setInterval(function () {
         self._sincronizarCapasHost(false);
         self._sincronizarProyeccionHost(false);
-      }, 500);
+      }, 1500);
       this._sincronizarCapasHost(true);
       this._sincronizarProyeccionHost(true);
       return this;
@@ -3862,18 +3871,49 @@
       return this.getView(this.activeViewId) || this.views[0] || null;
     }
 
+    _emitActiveViewEvent(view) {
+      try {
+        var v = view || this.getPrincipalView();
+        var detail = {
+          viewId: v ? v.id : this.activeViewId,
+          name: v ? v.name : null,
+          impl: v ? v.impl : null,
+          mode: this.mode,
+        };
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+          var Ev = window.CustomEvent;
+          if (typeof Ev === 'function') {
+            window.dispatchEvent(new Ev('cmpv:activeview', { detail: detail }));
+          } else if (typeof document !== 'undefined' && document.createEvent) {
+            var e = document.createEvent('CustomEvent');
+            e.initCustomEvent('cmpv:activeview', false, false, detail);
+            window.dispatchEvent(e);
+          }
+        }
+      } catch (e) { /* no interrumpir la comparación */ }
+    }
+
     setVistaPrincipal(id) {
       var next = this.getView(id);
       if (!next) return;
       this.views.forEach(function (v) { v.isPrimary = (v.id === id); });
       // El mapa principal es el que recibe cambios del host / alimenta mapInfo.
       this.activeViewId = id;
+      // 1) Vista -> host: el host refleja primero la vista seleccionada para no
+      //    pisar su estado con datos viejos del host (centro/resolución/rotación).
+      try { this._syncingHostFromView = false; } catch (e) {}
+      if (next.lastView) this._sincronizarHostDesdeVista(next.lastView);
+      // 2) Host -> vista: proyección/capas. Para vistas _hostSync el host es la
+      //    fuente de verdad de capas; para vistas con config propia no se fuerzan
+      //    capas del host (ver _sincronizarCapasHost).
       try { this._hostCapasFp = this._huellaCapasHost(); } catch (e) {}
       try { this._hostProjCode = null; } catch (e) {}
       this._sincronizarProyeccionHost(true);
       this._sincronizarCapasHost(true);
+      // 3) UI/controles y notificación.
       this._broadcastControls();
       this._refreshUI();
+      this._emitActiveViewEvent(next);
       if (this._syncShares && this._syncShares()) this._schedulePublishState();
     }
 
@@ -4054,6 +4094,9 @@
         var impl = (typeof map.getMapImpl === "function") ? map.getMapImpl() : null;
         if (!impl) return;
 
+        // Evento genérico para plugins/consumidores externos (puente formal fase 2).
+        this._emitHostPointerEvent(tipoEv, d, v, lonlat, coord);
+
         // Host en OL: despachar evento en la proyección del host.
         if (impl && typeof impl.getView === "function") {
           var view = impl.getView();
@@ -4084,23 +4127,47 @@
           return;
         }
 
-        // Host en Cesium: intentar reenviar al plugin information si está activo.
+        // Host en Cesium: despacho genérico por capacidad (sin acoplar a un nombre
+        // de plugin concreto). Se intenta primero un contrato explícito y luego el
+        // método de consulta puntual que usan plugins como information.
         if (impl && impl.scene && impl.camera && lonlat && tipoEv === "singleclick") {
-          var info = null;
-          try {
-            (map.getPlugins() || []).forEach(function (p) {
-              if (p && p.name === "miPlugin_information" && p._active) info = p;
-            });
-          } catch (e) {}
-          if (info && typeof info._consultarEnPunto === "function") {
-            var cartesian = null;
-            if (d.cartesian && window.Cesium && window.Cesium.Cartesian3) {
-              cartesian = new window.Cesium.Cartesian3(Number(d.cartesian.x), Number(d.cartesian.y), Number(d.cartesian.z));
-            }
-            info._consultarEnPunto({ lng: lonlat[0], lat: lonlat[1] }, [lonlat[0], lonlat[1]], null, cartesian, false);
+          var payload = { lng: lonlat[0], lat: lonlat[1], coord: [lonlat[0], lonlat[1]], original: d, view: v };
+          var cartesian = null;
+          if (d.cartesian && window.Cesium && window.Cesium.Cartesian3) {
+            cartesian = new window.Cesium.Cartesian3(Number(d.cartesian.x), Number(d.cartesian.y), Number(d.cartesian.z));
           }
+          var plugins = [];
+          try { plugins = (typeof map.getPlugins === 'function' && map.getPlugins()) || []; } catch (e) { plugins = []; }
+          plugins.forEach(function (p) {
+            if (!p) return;
+            try {
+              if (typeof p.handleCmpvClick === 'function') {
+                p.handleCmpvClick(payload, cartesian);
+                return;
+              }
+              if (p._active && typeof p._consultarEnPunto === 'function') {
+                p._consultarEnPunto({ lng: lonlat[0], lat: lonlat[1] }, [lonlat[0], lonlat[1]], null, cartesian, false);
+              }
+            } catch (e) { /* un plugin no debe romper el despacho */ }
+          });
         }
       } catch (e) {}
+    }
+
+    _emitHostPointerEvent(tipoEv, d, v, lonlat, coord) {
+      try {
+        var detail = {
+          type: tipoEv,
+          viewId: v ? v.id : null,
+          lonlat: lonlat || null,
+          coord: coord || null,
+          dragging: !!(d && d.dragging),
+          original: d || null,
+        };
+        if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function') {
+          window.dispatchEvent(new window.CustomEvent('cmpv:hostpointer', { detail: detail }));
+        }
+      } catch (e) { /* no interrumpir */ }
     }
 
     // Reconciliar orientación entre motores: OL usa `rotation` (2D, radianes,
