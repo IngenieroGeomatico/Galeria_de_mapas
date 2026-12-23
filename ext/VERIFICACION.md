@@ -178,11 +178,12 @@ sección de esa extensión del apartado 6.
 - [x] **maplibreLayer** — [muestra](./_comun/showcase.html?ext=maplibreLayer) · [maplibre](../mapas/tiposDeCapas/capas/maplibre/index.html) · fecha: 2026-12-22
 - [ ] **mbtilesLayer** — [muestra](./_comun/showcase.html?ext=mbtilesLayer) · [mbtiles](../mapas/tiposDeCapas/capas/mbtiles/index.html) · fecha: ____
 - [ ] **pmtilesLayer** — [muestra](./_comun/showcase.html?ext=pmtilesLayer) · [pmtiles](../mapas/tiposDeCapas/capas/pmtiles/index.html) · fecha: ____
+- [ ] **bigqueryLayer** — [muestra](./_comun/showcase.html?ext=bigqueryLayer) · [BigQuery](../mapas/BigQuery/index.html) · fecha: 2026-12-21
 
 ### 5.2. Plugins de herramienta
 
 - [x] **attribution** — [muestra](./_comun/showcase.html?ext=attribution) · [LucesdeBohemia](../mapas/LucesdeBohemia/index.html) · fecha: ____
-- [ ] **bigqueryLayer** — [muestra](./_comun/showcase.html?ext=bigqueryLayer) · [BigQuery](../mapas/BigQuery/index.html) · fecha: 2026-12-21
+
 - [ ] **cambioImpl** — [muestra](./_comun/showcase.html?ext=cambioImpl) · [Visualizador](../mapas/Visualizador/index.html) · fecha: ____
 - [ ] **catalogo** — [muestra](./_comun/showcase.html?ext=catalogo) · [Visualizador2](../mapas/Visualizador2/index.html) · fecha: ____
 - [ ] **comparacionVistas** — [muestra](./_comun/showcase.html?ext=comparacionVistas) · [comparacionVistas](../mapas/comparacionVistas/index.html) · fecha: ____
@@ -207,11 +208,16 @@ sección de esa extensión del apartado 6.
 
 ### 5.3. Utilidades y parches
 
-- [ ] **dashboard** — [muestra](./_comun/showcase.html?ext=dashboard) · sin visor propio · fecha: ____
 - [ ] **getWMC_cesium** — [muestra](./_comun/showcase.html?ext=getWMC_cesium) · sin visor propio · fecha: ____
-- [ ] **graphic** — [muestra](./_comun/showcase.html?ext=graphic) · sin visor propio · fecha: ____
 - [ ] **pluginBase** — [muestra](./_comun/showcase.html?ext=pluginBase) · sin visor propio · fecha: ____
 - [ ] **quicklayers_cesium** — [muestra](./_comun/showcase.html?ext=quicklayers_cesium) · sin visor propio · fecha: ____
+
+
+### 5.4. Utilidades
+- [ ] **graphic** — [muestra](./_comun/showcase.html?ext=graphic) · sin visor propio · fecha: ____
+- [ ] **dashboard** — [muestra](./_comun/showcase.html?ext=dashboard) · sin visor propio · fecha: ____
+
+
 
 ---
 
