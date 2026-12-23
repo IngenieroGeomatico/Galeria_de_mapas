@@ -28,6 +28,8 @@ extensiones existentes se pueden montar.
 - En este documento **no se nombran fichas, productos ni dominios del fabricante** de
   la plataforma sobre la que están montados los visores de referencia. Se describen
   los conceptos («configuración de la aplicación», «escena web», «widget», etc.).
+- El **apartado 5** es una lista con casillas para ir marcando los plugins a medida
+  que se añaden a un visualizador base.
 
 En las tablas de herramientas:
 
@@ -347,3 +349,114 @@ Ordenadas por bloques para poder abordarlas de una en una:
 - Todo plugin nuevo debe implementar `getState()`/`setState(state, map)` y guardar
   identificadores estables (`legend`/`name`), no `idLayer`, para sobrevivir al
   cambio 2D/3D (`cambioImpl`).
+
+---
+
+## 5. Lista de plugins para el visualizador base (casillas)
+
+> Ir cambiando `[ ]` por `[x]` a medida que se incorporen al visualizador base.
+> Las líneas marcadas **(nuevo)** son huecos sin extensión en `ext/` que hay que
+> crear antes de poder marcarlas.
+
+### 5.1. Extensión existente en `ext/` (marcar al añadirla)
+
+Base y controles:
+
+- [ ] `pluginBase` — plugin base semilla
+- [ ] `supraplugin` — infraestructura de barra/ítems agrupados
+- [ ] `areaControls` — banda de controles
+- [ ] `cambioImpl` — cambio de implementación 2D/3D
+- [ ] `comparacionVistas` — comparador de vistas 2D/3D sincronizado
+- [ ] `mapInfo` — escala, zoom, coordenadas y selector de SRS
+- [ ] `controlLocation` — botón «Mi ubicación»
+- [ ] `controlRotate` — dial de rotación (brújula)
+- [ ] `attribution` — atribución y créditos
+- [ ] `upgradeLibs` — actualizador de librerías
+- [ ] `georrefTeselas` — georreferenciador de teselas
+
+Capas y gestión de capas:
+
+- [ ] `selectorCapas` — galería de mapas base (`miPlugin_baseLayer`) y árbol de capas (`miPlugin_layerSwitcher`)
+- [ ] `leyenda` — leyenda de capas
+- [ ] `catalogo` — catálogo de capas y alta por URL/ficheros
+- [ ] `information` — información del punto (identify/popups)
+- [ ] `alphanumericLayer` — capas alfanuméricas
+- [ ] `joinLayer` — unión de capas
+- [ ] `bboxFeatures` — objetos geográficos por BBOX/páginas
+- [ ] `ineLayer` — datos del INE
+- [ ] `madridOpenDataLayer` — datos abiertos del Ayuntamiento de Madrid
+- [ ] `CalidadAireMadridTiempoReal` — calidad del aire en tiempo real
+- [ ] `FiltroCapasPuntosHistoricos` — filtro de puntos históricos
+- [ ] `controlClampToGroundLayers` — proyección de geometrías sobre el terreno
+
+Formatos de capa:
+
+- [ ] `MVTLayer` — teselas vectoriales MVT
+- [ ] `maplibreLayer` — MapLibre
+- [ ] `pmtilesLayer` — PMTiles
+- [ ] `mbtilesLayer` — MBTiles
+- [ ] `flatgeobufLayer` — FlatGeobuf
+- [ ] `geoparquetLayer` — GeoParquet
+- [ ] `geotiffLayer` — GeoTIFF
+- [ ] `bigqueryLayer` — BigQuery
+- [ ] `copcLayer` — nubes de puntos COPC (3D) y huella (2D)
+- [ ] `ifcLayer` — IFC/BIM
+- [ ] `glbLayer` — glTF/GLB no georreferenciados
+- [ ] `imageLayer` — imágenes no georreferenciadas
+- [ ] `getWMC_cesium` — carga de servicios WMC (Web Map Context) en 3D
+- [ ] `quicklayers_cesium` — capas rápidas en 3D
+- [ ] `layergroup_cesium` — grupos de capas en 3D (no modificar salvo encargo)
+
+Estadística, análisis y paneles:
+
+- [ ] `graphic` — gráficas estadísticas
+- [ ] `dashboard` — cuadros de mandos
+- [ ] `geoprocesos` — geoprocesos vectoriales y ráster
+- [ ] `estereoscopia` — vista estéreo
+- [ ] `vueloFotogrametrico` — vuelo fotogramétrico
+- [ ] `modal` — ventanas modales
+- [ ] `storymap` — recorrido de pasos
+
+Plantillas de referencia (no se añaden al visualizador, sin casilla):
+
+- `plantilla_plugin` — plantilla de plugin
+- `plantilla_supraplugin` — plantilla de ítem de supraplugin
+
+### 5.2. Herramientas nuevas por crear (marcar al implementarlas)
+
+Búsqueda y consulta:
+
+- [ ] **(nuevo)** Buscador / geocodificador con sugerencias (`Search`, viales y NDP)
+- [ ] **(nuevo)** Consulta espacial por extensión o área dibujada (`QuerySpatial`)
+- [ ] **(nuevo)** Extraer datos del mapa por capa y ámbito (`ExtractData`)
+- [ ] **(nuevo)** Descargas por ámbito dibujado (`DescargasIDE`)
+- [ ] **(nuevo)** Centro de descargas 3D con listas y URL por registro (`Descargas`)
+- [ ] **(nuevo)** Time Slider temporal
+
+Medición y análisis 3D:
+
+- [ ] **(nuevo)** Medición de distancia y área 2D/3D (`Measurement`)
+- [ ] **(nuevo)** Caja de herramientas 3D (plugin con pestañas):
+  - [ ] Sol y sombras (`daylight`)
+  - [ ] Tiempo / atmósfera (`weather`)
+  - [ ] Sombras proyectadas (`shadowcast`)
+  - [ ] Línea de visión (`lineofsight`)
+  - [ ] Sección / corte (`slice`)
+- [ ] **(nuevo)** Controlador de vuelo 3D (`fly-controller`: ROTATE, PATH, ROUTE)
+- [ ] **(nuevo)** Perfil de elevación con exportación y estadísticas
+
+Visores temáticos y publicación:
+
+- [ ] **(nuevo)** Visor de imágenes orientadas (galería, huellas, foco, navegación, popups, captura y descarga)
+- [ ] **(nuevo)** Explorador de edificios BIM (filtro y zoom por edificio sobre IFC/GLB)
+- [ ] **(nuevo)** Navegador entre páginas/vistas y ayuda guiada paso a paso
+- [ ] **(nuevo)** Imprimir por servicio de impresión (PDF A4 horizontal)
+- [ ] **(nuevo)** Compartir (redes, correo, insertar en web)
+
+Ampliaciones de extensiones existentes:
+
+- [ ] **(ampliar `selectorCapas`)** Conmutador de popups y etiquetas por capa
+- [ ] **(ampliar `selectorCapas`)** Visor de metadatos/XML del servicio
+- [ ] **(ampliar `selectorCapas`)** Exportación CSV y filtros/registros relacionados de la tabla de atributos
+- [ ] **(ampliar `selectorCapas`)** Vista general en ventana flotante (si no se usa solo el control nativo `OverviewMap`)
+- [ ] **(nuevo)** Historial de extensiones (anterior/siguiente) para el 2D
