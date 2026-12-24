@@ -3449,6 +3449,32 @@
         const lienzo = escena.canvas;
         this._on(lienzo, 'pointermove', function (ev) { self._alMoverPuntero3D(ev); }, { passive: true });
         this._on(lienzo, 'mousemove', function (ev) { self._alMoverPuntero3D(ev); }, { passive: true });
+        // Con el comparador abierto la interacción ocurre en los iframes y el
+        // lienzo del host no recibe el ratón: comparacionVistas reenvía el
+        // puntero de CUALQUIER vista como evento cmpv:hostpointer, de aquí se
+        // sacan las coordenadas para la tira igual que si el ratón fuera sobre
+        // el propio lienzo.
+        this._on(window, 'cmpv:hostpointer', function (ev) {
+          const det = ev && ev.detail;
+          if (!det || det.type !== 'pointermove') return;
+          const ll = det.lonlat;
+          if (!ll || !isFinite(ll[0]) || !isFinite(ll[1])) return;
+          const escena = self._escenaCesium();
+          if (!escena || !escena.globe) return;
+          let altura = 0;
+          try {
+            const carto = escena.globe.ellipsoid && typeof escena.globe.ellipsoid.cartographicFromDegrees === 'function'
+              ? escena.globe.ellipsoid.cartographicFromDegrees(ll[0], ll[1])
+              : (window.Cesium && window.Cesium.Cartographic ? window.Cesium.Cartographic.fromDegrees(ll[0], ll[1]) : null);
+            if (carto) {
+              const delTerreno = escena.globe.getHeight(carto);
+              if (typeof delTerreno === 'number' && isFinite(delTerreno)) altura = delTerreno;
+            }
+          } catch (e) {
+            altura = 0;
+          }
+          self._enColaPuntero(self._coordenadasDelModo3D(Number(ll[0]), Number(ll[1]), altura));
+        });
         // La salida del ratón se escucha en el contenedor del mapa y NO en el
         // lienzo, igual que en 2D: el panel de lectura va montado encima del
         // lienzo, así que al pasarle por encima el lienzo recibe `mouseleave`

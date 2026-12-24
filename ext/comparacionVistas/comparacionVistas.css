@@ -900,12 +900,25 @@
 .cmpv-sidenav__resizer:hover::before,.cmpv-sidenav__resizer.is-dragging::before{background:rgba(245,113,5,.8);}
 .cmpv-sidenav.is-resizing{transition:none !important;user-select:none;}
 
+/* Borde de la vista principal: señaliza cuál es sobre la que actúan las
+   extensiones del host (mapInfo, information...). Va en un pseudo-elemento
+   para pintarse por encima del iframe sin bloquear eventos. */
+.cmpv-view--primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border: 3px solid #2e7d32;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
 /* Chip de foco: vista principal sobre la que actúan las extensiones del host. */
 .cmpv-focus-chip {
   position: absolute;
   left: 12px;
   bottom: 12px;
-  z-index: 30;
+  z-index: 900;
   max-width: calc(100% - 24px);
   padding: 7px 12px;
   border-radius: 999px;

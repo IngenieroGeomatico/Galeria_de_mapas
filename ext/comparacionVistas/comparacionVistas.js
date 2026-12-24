@@ -772,11 +772,16 @@
           var c = window.ol.proj.fromLonLat([v.lon, v.lat], view.getProjection().getCode());
           view.setCenter(c);
           // La resolución llega en METROS REALES de terreno por píxel (la
-          // emisora la corrigió con el factor de escala cos(lat) si era OL,
-          // y Cesium mide el terreno directamente): deshacer el factor para
-          // convertirla a unidades de proyección Web Mercator. Si no viene,
-          // caer al zoom.
-          if (typeof v.resolution === "number") view.setResolution(v.resolution / Math.cos(v.lat * Math.PI / 180));
+          // emisora la midió con getPointResolution en OL o con el globo en
+          // Cesium). Para pasarla a unidades de la proyección de esta vista se
+          // divide por el factor de la PROYECCIÓN en ese centro: no vale
+          // cos(lat), que solo coincide en EPSG:3857 y en una UTM (25830) hacía
+          // crecer/decrecer la escala en cada eco (bucle de zoom).
+          if (typeof v.resolution === "number") {
+            var factor = factorProyeccion(view, c);
+            if (!(factor > 0) || !isFinite(factor)) factor = Math.cos(v.lat * Math.PI / 180);
+            view.setResolution(v.resolution / (factor || 1));
+          }
           else if (typeof v.zoom === "number") view.setZoom(v.zoom);
           // Rotación 2D del view remoto (0 = north-up).
           if (typeof v.rotation === "number") view.setRotation(v.rotation);
@@ -869,6 +874,8 @@
     // Modo de controles dentro del iframe: true (todos), false (ninguno) o
     // "minimo" (label + botón 2D/3D + plugins declarados en views[].plugins).
     var _controlsVisible = true;
+    // Etiqueta con el nombre de la vista: independiente del nivel de controles.
+    var _showLabels = true;
     // Nombres de los plugins declarados explícitamente en la config de esta
     // vista (views[].plugins): sus paneles son los únicos que siguen visibles
     // en el modo "minimo".
@@ -952,19 +959,39 @@
             } catch (e) {}
           });
         } else if (impl && impl.scene && impl.camera && window.Cesium) {
-          var handler = new window.Cesium.ScreenSpaceEventHandler(impl.scene.canvas);
+          var C = window.Cesium;
+          var handler = new C.ScreenSpaceEventHandler(impl.scene.canvas);
           handler.setInputAction(function (movement) {
             try {
               var pos = movement && (movement.position || movement.endPosition);
               if (!pos) return;
               var cartesian = impl.scene.pickPosition(pos) || impl.camera.pickEllipsoid(pos, impl.scene.globe.ellipsoid);
               if (!cartesian) return;
-              var carto = window.Cesium.Cartographic.fromCartesian(cartesian);
-              var lon = window.Cesium.Math.toDegrees(carto.longitude);
-              var lat = window.Cesium.Math.toDegrees(carto.latitude);
+              var carto = C.Cartographic.fromCartesian(cartesian);
+              var lon = C.Math.toDegrees(carto.longitude);
+              var lat = C.Math.toDegrees(carto.latitude);
               postToParent({ type: "cmpv:click", lonlat: [lon, lat], cartesian: { x: cartesian.x, y: cartesian.y, z: cartesian.z } });
             } catch (e) {}
-          }, window.Cesium.ScreenSpaceEventType.LEFT_CLICK);
+          }, C.ScreenSpaceEventType.LEFT_CLICK);
+          // Movimiento del puntero en 3D: el host (mapInfo) también debe ver
+          // las coordenadas cuando el ratón pasa por una vista Cesium (sea o no
+          // la principal). Se limita igual que en OL para no inundar el puente.
+          var lastMove3d = 0;
+          handler.setInputAction(function (movement) {
+            try {
+              var now = Date.now();
+              if (now - lastMove3d < 80) return;
+              lastMove3d = now;
+              var pos = movement && movement.endPosition;
+              if (!pos) return;
+              var cartesian = impl.scene.pickPosition(pos) || impl.camera.pickEllipsoid(pos, impl.scene.globe.ellipsoid);
+              if (!cartesian) return;
+              var carto = C.Cartographic.fromCartesian(cartesian);
+              var lon = C.Math.toDegrees(carto.longitude);
+              var lat = C.Math.toDegrees(carto.latitude);
+              postToParent({ type: "cmpv:pointer", lonlat: [lon, lat], pixel: [pos.x, pos.y] });
+            } catch (e) {}
+          }, C.ScreenSpaceEventType.MOUSE_MOVE);
         }
       } catch (e) {}
     }
@@ -991,15 +1018,21 @@
         // padre se queda con el estado anterior (medido: la vista 3D seguia
         // informando 6367 m/px, el de la vista por defecto del globo, con el
         // mapa ya colocado). Al soltar el guard se reenvia el estado real.
-        setTimeout(function () {
-          try { var m = buildViewMsg(); if (m) postToParent(m); } catch (e) {}
-        }, 500);
+        // Solo en Cesium: en OL los cambios son síncronos y este informe
+        // diferido pillaba al padre DESPUÉS de su guard de 120 ms, provocando
+        // un ping-pong entre vistas que las dejaba "trancadas" al moverse.
+        if (IMPL === "cesium") {
+          setTimeout(function () {
+            try { var m = buildViewMsg(); if (m) postToParent(m); } catch (e) {}
+          }, 500);
+        }
       } else if (d.type === "cmpv:getView") {
         // Responder con el estado completo (extent + centro/zoom + orientación).
         var msg = buildViewMsg();
         if (msg) postToParent(msg);
       } else if (d.type === "cmpv:setControls") {
         if (typeof d.name === "string" && d.name && ETIQUETA) ETIQUETA.textContent = d.name;
+        if (typeof d.showLabels === "boolean") applyLabelsVisibility(d.showLabels);
         applyControlsVisibility(d.visible);
       } else if (d.type === "cmpv:setConfig") {
         applyConfig(d.config, d.replace === true);
@@ -1320,6 +1353,13 @@
       if (camb) camb.style.display = (modo === false) ? "none" : "";
     }
 
+    // Pinta u oculta la etiqueta con el nombre de la vista, con independencia
+    // del nivel de controles elegido.
+    function applyLabelsVisibility(mostrar) {
+      _showLabels = (mostrar !== false);
+      if (document.body) document.body.classList.toggle("cmpv-sin-etiquetas", !_showLabels);
+    }
+
     // --- Arranque ---------------------------------------------------------
     (async function boot() {
       try { await loadApi(); }
@@ -1522,6 +1562,8 @@
     var _builtImpl = null;
     var _syncMode = "extent";
     var _showControls = true;
+    var _showLabels = true;
+    var _declaredPluginNames = [];
 
     function showAviso(txt) {
       if (aviso) { aviso.textContent = txt; aviso.style.display = "flex"; }
@@ -1580,6 +1622,33 @@
     /* ---------- Conversión de encuadre (idéntica a _vistaBoot) ---------- */
     function altitudeForZoom(z) { var base = 40075016.686; return (base / Math.pow(2, z)) * 1.0; }
     function zoomForAltitude(alt) { var base = 40075016.686; return Math.log2(base / Math.max(1, alt)); }
+
+    // Factor metros reales por unidad de resolución de OL en un punto (se
+    // duplica de _vistaBoot porque cada documento serializa sus funciones).
+    // En EPSG:3857 coincide con cos(lat); en una UTM (25830) ~1.
+    function factorProyeccion(view, punto) {
+      try {
+        if (!view || typeof view.getProjection !== "function") return null;
+        var proyeccion = view.getProjection();
+        if (!proyeccion) return null;
+        var centro = (punto && isFinite(punto[0]) && isFinite(punto[1]))
+          ? [Number(punto[0]), Number(punto[1])]
+          : (typeof view.getCenter === "function" ? view.getCenter() : null);
+        if (!centro || !isFinite(centro[0]) || !isFinite(centro[1])) return null;
+        var mpu = (typeof proyeccion.getMetersPerUnit === "function") ? Number(proyeccion.getMetersPerUnit()) : 1;
+        if (!isFinite(mpu) || mpu <= 0) return null;
+        var delPunto;
+        if (window.ol && window.ol.proj && typeof window.ol.proj.getPointResolution === "function") {
+          delPunto = window.ol.proj.getPointResolution(proyeccion, 1 / mpu, centro, "m");
+        } else if (typeof proyeccion.getPointResolutionFunc === "function") {
+          delPunto = Number(proyeccion.getPointResolutionFunc()(1 / mpu, centro)) * mpu;
+        } else {
+          delPunto = 1 / mpu;
+        }
+        var factor = Number(delPunto) * mpu;
+        return (isFinite(factor) && factor > 0) ? factor : null;
+      } catch (e) { return null; }
+    }
 
     // Resolución efectiva (metros por píxel) en el CENTRO de la pantalla de una
     // vista Cesium (ver getCesiumCenterRes en _vistaBoot): distancia sobre el
@@ -1804,18 +1873,26 @@
           var ll = window.ol.proj.toLonLat(c, view.getProjection().getCode());
           // La rotación 2D se incluye siempre (0 = north-up). La resolución se
           // normaliza a METROS REALES de terreno por píxel (misma métrica que
-          // la medida en Cesium): la resolución de OL está en unidades de
-          // proyección Web Mercator, cuyo factor de escala es cos(latitud). Los
-          // accesos a la vista se protegen con typeof: un impl con getView que
-          // NO sea un view de OpenLayers (p.ej. el de Cesium en API-CNIG) no
-          // debe romper el reporte (view.getResolution es undefined → la
-          // resolución se omite y el receptor cae a la rama por zoom).
+          // la medida en Cesium): la resolución de OL está en unidades de la
+          // PROYECCIÓN de la vista, así que se pregunta su factor con
+          // getPointResolution (≈cos(lat) en 3857, ≈1 en una UTM como 25830).
+          // Los accesos a la vista se protegen con typeof: un impl con getView
+          // que NO sea un view de OpenLayers (p.ej. el de Cesium en API-CNIG)
+          // no debe romper el reporte.
+          var resolucionM = undefined;
+          if (typeof view.getResolution === "function") {
+            var r0 = Number(view.getResolution());
+            if (isFinite(r0) && r0 > 0) {
+              var factor = factorProyeccion(view, c);
+              if (!(factor > 0) || !isFinite(factor)) factor = Math.cos(ll[1] * Math.PI / 180);
+              resolucionM = r0 * (factor || 1);
+              if (!(isFinite(resolucionM) && resolucionM > 0)) resolucionM = undefined;
+            }
+          }
           return {
             lon: ll[0], lat: ll[1],
             zoom: (typeof view.getZoom === "function") ? view.getZoom() : undefined,
-            resolution: (typeof view.getResolution === "function")
-              ? view.getResolution() * Math.cos(ll[1] * Math.PI / 180)
-              : undefined,
+            resolution: resolucionM,
             rotation: (typeof view.getRotation === "function") ? view.getRotation() : undefined,
           };
         } else if (impl && impl.scene && impl.camera) {
@@ -1911,11 +1988,16 @@
           var c = window.ol.proj.fromLonLat([v.lon, v.lat], view.getProjection().getCode());
           view.setCenter(c);
           // La resolución llega en METROS REALES de terreno por píxel (la
-          // emisora la corrigió con el factor de escala cos(lat) si era OL,
-          // y Cesium mide el terreno directamente): deshacer el factor para
-          // convertirla a unidades de proyección Web Mercator. Si no viene,
-          // caer al zoom.
-          if (typeof v.resolution === "number") view.setResolution(v.resolution / Math.cos(v.lat * Math.PI / 180));
+          // emisora la midió con getPointResolution en OL o con el globo en
+          // Cesium). Para pasarla a unidades de la proyección de esta vista se
+          // divide por el factor de la PROYECCIÓN en ese centro: no vale
+          // cos(lat), que solo coincide en EPSG:3857 y en una UTM (25830) hacía
+          // crecer/decrecer la escala en cada eco (bucle de zoom).
+          if (typeof v.resolution === "number") {
+            var factor = factorProyeccion(view, c);
+            if (!(factor > 0) || !isFinite(factor)) factor = Math.cos(v.lat * Math.PI / 180);
+            view.setResolution(v.resolution / (factor || 1));
+          }
           else if (typeof v.zoom === "number") view.setZoom(v.zoom);
           // Rotación 2D del view remoto (0 = north-up).
           if (typeof v.rotation === "number") view.setRotation(v.rotation);
@@ -2032,6 +2114,22 @@
     }
 
     /* ---------- Reconstrucción de capas/plugins/controles ---------- */
+    function marcarPanelesDeclarados() {
+      if (!_declaredPluginNames.length) return;
+      var panels = document.querySelectorAll(".m-panel");
+      for (var i = 0; i < panels.length; i++) {
+        var p = panels[i];
+        if (p.classList && p.classList.contains("cmpv-plugin-declarado")) continue;
+        var etiqueta = ((typeof p.className === "string" ? p.className : "") + " " + (p.id || "")).toLowerCase();
+        for (var j = 0; j < _declaredPluginNames.length; j++) {
+          var sufijo = String(_declaredPluginNames[j] || "").replace(/^miPlugin_/i, "").toLowerCase();
+          if (sufijo && etiqueta.indexOf(sufijo) !== -1) {
+            p.classList.add("cmpv-plugin-declarado");
+            break;
+          }
+        }
+      }
+    }
     function applyConfig(cfg) {
       if (!cfg || !_map) return;
       var IDEE = window.IDEE;
@@ -2053,18 +2151,23 @@
       try {
         (cfg.plugins || []).forEach(function (p) {
           if (!p || !p.name) return;
+          if (_declaredPluginNames.indexOf(p.name) === -1) _declaredPluginNames.push(p.name);
           if (IDEE.plugin && IDEE.plugin[p.name]) {
             try { _map.addPlugin(new IDEE.plugin[p.name](p.params || {})); }
             catch (e) { console.warn("[ventana] Plugin " + p.name + " no reconstruible:", e); }
           } else { console.warn("[ventana] Plugin no disponible:", p.name); }
         });
+        marcarPanelesDeclarados();
       } catch (e) { console.warn("[ventana] Error añadiendo plugins:", e); }
     }
 
     function applyControlsVisibility(visible) {
-      _showControls = (visible !== false);
+      _showControls = (visible === 'minimo') ? 'minimo' : (visible !== false && visible !== 'ninguno');
+      var mostrar = (_showControls !== false);
       var areas = document.querySelectorAll(".m-area");
-      for (var i = 0; i < areas.length; i++) areas[i].style.display = _showControls ? "" : "none";
+      for (var i = 0; i < areas.length; i++) areas[i].style.display = mostrar ? "" : "none";
+      if (document.body) document.body.classList.toggle("cmpv-minimo", _showControls === "minimo");
+      if (_showControls === "minimo") marcarPanelesDeclarados();
     }
 
     /* ---------- Sincronización de cámara con el maestro ---------- */
@@ -2185,12 +2288,14 @@
       _receivedState = true;
       if (!snap || !snap.views) return;
       if (snap.syncMode === "center" || snap.syncMode === "extent") _syncMode = snap.syncMode;
-      if (typeof snap.showControls === "boolean") {
-        _showControls = snap.showControls;
+      if (typeof snap.showLabels === "boolean") _showLabels = snap.showLabels;
+      if (snap.showControls !== undefined) {
         // Si el mapa ya está construido, aplica el cambio en vivo (ocultar/
         // mostrar los controles/plugins). applyControlsVisibility también
         // guarda _showControls.
-        if (_built) applyControlsVisibility(_showControls);
+        if (_built) applyControlsVisibility(snap.showControls);
+        else _showControls = (snap.showControls === 'minimo') ? 'minimo'
+          : (snap.showControls !== false && snap.showControls !== 'ninguno');
       }
 
       var v = null;
@@ -2201,7 +2306,7 @@
       }
       if (etiqueta) {
         etiqueta.textContent = v.name || VID;
-        etiqueta.style.display = "";
+        etiqueta.style.display = _showLabels ? "" : "none";
       }
       document.title = (v.name || VID) + " · sincronizada";
 
@@ -2367,8 +2472,14 @@
         ? this.options.mode : "single";
       this.sync = (this.options.sync !== false);
       this.syncMode = (this.options.syncMode === "center") ? "center" : "extent";
-      this.showControls = (this.options.showControls === false) ? false
-        : (this.options.showControls === 'minimo' ? 'minimo' : true);
+      // Controles dentro de cada vista: 'todos' (todos los plugins), 'minimo'
+      // (etiqueta + 2D/3D y solo plugins declarados) o false (ninguno). Se
+      // acepta el booleano true como retrocompat de 'todos'.
+      var sc = this.options.showControls;
+      this.showControls = (sc === false || sc === 'ninguno') ? false
+        : (sc === 'minimo' ? 'minimo' : 'todos');
+      // Etiqueta con el nombre de la vista: independiente de los controles.
+      this.showLabels = (this.options.showLabels !== false);
       this.activeViewId = null;
 
       // Cortinilla: divisor vertical siempre presente (izq|der). Opcionalmente,
@@ -3643,10 +3754,26 @@
             if (center && typeof view.setCenter === "function") view.setCenter(center);
           }
           if (typeof state.resolution === "number" && isFinite(state.resolution) && state.resolution > 0) {
-            // state.resolution está en metros reales/píxel (convención comparacionVistas)
-            var lat = (typeof state.lat === "number") ? state.lat : 0;
-            var factor = Math.cos(lat * Math.PI / 180);
-            var resProj = (code === "EPSG:3857" || code.indexOf("3857") !== -1) ? (state.resolution / (factor || 1)) : state.resolution;
+            // state.resolution está en metros reales/píxel (convención comparacionVistas);
+            // se pasa a unidades de la proyección de la vista del host con su
+            // factor real (≈cos(lat) en 3857, ≈1 en una UTM como 25830).
+            var factor = null;
+            try {
+              var projHost = (typeof view.getProjection === "function") ? view.getProjection() : null;
+              var cHost = (typeof state.lon === "number" && typeof state.lat === "number")
+                ? window.ol.proj.fromLonLat([state.lon, state.lat], code) : null;
+              var mpu = (projHost && typeof projHost.getMetersPerUnit === "function")
+                ? Number(projHost.getMetersPerUnit()) : 1;
+              if (window.ol && window.ol.proj && typeof window.ol.proj.getPointResolution === "function" &&
+                  projHost && cHost && isFinite(mpu) && mpu > 0) {
+                factor = Number(window.ol.proj.getPointResolution(projHost, 1 / mpu, cHost, "m")) * mpu;
+              }
+            } catch (e2) {}
+            if (!(factor > 0) || !isFinite(factor)) {
+              var lat = (typeof state.lat === "number") ? state.lat : 0;
+              factor = Math.cos(lat * Math.PI / 180);
+            }
+            var resProj = state.resolution / (factor || 1);
             if (isFinite(resProj) && resProj > 0 && typeof view.setResolution === "function") view.setResolution(resProj);
           } else if (typeof state.zoom === "number" && typeof view.setZoom === "function") {
             view.setZoom(state.zoom);
@@ -3844,9 +3971,9 @@
         ".cmpv-cambimpl{position:absolute;top:10px;left:10px;z-index:40}" +
         ".cmpv-cambimpl .buttonHerramienta_cambImpl{width:40px;height:40px;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;box-sizing:border-box}" +
         ".cmpv-cambimpl .buttonHerramienta_cambImpl:before{display:block;line-height:1;margin:0}" +
-        // Label de la vista (visible solo en modo "minimo").
-        ".cmpv-vista-label{display:none;position:absolute;top:10px;right:10px;z-index:35;max-width:calc(100% - 70px);padding:6px 10px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font:600 13px/1.2 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}" +
-        "body.cmpv-minimo .cmpv-vista-label{display:block}" +
+        // Label de la vista (visible salvo que el selector de etiquetas lo oculte).
+        ".cmpv-vista-label{display:block;position:absolute;top:10px;right:10px;z-index:35;max-width:calc(100% - 70px);padding:6px 10px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font:600 13px/1.2 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}" +
+        "body.cmpv-sin-etiquetas .cmpv-vista-label{display:none}" +
         // Modo "minimo": oculta los paneles/controles de la API (duplicados del
         // host) salvo los de los plugins declarados en views[].plugins.
         "body.cmpv-minimo .m-panel:not(.cmpv-plugin-declarado){display:none !important}" +
@@ -3885,6 +4012,7 @@
         "#cargaSVG[hidden]{display:none}#cargaSVG img{width:64px;height:64px}" +
         "#aviso{display:none;position:fixed;z-index:10000;left:20px;right:20px;bottom:20px;padding:12px 16px;background:#b00020;color:#fff;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.3);font-size:14px;align-items:center}" +
         "#etiqueta{display:none;position:fixed;z-index:10000;left:20px;top:20px;padding:8px 14px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;font-size:13px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}" +
+        "body.cmpv-minimo .m-panel:not(.cmpv-plugin-declarado){display:none !important}" +
         "</style></head><body>" +
         "<div id=\"cargaSVG\"><img src=\"" + spinner + "\"></div>" +
         "<div id=\"aviso\"></div>" +
@@ -4147,10 +4275,10 @@
       }
 
       // Movimiento del puntero: reenviar al host para que mapInfo muestre coords.
+      // Se acepta desde CUALQUIER vista: mapInfo debe leer las coordenadas
+      // también cuando el ratón pasa por una vista que no es la principal.
       if (d.type === "cmpv:pointer") {
         if (!this.barraVisible()) return;
-        var principalP = this.getPrincipalView();
-        if (!principalP || v.id !== principalP.id) return;
         this._reenviarClickAlHost(d, v, "pointermove");
         return;
       }
@@ -4199,9 +4327,11 @@
           return;
         }
 
-        // Host en Cesium: despacho genérico por capacidad (sin acoplar a un nombre
-        // de plugin concreto). Se intenta primero un contrato explícito y luego el
-        // método de consulta puntual que usan plugins como information.
+        // Host en Cesium: el click se despacha por capacidad (sin acoplar a un
+        // nombre de plugin concreto) al contrato explícito o al método puntual
+        // que usan plugins como information. El puntero salió ya en
+        // _emitHostPointerEvent (cmpv:hostpointer), que es lo que escucha
+        // mapInfo cuando el host está en 3D.
         if (impl && impl.scene && impl.camera && lonlat && tipoEv === "singleclick") {
           var payload = { lng: lonlat[0], lat: lonlat[1], coord: [lonlat[0], lonlat[1]], original: d, view: v };
           var cartesian = null;
@@ -4390,25 +4520,24 @@
     }
 
     // Envía a una vista el estado de visibilidad de controles/plugins.
-    //  - true  (compat): solo la vista principal muestra controles/plugins IDEE.
-    //  - false: ninguna vista muestra controles.
-    //  - 'minimo': todas las vistas muestran etiqueta + botón 2D/3D y solo los
-    //    plugins declarados explícitamente en views[].plugins (sin duplicados).
+    //  - true (todas): todos los controles y plugins IDEE en esa vista.
+    //  - false: ninguno (equivale a showControls = false/'ninguno').
+    //  - 'minimo': botón 2D/3D y solo los plugins declarados explícitamente en
+    //    views[].plugins (sin duplicados).
+    // La etiqueta viaja aparte en showLabels, independiente del nivel.
     _sendControls(v) {
       if (!v || !v.iframe || !v.iframe.contentWindow) return;
-      var principal = this.getPrincipalView();
       var mode;
       if (this.showControls === false) {
         mode = false;
       } else if (this.showControls === 'minimo') {
         mode = 'minimo';
       } else {
-        // Retrocompat: true = controles completos solo en la vista principal.
-        mode = !!(principal && v.id === principal.id);
+        mode = true;
       }
       try {
         v.iframe.contentWindow.postMessage(
-          { type: "cmpv:setControls", target: v.id, visible: mode, name: v.name }, "*");
+          { type: "cmpv:setControls", target: v.id, visible: mode, name: v.name, showLabels: this.showLabels !== false }, "*");
       } catch (e) {}
     }
 
@@ -4665,7 +4794,9 @@
         activeViewId: this.activeViewId,
         sync: Boolean(this.sync),
         syncMode: this.syncMode === "center" ? "center" : "extent",
-        showControls: (this.showControls === 'minimo') ? 'minimo' : Boolean(this.showControls),
+        showControls: (this.showControls === false) ? false
+          : (this.showControls === 'minimo' ? 'minimo' : 'todos'),
+        showLabels: (this.showLabels !== false),
         swipe: {
           layout: (this.swipe && this.swipe.layout) ? this.swipe.layout : "1x1",
           slots: (this.swipe && Array.isArray(this.swipe.slots)) ? this.swipe.slots.slice() : [],
@@ -4842,31 +4973,41 @@
         // 2) Estado global y sincronización.
         if (typeof s.sync === "boolean") this.sync = s.sync;
         if (s.syncMode === "center" || s.syncMode === "extent") this.syncMode = s.syncMode;
-        if (typeof s.showControls === "boolean" || s.showControls === 'minimo') this.showControls = s.showControls;
+        if (s.showControls !== undefined) {
+          this.showControls = (s.showControls === false || s.showControls === 'ninguno') ? false
+            : (s.showControls === 'minimo' ? 'minimo' : 'todos');
+        }
+        if (typeof s.showLabels === "boolean") this.showLabels = s.showLabels;
         if (typeof s.activeViewId === "string" && this.getView(s.activeViewId)) {
           this.activeViewId = s.activeViewId;
         } else if (!this.getView(this.activeViewId) && this.views[0]) {
           this.activeViewId = this.views[0].id;
         }
 
-        // Refleja el estado en los controles del panel si la UI existe.
-        if (this.ui) {
-          var syncChk = this.ui.querySelector('[data-role="sync"]');
+        // Refleja el estado en los controles del panel si la UI existe. El
+        // sidenav vive fuera de this.ui (en this._nav), así que se busca en la
+        // raíz real del panel.
+        var navUI = this._nav || this.ui;
+        if (navUI) {
+          var syncChk = navUI.querySelector('[data-role="sync"]');
           if (syncChk) syncChk.checked = !!this.sync;
-          var syncModeField = this.ui.querySelector('[data-role="sync-mode-field"]');
+          var syncModeField = navUI.querySelector('[data-role="sync-mode-field"]');
           if (syncModeField) syncModeField.style.display = this.sync ? "" : "none";
-          var syncModeSel = this.ui.querySelector('[data-role="sync-mode"]');
+          var syncModeSel = navUI.querySelector('[data-role="sync-mode"]');
           if (syncModeSel && (this.syncMode === "center" || this.syncMode === "extent")) {
             syncModeSel.value = this.syncMode;
           }
-          var ctrlChk = this.ui.querySelector('[data-role="controls"]');
+          var ctrlChk = navUI.querySelector('[data-role="controls"]');
           if (ctrlChk) {
             if (ctrlChk.tagName === 'SELECT') {
-              ctrlChk.value = (this.showControls === false) ? 'false' : (this.showControls === 'minimo' ? 'minimo' : 'true');
+              ctrlChk.value = (this.showControls === false) ? 'ninguno'
+                : (this.showControls === 'minimo' ? 'minimo' : 'todos');
             } else {
               ctrlChk.checked = this.showControls !== false;
             }
           }
+          var labelsChk = navUI.querySelector('[data-role="labels"]');
+          if (labelsChk) labelsChk.checked = (this.showLabels !== false);
         }
 
         // 3) Estructuras de los modos.
@@ -5014,10 +5155,11 @@
         '          </select></label>' +
         '        <label class="cmpv-field">Controles en vistas' +
         '          <select class="cmpv-select" data-role="controls">' +
-        '            <option value="true">Todos (vista principal)</option>' +
-        '            <option value="minimo">Mínimo (etiqueta + 2D/3D)</option>' +
-        '            <option value="false">Ninguno</option>' +
+        '            <option value="todos">Todos los plugins</option>' +
+        '            <option value="minimo">Mínimos (etiqueta + 2D/3D)</option>' +
+        '            <option value="ninguno">Ninguno</option>' +
         '          </select></label>' +
+        '        <label class="cmpv-field"><input type="checkbox" data-role="labels" checked> Mostrar etiquetas de las vistas</label>' +
         '      </div>' +
         '    </div>' +
         '    <div class="cmpv-accordion cmpv-accordion--collapsed" data-role="acc-ventana">' +
@@ -5200,11 +5342,23 @@
       });
       var controlsSel = root.querySelector('[data-role="controls"]');
       if (controlsSel) {
-        controlsSel.value = (this.showControls === false) ? 'false' : (this.showControls === 'minimo' ? 'minimo' : 'true');
+        controlsSel.value = (this.showControls === false) ? 'ninguno'
+          : (this.showControls === 'minimo' ? 'minimo' : 'todos');
         controlsSel.addEventListener("change", function () {
           var v = this.value;
-          self.showControls = (v === 'false') ? false : (v === 'minimo' ? 'minimo' : true);
+          self.showControls = (v === 'ninguno' || v === 'false') ? false
+            : (v === 'minimo' ? 'minimo' : 'todos');
           self._broadcastControls();
+          self._schedulePublishState();
+        });
+      }
+      var labelsCb = root.querySelector('[data-role="labels"]');
+      if (labelsCb) {
+        labelsCb.checked = (this.showLabels !== false);
+        labelsCb.addEventListener("change", function () {
+          self.showLabels = this.checked;
+          self._broadcastControls();
+          self._schedulePublishState();
         });
       }
 
@@ -5372,6 +5526,15 @@
       }
       if (!chip) return;
       var v = this.getPrincipalView ? this.getPrincipalView() : null;
+      // Señaliza la vista principal con un borde visible (además del chip).
+      // Se marca solo la que devuelve getPrincipalView para que borde y chip
+      // no puedan discrepar.
+      var principalId = v ? v.id : null;
+      (this.views || []).forEach(function (vv) {
+        if (vv.div && vv.div.classList) {
+          vv.div.classList.toggle("cmpv-view--primary", !!principalId && vv.id === principalId);
+        }
+      });
       if (!v) {
         chip.textContent = "Actuando sobre: —";
         chip.title = "Vista activa para las extensiones del host";
@@ -5394,7 +5557,9 @@
           || (act === "molde" && self.mode === "molde");
         btn.classList.toggle("cmpv-tool--active", on);
       });
-      this.ui.querySelectorAll("[data-only]").forEach(function (el) {
+      var self = this;
+      var navUI = this._nav || this.ui;
+      navUI.querySelectorAll("[data-only]").forEach(function (el) {
         el.style.display = (el.getAttribute("data-only") === self.mode) ? "" : "none";
       });
       this._renderSlotsComparacion();
@@ -5522,7 +5687,7 @@
     // selector de qué vista mostrar. Visible en cortinilla/espejo/molde.
     _renderSlotsComparacion() {
       var self = this;
-      var cont = this.ui.querySelector('[data-role="slots"]');
+      var cont = (this._nav || this.ui).querySelector('[data-role="slots"]');
       if (!cont) return;
 
       var show = (this.mode === "swipe" || this.mode === "mirror" || this.mode === "molde");
@@ -6357,24 +6522,26 @@
       var m = this.getMold(id);
       if (!m) return;
       this.moldSelId = m.id;
-      if (!this.ui) return;
-      var selEl = this.ui.querySelector('[data-role="mold-select"]');
+      var self = this;
+      var navUI = this._nav || this.ui;
+      if (!navUI) return;
+      var selEl = navUI.querySelector('[data-role="mold-select"]');
       if (selEl) selEl.value = m.id;
-      var shapeSel = this.ui.querySelector('[data-role="mold-shape"]');
+      var shapeSel = navUI.querySelector('[data-role="mold-shape"]');
       if (shapeSel) shapeSel.value = m.shape;
-      var sizeIn = this.ui.querySelector('[data-role="mold-size"]');
+      var sizeIn = navUI.querySelector('[data-role="mold-size"]');
       if (sizeIn) sizeIn.value = m.radius;
-      var sizeVal = this.ui.querySelector('[data-role="mold-size-val"]');
+      var sizeVal = navUI.querySelector('[data-role="mold-size-val"]');
       if (sizeVal) sizeVal.textContent = m.radius;
-      var angIn = this.ui.querySelector('[data-role="mold-angle"]');
+      var angIn = navUI.querySelector('[data-role="mold-angle"]');
       if (angIn) angIn.value = m.angle;
-      var angVal = this.ui.querySelector('[data-role="mold-angle-val"]');
+      var angVal = navUI.querySelector('[data-role="mold-angle-val"]');
       if (angVal) angVal.textContent = m.angle;
-      var zoomIn = this.ui.querySelector('[data-role="mold-zoom"]');
+      var zoomIn = navUI.querySelector('[data-role="mold-zoom"]');
       if (zoomIn) zoomIn.value = m.zoom || 1;
-      var zoomVal = this.ui.querySelector('[data-role="mold-zoom-val"]');
+      var zoomVal = navUI.querySelector('[data-role="mold-zoom-val"]');
       if (zoomVal) zoomVal.textContent = m.zoom || 1;
-      var followCb = this.ui.querySelector('[data-role="mold-follow"]');
+      var followCb = navUI.querySelector('[data-role="mold-follow"]');
       if (followCb) followCb.checked = !!m.followPointer;
       this._updateMoldSelection();
     }
@@ -6392,7 +6559,7 @@
 
     // Puebla el selector de moldes del panel (y el estado del botón quitar).
     _renderMoldSelect() {
-      var selEl = this.ui && this.ui.querySelector('[data-role="mold-select"]');
+      var selEl = (this._nav || this.ui) && (this._nav || this.ui).querySelector('[data-role="mold-select"]');
       if (!selEl) return;
       selEl.innerHTML = "";
       var self = this;
@@ -6403,7 +6570,7 @@
         selEl.appendChild(opt);
       });
       selEl.value = (this.getMold(this.moldSelId) ? this.moldSelId : this.molds[0].id);
-      var delBtn = this.ui.querySelector('[data-role="mold-del"]');
+      var delBtn = (this._nav || this.ui).querySelector('[data-role="mold-del"]');
       if (delBtn) delBtn.disabled = (this.molds.length <= 1);
     }
 
@@ -6411,7 +6578,8 @@
     // selección previa si esa vista sigue existiendo; si no, usa la vista
     // activa (o la primera). Refleja el resultado en this.syncViewId.
     _renderSyncViewSelect() {
-      var selEl = this.ui && this.ui.querySelector('[data-role="sync-view"]');
+      var navUI = this._nav || this.ui;
+      var selEl = navUI && navUI.querySelector('[data-role="sync-view"]');
       if (!selEl) return;
       var prev = selEl.value;
       selEl.innerHTML = "";
@@ -6422,7 +6590,10 @@
         opt.textContent = v.name + (v.impl === "cesium" ? " (3D)" : " (2D)");
         selEl.appendChild(opt);
       });
-      var keep = this.getView(prev) ? prev : this.syncViewId;
+      // La selección guardada (syncViewId) manda sobre lo que hubiera pintado
+      // el select; si esa vista ya no existe, se cae a la que mostraba el
+      // select, a la activa o a la primera.
+      var keep = this.getView(this.syncViewId) ? this.syncViewId : prev;
       var def = (this.getView(keep) && keep)
         || (this.getView(this.activeViewId) && this.activeViewId)
         || (this.views[0] && this.views[0].id)
@@ -6431,7 +6602,7 @@
       this.syncViewId = def;
 
       // Refleja el modo de apertura (pestaña/ventana) seleccionado.
-      var kindEl = this.ui.querySelector('[data-role="sync-win-kind"]');
+      var kindEl = navUI.querySelector('[data-role="sync-win-kind"]');
       if (kindEl) kindEl.value = (this.syncWinKind === "popup") ? "popup" : "tab";
     }
 
