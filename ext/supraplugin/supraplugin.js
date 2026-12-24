@@ -196,8 +196,6 @@
     constructor(options = {}) {
       this.name = "miPlugin_supraplugin";
       this.options = options || {};
-      // Comportamiento ante comparacionVistas (transversal): por defecto host.
-      this.compatibilidadComparador = this.options.compatibilidadComparador || 'host';
       this.id = this.options.id || ("supraplugin-" + nextUid());
 
       this.position = (this.options.position === "bottom") ? "bottom" : "top";

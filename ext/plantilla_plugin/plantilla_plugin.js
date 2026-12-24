@@ -48,8 +48,6 @@
     constructor(options = {}) {
       super(options);
       this.name = 'miPlugin_plantilla';
-      // Comportamiento ante comparacionVistas (transversal): 'host' | 'vista' | 'ocultar'
-      this.compatibilidadComparador = this.options?.compatibilidadComparador || 'host';
     }
 
     /**

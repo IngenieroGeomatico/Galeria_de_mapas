@@ -195,15 +195,9 @@
     var INIT_LAT = (typeof P.lat === "number") ? P.lat : parseFloat(P.lat);
     var INIT_ZOOM = (typeof P.zoom === "number") ? P.zoom : parseFloat(P.zoom);
     var INIT_EPSG = (typeof P.epsg === "string" && P.epsg) ? P.epsg : null;
-    var VISTA_NOMBRE = (typeof P.name === "string" && P.name) ? P.name : "";
     if (isNaN(INIT_LON)) INIT_LON = -3.70;
     if (isNaN(INIT_LAT)) INIT_LAT = 40.42;
     if (isNaN(INIT_ZOOM)) INIT_ZOOM = 12;
-
-    // Label visible de la vista (solo se muestra en el modo "minimo" de
-    // controles, ver applyControlsVisibility).
-    var ETIQUETA = document.getElementById("cmpv-vista-label");
-    if (ETIQUETA) ETIQUETA.textContent = VISTA_NOMBRE || "Vista";
 
     var BASE_HOST = "https://componentes.idee.es/api-idee";
     var SVGCarga = document.getElementById("cargaSVG");
@@ -871,17 +865,7 @@
 
     var _map = null;
     var _prog = 0;
-    // Modo de controles dentro del iframe: true (todos), false (ninguno) o
-    // "minimo" (label + botón 2D/3D + plugins declarados en views[].plugins).
     var _controlsVisible = true;
-    // Etiqueta con el nombre de la vista: independiente del nivel de controles.
-    // Oculta por defecto; el padre la enciende con showLabels.
-    var _showLabels = false;
-    // Nombres de los plugins declarados explícitamente en la config de esta
-    // vista (views[].plugins): sus paneles son los únicos que siguen visibles
-    // en el modo "minimo".
-    var _declaredPluginNames = [];
-    var _panelObserver = null;
     var _configApplied = false;
     var _parentSynced = false; // el padre ya envió cmpv:setView con resolución
 
@@ -1032,9 +1016,7 @@
         var msg = buildViewMsg();
         if (msg) postToParent(msg);
       } else if (d.type === "cmpv:setControls") {
-        if (typeof d.name === "string" && d.name && ETIQUETA) ETIQUETA.textContent = d.name;
-        if (typeof d.showLabels === "boolean") applyLabelsVisibility(d.showLabels);
-        applyControlsVisibility(d.visible);
+        applyControlsVisibility(d.visible !== false);
       } else if (d.type === "cmpv:setConfig") {
         applyConfig(d.config, d.replace === true);
       } else if (d.type === "cmpv:setProjection") {
@@ -1267,36 +1249,6 @@
       }
     }
 
-    // Marca los paneles (.m-panel) que pertenecen a plugins declarados en
-    // views[].plugins. En modo "minimo" solo esos paneles siguen visibles; el
-    // resto (controles/plugins de la API duplicados del host) se ocultan por CSS.
-    function marcarPanelesDeclarados() {
-      if (!_declaredPluginNames.length) return;
-      var panels = document.querySelectorAll(".m-panel");
-      for (var i = 0; i < panels.length; i++) {
-        var p = panels[i];
-        if (p.classList && p.classList.contains("cmpv-plugin-declarado")) continue;
-        var etiqueta = ((typeof p.className === "string" ? p.className : "") + " " + (p.id || "")).toLowerCase();
-        for (var j = 0; j < _declaredPluginNames.length; j++) {
-          var sufijo = String(_declaredPluginNames[j] || "").replace(/^miPlugin_/i, "").toLowerCase();
-          if (sufijo && etiqueta.indexOf(sufijo) !== -1) {
-            p.classList.add("cmpv-plugin-declarado");
-            break;
-          }
-        }
-      }
-    }
-
-    // Algunos plugins crean su panel de forma asíncrona (tras COMPLETED, tras
-    // cargar datos...). Un observador vuelve a marcar los paneles nuevos.
-    function vigilarPanelesDeclarados() {
-      if (_panelObserver || typeof window.MutationObserver !== "function") return;
-      try {
-        _panelObserver = new window.MutationObserver(function () { marcarPanelesDeclarados(); });
-        _panelObserver.observe(document.body, { childList: true, subtree: true });
-      } catch (e) { _panelObserver = null; }
-    }
-
     // Reconstruye capas/plugins/controles serializados con el IDEE del iframe.
     // Controles y plugins solo se aplican una vez (no cambian con el anfitrión);
     // las capas se reconcilian en cada envío para reflejar el estado actual.
@@ -1313,24 +1265,11 @@
         try {
           (cfg.plugins || []).forEach(function (p) {
             if (!p || !p.name) return;
-            _declaredPluginNames.push(p.name);
-            var antes = [];
-            try { antes = Array.prototype.slice.call(document.querySelectorAll(".m-panel")); } catch (e) {}
             if (IDEE.plugin && IDEE.plugin[p.name]) {
               try { _map.addPlugin(new IDEE.plugin[p.name](p.params || {})); }
               catch (e) { console.warn("[vista] Plugin " + p.name + " no reconstruible:", e); }
             } else { console.warn("[vista] Plugin no disponible en este iframe:", p.name); }
-            // Lo que haya añadido el plugin se marca como declarado, aunque
-            // su nombre de clase no siga la convención g-herramienta_<name>.
-            try {
-              var despues = document.querySelectorAll(".m-panel");
-              for (var k = 0; k < despues.length; k++) {
-                if (antes.indexOf(despues[k]) === -1) despues[k].classList.add("cmpv-plugin-declarado");
-              }
-            } catch (e) {}
-            marcarPanelesDeclarados();
           });
-          vigilarPanelesDeclarados();
         } catch (e) { console.warn("[vista] Error añadiendo plugins:", e); }
       }
       if (exacto || primera) {
@@ -1341,24 +1280,12 @@
     }
 
     // Oculta/muestra el chrome del mapa (controles/plugins IDEE + botón 2D/3D).
-    // Acepta true (todo), false (nada) o "minimo" (label de la vista, botón
-    // 2D/3D y solo los plugins declarados en views[].plugins).
     function applyControlsVisibility(visible) {
-      var modo = (visible === false) ? false : ((visible === "minimo") ? "minimo" : true);
-      _controlsVisible = modo;
+      _controlsVisible = (visible !== false);
       var areas = document.querySelectorAll(".m-area");
-      for (var i = 0; i < areas.length; i++) areas[i].style.display = (modo === false) ? "none" : "";
-      if (modo === "minimo") marcarPanelesDeclarados();
-      if (document.body) document.body.classList.toggle("cmpv-minimo", modo === "minimo");
+      for (var i = 0; i < areas.length; i++) areas[i].style.display = _controlsVisible ? "" : "none";
       var camb = document.querySelector(".cmpv-cambimpl");
-      if (camb) camb.style.display = (modo === false) ? "none" : "";
-    }
-
-    // Pinta u oculta la etiqueta con el nombre de la vista, con independencia
-    // del nivel de controles elegido.
-    function applyLabelsVisibility(mostrar) {
-      _showLabels = (mostrar === true);
-      if (document.body) document.body.classList.toggle("cmpv-sin-etiquetas", !_showLabels);
+      if (camb) camb.style.display = _controlsVisible ? "" : "none";
     }
 
     // --- Arranque ---------------------------------------------------------
@@ -1563,8 +1490,6 @@
     var _builtImpl = null;
     var _syncMode = "extent";
     var _showControls = true;
-    var _showLabels = false;
-    var _declaredPluginNames = [];
 
     function showAviso(txt) {
       if (aviso) { aviso.textContent = txt; aviso.style.display = "flex"; }
@@ -2115,22 +2040,6 @@
     }
 
     /* ---------- Reconstrucción de capas/plugins/controles ---------- */
-    function marcarPanelesDeclarados() {
-      if (!_declaredPluginNames.length) return;
-      var panels = document.querySelectorAll(".m-panel");
-      for (var i = 0; i < panels.length; i++) {
-        var p = panels[i];
-        if (p.classList && p.classList.contains("cmpv-plugin-declarado")) continue;
-        var etiqueta = ((typeof p.className === "string" ? p.className : "") + " " + (p.id || "")).toLowerCase();
-        for (var j = 0; j < _declaredPluginNames.length; j++) {
-          var sufijo = String(_declaredPluginNames[j] || "").replace(/^miPlugin_/i, "").toLowerCase();
-          if (sufijo && etiqueta.indexOf(sufijo) !== -1) {
-            p.classList.add("cmpv-plugin-declarado");
-            break;
-          }
-        }
-      }
-    }
     function applyConfig(cfg) {
       if (!cfg || !_map) return;
       var IDEE = window.IDEE;
@@ -2152,23 +2061,18 @@
       try {
         (cfg.plugins || []).forEach(function (p) {
           if (!p || !p.name) return;
-          if (_declaredPluginNames.indexOf(p.name) === -1) _declaredPluginNames.push(p.name);
           if (IDEE.plugin && IDEE.plugin[p.name]) {
             try { _map.addPlugin(new IDEE.plugin[p.name](p.params || {})); }
             catch (e) { console.warn("[ventana] Plugin " + p.name + " no reconstruible:", e); }
           } else { console.warn("[ventana] Plugin no disponible:", p.name); }
         });
-        marcarPanelesDeclarados();
       } catch (e) { console.warn("[ventana] Error añadiendo plugins:", e); }
     }
 
     function applyControlsVisibility(visible) {
-      _showControls = (visible === 'minimo') ? 'minimo' : (visible !== false && visible !== 'ninguno');
-      var mostrar = (_showControls !== false);
+      _showControls = (visible !== false);
       var areas = document.querySelectorAll(".m-area");
-      for (var i = 0; i < areas.length; i++) areas[i].style.display = mostrar ? "" : "none";
-      if (document.body) document.body.classList.toggle("cmpv-minimo", _showControls === "minimo");
-      if (_showControls === "minimo") marcarPanelesDeclarados();
+      for (var i = 0; i < areas.length; i++) areas[i].style.display = _showControls ? "" : "none";
     }
 
     /* ---------- Sincronización de cámara con el maestro ---------- */
@@ -2289,14 +2193,12 @@
       _receivedState = true;
       if (!snap || !snap.views) return;
       if (snap.syncMode === "center" || snap.syncMode === "extent") _syncMode = snap.syncMode;
-      if (typeof snap.showLabels === "boolean") _showLabels = snap.showLabels;
-      if (snap.showControls !== undefined) {
+      if (typeof snap.showControls === "boolean") {
+        _showControls = snap.showControls;
         // Si el mapa ya está construido, aplica el cambio en vivo (ocultar/
         // mostrar los controles/plugins). applyControlsVisibility también
         // guarda _showControls.
-        if (_built) applyControlsVisibility(snap.showControls);
-        else _showControls = (snap.showControls === 'minimo') ? 'minimo'
-          : (snap.showControls !== false && snap.showControls !== 'ninguno');
+        if (_built) applyControlsVisibility(_showControls);
       }
 
       var v = null;
@@ -2307,7 +2209,7 @@
       }
       if (etiqueta) {
         etiqueta.textContent = v.name || VID;
-        etiqueta.style.display = _showLabels ? "" : "none";
+        etiqueta.style.display = "block";
       }
       document.title = (v.name || VID) + " · sincronizada";
 
@@ -2365,10 +2267,7 @@
      * @param {Object} [options.swipe] Cortinilla: { layout:"1x1"|"2x1"|"1x2"|"2x2" }.
      * @param {Object} [options.layout] Espejo: { type:"grid", rows, cols } o { type:"custom", spec:[1,3,1] }.
      * @param {boolean} [options.sync=true] Sincronizar encuadre entre vistas.
-     * @param {boolean|string} [options.showControls=true] Controles en vistas:
-     *   `true` (compat, solo vista principal con controles completos), `false`
-     *   (ninguno) o `'minimo'` (etiqueta + botón 2D/3D en cada vista y solo los
-     *   plugins declarados en `views[].plugins`).
+     * @param {boolean} [options.showControls=true] Mostrar controles/plugins de IDEE + botón 2D/3D.
      * @param {("tab"|"popup")} [options.windowKind="tab"] Cómo abrir la ventana
      *   sincronizada: "tab" (pestaña reutilizable) o "popup" (ventana nueva).
      *
@@ -2414,9 +2313,6 @@
     constructor(options = {}) {
       this.name = "miPlugin_comparacionVistas";
       this.options = options || {};
-      // Comportamiento ante comparacionVistas (transversal). Un comparador anidado
-      // no tiene sentido dentro de otro comparador: por defecto 'ocultar'.
-      this.compatibilidadComparador = this.options.compatibilidadComparador || 'ocultar';
       this.id = this.options.id || ("comparacionVistas-" + nextUid());
       this.initLon = (typeof this.options.lon === "number") ? this.options.lon : -3.70;
       this.initLat = (typeof this.options.lat === "number") ? this.options.lat : 40.42;
@@ -2473,15 +2369,7 @@
         ? this.options.mode : "single";
       this.sync = (this.options.sync !== false);
       this.syncMode = (this.options.syncMode === "center") ? "center" : "extent";
-      // Controles dentro de cada vista: 'todos' (todos los plugins), 'minimo'
-      // (etiqueta + 2D/3D y solo plugins declarados) o false (ninguno). Se
-      // acepta el booleano true como retrocompat de 'todos'.
-      var sc = this.options.showControls;
-      this.showControls = (sc === false || sc === 'ninguno') ? false
-        : (sc === 'minimo' ? 'minimo' : 'todos');
-      // Etiqueta con el nombre de la vista: independiente de los controles.
-      // Por defecto oculta; se muestra si el constructor trae showLabels: true.
-      this.showLabels = (this.options.showLabels === true);
+      this.showControls = (this.options.showControls !== false);
       this.activeViewId = null;
 
       // Cortinilla: divisor vertical siempre presente (izq|der). Opcionalmente,
@@ -2947,15 +2835,13 @@
       // El panel de configuracion es de la barra: cerrado el comparador se
       // cierra tambien.
       if (!v && this._nav) this._nav.classList.remove("cmpv-sidenav--open");
-      // Visibilidad de controles/plugins del mapa anfitrión: por defecto se
-      // mantienen (showControls true). Solo se ocultan si la opción "Mostrar
-      // controles" está a false. Al cerrar se restauran siempre.
+      // Los paneles de plugins del host se ven en modo "single" y se ocultan
+      // en cortinilla/espejo/molde; showControls:false los oculta siempre.
       if (v) {
         this._aplicarControlesHost();
       } else {
         this._aplicarVisibilidadControlesHost(true);
         this._ajustarZIndexEscenario(false);
-        this._aplicarCompatibilidadPluginsHost(false);
       }
       // El mapa de debajo lleva toda la vida con su tamaño, pero se le avisa
       // por si el navegador lo había recortado al estar tapado.
@@ -2965,23 +2851,22 @@
       return this;
     }
 
-    /** Aplica la opción showControls al mapa anfitrión y al apilamiento del escenario. */
+    /**
+     * Aplica showControls y el modo activo al mapa anfitrión: con el
+     * comparador abierto los paneles solo se ven en modo "single"; cerrado
+     * se restauran siempre.
+     */
     _aplicarControlesHost() {
-      var mostrar = (this.showControls !== false);
+      var activo = !!(this._workArea && !this._workArea.classList.contains('cmpv-stage--oculto'));
+      var mostrar = (this.showControls !== false) && (!activo || this.mode === 'single');
       this._aplicarVisibilidadControlesHost(mostrar);
       // Cuando los controles están visibles, el escenario no debe taparlos.
       this._ajustarZIndexEscenario(mostrar);
-      // Compatibilidad transversal por plugin/supraplugin.
-      this._aplicarCompatibilidadPluginsHost(true);
       return this;
     }
 
     /** Muestra u oculta los paneles de controles/plugins del mapa anfitrión. */
     _aplicarVisibilidadControlesHost(visible) {
-      // La UI de extensiones vive en el host (una sola) y debe quedar visible
-      // por encima del escenario en TODOS los modos (single/swipe/mirror/molde).
-      // Solo se oculta cuando "Mostrar controles" está en false. El modo
-      // 'minimo' sigue mostrando la UI del host (dueño de extensiones).
       var mostrar = (visible !== false);
       var cont = (this._map && typeof this._map.getContainer === 'function') ? this._map.getContainer() : null;
       if (!cont) return this;
@@ -2990,76 +2875,6 @@
       return this;
     }
 
-    _elementoPanelDePlugin(plugin) {
-      if (!plugin) return null;
-      var candidates = [plugin._panel, plugin.panel, plugin.panel_, plugin._panel_];
-      for (var i = 0; i < candidates.length; i++) {
-        var pan = candidates[i];
-        if (!pan) continue;
-        try { if (pan._element) return pan._element; } catch (e) {}
-        try { if (typeof pan.getElement === 'function') { var el = pan.getElement(); if (el) return el; } } catch (e) {}
-        try {
-          if (typeof pan.getButtonPanel === 'function') {
-            var btn = pan.getButtonPanel();
-            if (btn && btn.parentElement) return btn.parentElement;
-          }
-        } catch (e) {}
-      }
-      try {
-        var name = String(plugin.name || '').replace(/^miPlugin_/i, '');
-        if (name && this._map && typeof this._map.getContainer === 'function') {
-          var cont = this._map.getContainer();
-          var root = cont && cont.closest ? (cont.closest('.m-api-idee-container') || cont) : cont;
-          if (root && root.querySelector) {
-            var el2 = root.querySelector('.m-panel.m-plugin-' + name + ', .m-panel[class*="' + name + '"]');
-            if (el2) return el2;
-          }
-        }
-      } catch (e) {}
-      return null;
-    }
-
-    _setPluginHostVisible(plugin, visible) {
-      var el = this._elementoPanelDePlugin(plugin);
-      if (el && el.style) {
-        el.style.display = visible ? '' : 'none';
-        return true;
-      }
-      // Fallback: botones montados en barra supraplugin.
-      var tocado = false;
-      try {
-        if (plugin._supraBoton && plugin._supraBoton.style) {
-          plugin._supraBoton.style.display = visible ? '' : 'none';
-          tocado = true;
-        }
-        if (plugin._wrapSupraAjena && plugin._wrapSupraAjena.style) {
-          plugin._wrapSupraAjena.style.display = visible ? '' : 'none';
-          tocado = true;
-        }
-      } catch (e) {}
-      return tocado;
-    }
-
-    /**
-     * Aplica la taxonomía transversal de compatibilidad con el comparador.
-     * - host (defecto): la UI del plugin permanece en el host.
-     * - vista: la herramienta actúa sobre una vista concreta; se oculta su UI
-     *   host mientras la comparación está activa.
-     * - ocultar: no tiene sentido durante la comparación; se oculta su UI host.
-     */
-    _aplicarCompatibilidadPluginsHost(activa) {
-      if (!this._map || typeof this._map.getPlugins !== 'function') return this;
-      var self = this;
-      var plugins = [];
-      try { plugins = this._map.getPlugins() || []; } catch (e) { plugins = []; }
-      plugins.forEach(function (p) {
-        if (!p || p === self) return;
-        var compat = (typeof p.compatibilidadComparador === 'string') ? p.compatibilidadComparador : 'host';
-        if (compat !== 'vista' && compat !== 'ocultar') return;
-        self._setPluginHostVisible(p, !activa);
-      });
-      return this;
-    }
     _ajustarZIndexEscenario(mostrarControles) {
       var cont = (this._map && typeof this._map.getContainer === 'function') ? this._map.getContainer() : null;
       if (!cont) return this;
@@ -3958,16 +3773,9 @@
         ".cmpv-cambimpl{position:absolute;top:10px;left:10px;z-index:40}" +
         ".cmpv-cambimpl .buttonHerramienta_cambImpl{width:40px;height:40px;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;box-sizing:border-box}" +
         ".cmpv-cambimpl .buttonHerramienta_cambImpl:before{display:block;line-height:1;margin:0}" +
-        // Label de la vista (oculta por defecto; el padre la muestra con showLabels).
-        ".cmpv-vista-label{display:block;position:absolute;top:10px;right:10px;z-index:35;max-width:calc(100% - 70px);padding:6px 10px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font:600 13px/1.2 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}" +
-        "body.cmpv-sin-etiquetas .cmpv-vista-label{display:none}" +
-        // Modo "minimo": oculta los paneles/controles de la API (duplicados del
-        // host) salvo los de los plugins declarados en views[].plugins.
-        "body.cmpv-minimo .m-panel:not(.cmpv-plugin-declarado){display:none !important}" +
-        "</style></head><body class=\"cmpv-sin-etiquetas\">" +
+        "</style></head><body>" +
         "<div id=\"cargaSVG\"><img src=\"" + spinner + "\"></div>" +
         "<div id=\"mapaDIV\"></div>" +
-        "<div id=\"cmpv-vista-label\" class=\"cmpv-vista-label\"></div>" +
         "<script>window.__CMPV_PARAMS=" + JSON.stringify(params) + ";</scr" + "ipt>" +
         "<script>(" + _vistaBoot.toString() + ")();</scr" + "ipt>" +
         "</body></html>";
@@ -3999,7 +3807,6 @@
         "#cargaSVG[hidden]{display:none}#cargaSVG img{width:64px;height:64px}" +
         "#aviso{display:none;position:fixed;z-index:10000;left:20px;right:20px;bottom:20px;padding:12px 16px;background:#b00020;color:#fff;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.3);font-size:14px;align-items:center}" +
         "#etiqueta{display:none;position:fixed;z-index:10000;left:20px;top:20px;padding:8px 14px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;font-size:13px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}" +
-        "body.cmpv-minimo .m-panel:not(.cmpv-plugin-declarado){display:none !important}" +
         "</style></head><body>" +
         "<div id=\"cargaSVG\"><img src=\"" + spinner + "\"></div>" +
         "<div id=\"aviso\"></div>" +
@@ -4507,24 +4314,14 @@
     }
 
     // Envía a una vista el estado de visibilidad de controles/plugins.
-    //  - true (todas): todos los controles y plugins IDEE en esa vista.
-    //  - false: ninguno (equivale a showControls = false/'ninguno').
-    //  - 'minimo': botón 2D/3D y solo los plugins declarados explícitamente en
-    //    views[].plugins (sin duplicados).
-    // La etiqueta viaja aparte en showLabels, independiente del nivel.
+    // Solo la vista principal muestra extensiones/controles.
     _sendControls(v) {
       if (!v || !v.iframe || !v.iframe.contentWindow) return;
-      var mode;
-      if (this.showControls === false) {
-        mode = false;
-      } else if (this.showControls === 'minimo') {
-        mode = 'minimo';
-      } else {
-        mode = true;
-      }
+      var principal = this.getPrincipalView();
+      var visible = !!(this.showControls && principal && v.id === principal.id);
       try {
         v.iframe.contentWindow.postMessage(
-          { type: "cmpv:setControls", target: v.id, visible: mode, name: v.name, showLabels: this.showLabels === true }, "*");
+          { type: "cmpv:setControls", target: v.id, visible: visible }, "*");
       } catch (e) {}
     }
 
@@ -4781,9 +4578,7 @@
         activeViewId: this.activeViewId,
         sync: Boolean(this.sync),
         syncMode: this.syncMode === "center" ? "center" : "extent",
-        showControls: (this.showControls === false) ? false
-          : (this.showControls === 'minimo' ? 'minimo' : 'todos'),
-        showLabels: (this.showLabels === true),
+        showControls: Boolean(this.showControls),
         swipe: {
           layout: (this.swipe && this.swipe.layout) ? this.swipe.layout : "1x1",
           slots: (this.swipe && Array.isArray(this.swipe.slots)) ? this.swipe.slots.slice() : [],
@@ -4960,11 +4755,7 @@
         // 2) Estado global y sincronización.
         if (typeof s.sync === "boolean") this.sync = s.sync;
         if (s.syncMode === "center" || s.syncMode === "extent") this.syncMode = s.syncMode;
-        if (s.showControls !== undefined) {
-          this.showControls = (s.showControls === false || s.showControls === 'ninguno') ? false
-            : (s.showControls === 'minimo' ? 'minimo' : 'todos');
-        }
-        if (typeof s.showLabels === "boolean") this.showLabels = s.showLabels;
+        if (typeof s.showControls === "boolean") this.showControls = s.showControls;
         if (typeof s.activeViewId === "string" && this.getView(s.activeViewId)) {
           this.activeViewId = s.activeViewId;
         } else if (!this.getView(this.activeViewId) && this.views[0]) {
@@ -4985,16 +4776,7 @@
             syncModeSel.value = this.syncMode;
           }
           var ctrlChk = navUI.querySelector('[data-role="controls"]');
-          if (ctrlChk) {
-            if (ctrlChk.tagName === 'SELECT') {
-              ctrlChk.value = (this.showControls === false) ? 'ninguno'
-                : (this.showControls === 'minimo' ? 'minimo' : 'todos');
-            } else {
-              ctrlChk.checked = this.showControls !== false;
-            }
-          }
-          var labelsChk = navUI.querySelector('[data-role="labels"]');
-          if (labelsChk) labelsChk.checked = (this.showLabels === true);
+          if (ctrlChk) ctrlChk.checked = this.showControls;
         }
 
         // 3) Estructuras de los modos.
@@ -5140,13 +4922,7 @@
         '            <option value="extent">Extensión (sincronización total)</option>' +
         '            <option value="center">Solo centro (zoom independiente)</option>' +
         '          </select></label>' +
-        '        <label class="cmpv-field">Controles en vistas' +
-        '          <select class="cmpv-select" data-role="controls">' +
-        '            <option value="todos">Todos los plugins</option>' +
-        '            <option value="minimo">Mínimos</option>' +
-        '            <option value="ninguno">Ninguno</option>' +
-        '          </select></label>' +
-        '        <label class="cmpv-field"><input type="checkbox" data-role="labels"> Mostrar etiquetas de las vistas</label>' +
+        '        <label class="cmpv-field"><input type="checkbox" data-role="controls" checked> Mostrar controles</label>' +
         '      </div>' +
         '    </div>' +
         '    <div class="cmpv-accordion cmpv-accordion--collapsed" data-role="acc-ventana">' +
@@ -5327,23 +5103,11 @@
         // Propaga el modo de sincronización a las ventanas sincronizadas.
         if (self._syncShares()) self._publishState();
       });
-      var controlsSel = root.querySelector('[data-role="controls"]');
-      if (controlsSel) {
-        controlsSel.value = (this.showControls === false) ? 'ninguno'
-          : (this.showControls === 'minimo' ? 'minimo' : 'todos');
-        controlsSel.addEventListener("change", function () {
-          var v = this.value;
-          self.showControls = (v === 'ninguno' || v === 'false') ? false
-            : (v === 'minimo' ? 'minimo' : 'todos');
-          self._broadcastControls();
-          self._schedulePublishState();
-        });
-      }
-      var labelsCb = root.querySelector('[data-role="labels"]');
-      if (labelsCb) {
-        labelsCb.checked = (this.showLabels === true);
-        labelsCb.addEventListener("change", function () {
-          self.showLabels = this.checked;
+      var controlsChk = root.querySelector('[data-role="controls"]');
+      if (controlsChk) {
+        controlsChk.checked = (this.showControls !== false);
+        controlsChk.addEventListener("change", function () {
+          self.showControls = this.checked;
           self._broadcastControls();
           self._schedulePublishState();
         });
@@ -6060,6 +5824,10 @@
       this.mode = mode;
       this._relayout();
       this._refreshUI();
+      // Los paneles de plugins del host solo se muestran en modo "single".
+      if (this._workArea && !this._workArea.classList.contains('cmpv-stage--oculto')) {
+        this._aplicarControlesHost();
+      }
     }
 
     // Nº de vistas del layout actual.
