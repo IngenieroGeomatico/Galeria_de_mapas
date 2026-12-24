@@ -36,20 +36,15 @@ const BASE = 'http://localhost:8765';
 // `permitidos`: expresiones regulares de errores esperados y justificados.
 const EXTENSIONES = [
   // --- Capas y formatos -------------------------------------------------
-  { ext: 'MVTLayer', global: 'IDEE.layer.MVT' },
   { ext: 'alphanumericLayer', global: 'IDEE.layer.Alphanumeric' },
   { ext: 'bigqueryLayer', global: 'IDEE.layer.BigQuery' },
   { ext: 'copcLayer', global: 'IDEE.layer.COPC' },
   { ext: 'flatgeobufLayer', global: 'IDEE.layer.FlatGeobuf' },
   { ext: 'geoparquetLayer', global: 'IDEE.layer.GeoParquet' },
-  { ext: 'geotiffLayer', global: 'IDEE.layer.GeoTIFF' },
   { ext: 'glbLayer', global: 'IDEE.layer.GLB' },
   { ext: 'ifcLayer', global: 'IDEE.layer.IFC' },
   { ext: 'imageLayer', global: 'IDEE.layer.Image' },
   { ext: 'joinLayer', global: 'IDEE.layer.Join' },
-  { ext: 'layergroup_cesium', global: 'IDEE.layer.LayerGroup' },
-  { ext: 'maplibreLayer', global: 'IDEE.layer.MapLibre', permitidos: [/dem dimension mismatch/, /AbortError/] },
-  { ext: 'mbtilesLayer', global: 'IDEE.layer.MBTiles' },
   { ext: 'pmtilesLayer', global: 'IDEE.layer.PMTiles' },
 
   // --- Plugins de herramienta -------------------------------------------
@@ -76,12 +71,19 @@ const EXTENSIONES = [
   { ext: 'upgradeLibs', plugin: 'miPlugin_upgradeLibs' },
   { ext: 'vueloFotogrametrico', plugin: 'miPlugin_vueloFotogrametrico' },
 
-  // --- Utilidades y parches ---------------------------------------------
-  { ext: 'dashboard', global: 'IDEE.dashboard' },
+  // --- Parches ----------------------------------------------------------
+  { ext: 'MVTLayer', global: 'IDEE.layer.MVT' },
+  { ext: 'geotiffLayer', global: 'IDEE.layer.GeoTIFF' },
+  { ext: 'layergroup_cesium', global: 'IDEE.layer.LayerGroup' },
+  { ext: 'maplibreLayer', global: 'IDEE.layer.MapLibre', permitidos: [/dem dimension mismatch/, /AbortError/] },
+  { ext: 'mbtilesLayer', global: 'IDEE.layer.MBTiles' },
   { ext: 'getWMC_cesium' },
+  { ext: 'quicklayers_cesium' },
+
+  // --- Utilidades -------------------------------------------------------
+  { ext: 'dashboard', global: 'IDEE.dashboard' },
   { ext: 'graphic', global: 'IDEE.graphic', plugin: 'miPlugin_graphic' },
-  { ext: 'pluginBase', global: 'IDEE.plugin.miPlugin_base' },
-  { ext: 'quicklayers_cesium' }
+  { ext: 'pluginBase', global: 'IDEE.plugin.miPlugin_base' }
 ];
 
 function existeGlobal(ruta) {

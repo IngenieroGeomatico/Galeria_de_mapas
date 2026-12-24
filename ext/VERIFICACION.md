@@ -164,19 +164,14 @@ sección de esa extensión del apartado 6.
 
 ### 5.1. Capas y formatos
 
-- [x] **MVTLayer** — [muestra](./_comun/showcase.html?ext=MVTLayer) · [mvt](../mapas/tiposDeCapas/capas/mvt/index.html) · fecha: ____
 - [x] **alphanumericLayer** — [muestra](./_comun/showcase.html?ext=alphanumericLayer) · [CapaAlfanumerica](../mapas/CapaAlfanumerica/index.html) · fecha: ____
 - [ ] **copcLayer** — [muestra](./_comun/showcase.html?ext=copcLayer) · [copc](../mapas/tiposDeCapas/capas/copc/index.html) · fecha: ____
 - [ ] **flatgeobufLayer** — [muestra](./_comun/showcase.html?ext=flatgeobufLayer) · [flatgeobuf](../mapas/tiposDeCapas/capas/flatgeobuf/index.html) · fecha: ____
 - [ ] **geoparquetLayer** — [muestra](./_comun/showcase.html?ext=geoparquetLayer) · [geoparquet](../mapas/tiposDeCapas/capas/geoparquet/index.html) · fecha: ____
-- [ ] **geotiffLayer** — [muestra](./_comun/showcase.html?ext=geotiffLayer) · [geotiff](../mapas/tiposDeCapas/capas/geotiff/index.html) · fecha: ____
 - [ ] **glbLayer** — [muestra](./_comun/showcase.html?ext=glbLayer) · [glb](../mapas/tiposDeCapas/capas/glb/index.html) · fecha: ____
 - [ ] **ifcLayer** — [muestra](./_comun/showcase.html?ext=ifcLayer) · [ifc](../mapas/tiposDeCapas/capas/ifc/index.html) · fecha: ____
 - [ ] **imageLayer** — [muestra](./_comun/showcase.html?ext=imageLayer) · [imagen](../mapas/tiposDeCapas/capas/imagen/index.html) · fecha: ____
 - [ ] **joinLayer** — [muestra](./_comun/showcase.html?ext=joinLayer) · sin visor propio · fecha: ____
-- [ ] **layergroup_cesium** — [muestra](./_comun/showcase.html?ext=layergroup_cesium) · [layergroup](../mapas/tiposDeCapas/capas/layergroup/index.html) · fecha: ____
-- [x] **maplibreLayer** — [muestra](./_comun/showcase.html?ext=maplibreLayer) · [maplibre](../mapas/tiposDeCapas/capas/maplibre/index.html) · fecha: 2026-12-22
-- [ ] **mbtilesLayer** — [muestra](./_comun/showcase.html?ext=mbtilesLayer) · [mbtiles](../mapas/tiposDeCapas/capas/mbtiles/index.html) · fecha: ____
 - [ ] **pmtilesLayer** — [muestra](./_comun/showcase.html?ext=pmtilesLayer) · [pmtiles](../mapas/tiposDeCapas/capas/pmtiles/index.html) · fecha: ____
 - [ ] **bigqueryLayer** — [muestra](./_comun/showcase.html?ext=bigqueryLayer) · [BigQuery](../mapas/BigQuery/index.html) · fecha: 2026-12-21
 
@@ -206,16 +201,21 @@ sección de esa extensión del apartado 6.
 - [ ] **upgradeLibs** — [muestra](./_comun/showcase.html?ext=upgradeLibs) · sin visor propio · fecha: ____
 - [ ] **vueloFotogrametrico** — [muestra](./_comun/showcase.html?ext=vueloFotogrametrico) · [vueloFotogrametrico](../mapas/vueloFotogrametrico/index.html) · fecha: ____
 
-### 5.3. Utilidades y parches
+### 5.3. Parches
 
+- [x] **MVTLayer** — [muestra](./_comun/showcase.html?ext=MVTLayer) · [mvt](../mapas/tiposDeCapas/capas/mvt/index.html) · fecha: ____
+- [ ] **geotiffLayer** — [muestra](./_comun/showcase.html?ext=geotiffLayer) · [geotiff](../mapas/tiposDeCapas/capas/geotiff/index.html) · fecha: ____
+- [ ] **layergroup_cesium** — [muestra](./_comun/showcase.html?ext=layergroup_cesium) · [layergroup](../mapas/tiposDeCapas/capas/layergroup/index.html) · fecha: ____
+- [x] **maplibreLayer** — [muestra](./_comun/showcase.html?ext=maplibreLayer) · [maplibre](../mapas/tiposDeCapas/capas/maplibre/index.html) · fecha: 2026-12-22
+- [ ] **mbtilesLayer** — [muestra](./_comun/showcase.html?ext=mbtilesLayer) · [mbtiles](../mapas/tiposDeCapas/capas/mbtiles/index.html) · fecha: ____
 - [ ] **getWMC_cesium** — [muestra](./_comun/showcase.html?ext=getWMC_cesium) · sin visor propio · fecha: ____
-- [ ] **pluginBase** — [muestra](./_comun/showcase.html?ext=pluginBase) · sin visor propio · fecha: ____
 - [ ] **quicklayers_cesium** — [muestra](./_comun/showcase.html?ext=quicklayers_cesium) · sin visor propio · fecha: ____
 
 
 ### 5.4. Utilidades
 - [ ] **graphic** — [muestra](./_comun/showcase.html?ext=graphic) · sin visor propio · fecha: ____
 - [ ] **dashboard** — [muestra](./_comun/showcase.html?ext=dashboard) · sin visor propio · fecha: ____
+- [ ] **pluginBase** — [muestra](./_comun/showcase.html?ext=pluginBase) · sin visor propio · fecha: ____
 
 
 
@@ -246,18 +246,6 @@ que quede constancia de lo que ya se probó.
 
 ### 6.1. Capas y formatos
 
-#### MVTLayer — [muestra](./_comun/showcase.html?ext=MVTLayer) · [mvt](../mapas/tiposDeCapas/capas/mvt/index.html)
-
-- [x] 2026-12-17 · muestra MVTLayer, 3D (cambioImpl) · Al pasar a 3D con la extensión cambioImpl, no se muestra el servicio 3DTile, a no ser que le de a reconstruir · consola: sin errores; la capa del ejemplo no se volvía a ejecutar en el mapa nuevo hasta pulsar Reconstruir · corregido (cea8af0)
-- [x] 2026-12-17 · muestra MVTLayer y visor mvt, selector de capas · La extensión de selector de capa, tiene errores de CSS, no se muestra como el resto, sobre todo en m-panel-btn g-cartografia-flecha-izquierda que se muestra como con un borde transparente · consola: sin errores; medido: el panel abierto transparente conservaba la sombra de la API y la regla de la flecha no estaba limitada al plugin · corregido (cea8af0)
-- [x] 2026-12-17 · muestra MVTLayer, selector de capas base · las imágenes de las capas base en la extensión del selector de capa base no se ven · red: 404 en `../../img/IGNBase.jpg` (naturalWidth 0) · corregido (cea8af0)
-- [x] 2026-12-19 · muestra MVTLayer / tiposDeCapas, selector de capas base · No había una capa MVT como capa base para comprobar su funcionamiento en 2D/3D y selector · consola: sin errores; faltaba opción MVT base en `crearCapasBaseTipos()` · corregido (11dbf78, 294b553; añadida base BTN MVT en `crearCapasBaseTipos()`)
-- [x] 2026-12-19 · muestra MVTLayer, 3D selector de bases · No se mostraba MVT como capa base en 3D · consola: CORS/404 en teselas inexistentes y el fallback de proxy devolvía JSON de error que se intentaba parsear como PBF; además el render 3D solo dibujaba polígonos · corregido (70d1bf2, 539ae8e, 5df6e6b, e3b4fb6, 294b553; render 3D de puntos/líneas/todas las capas, 404 como tesela vacía sin proxy, base por debajo de superpuestas)
-- [x] 2026-12-19 · muestra MVTLayer, 2D/3D · El estilo de las capas MVT debe ser el mismo en 2D y 3D · consola: sin errores; el renderizador 3D solo pintaba polígonos y ignoraba líneas/puntos · corregido (70d1bf2, 539ae8e, 5df6e6b, e3b4fb6, 398b28d; estilo por defecto MVT 2D `#fff` opacidad 0.6, trazo `#827ec5`, ancho 2, radio 5)
-- [x] 2026-12-21 · muestra MVTLayer, 2D→3D (cambioImpl) · Al pasar a 3D la capa base y la superpuesta tardaban más de un minuto en pintar · red: 2048 peticiones PBF al entrar en 3D (1024 de z5 por capa) porque el `ImageryProvider` declaraba `minimumLevel = 5` y la tesela raíz de Cesium pedía las 1024 teselas z5 del mundo; la base BTN descarga ~10-14 MB por tesela z5 (~14 GB) y la superpuesta ~0,5 MB cada una · corregido (`MVTImageryProvider.minimumLevel = 0` y canvas vacío sin red por debajo de `ZOOM_MIN`: bajan a las ~10 teselas visibles por capa y el mapa pinta en segundos; test unitario en `tests/MVT.test.js`)
-- [x] 2026-12-23 · muestra MVTLayer, 2D↔3D (cambioImpl) · Comprobar que cuando hay una capa superpuesta vectorial, por ejemplo un geojson o una alfanumérica con geometría, al cambiar de 3D a 2D el orden de las capas sigue estando bien y no se ve la capa base MVT por encima de la capa superpuesta vectorial · consola: solo 404 de `ext/MVTLayer/MVTLayer.css` (no existe, ajeno), sin errores de JS; medido al volver a 2D desde 3D: base MVT `z=0`, MVT superpuesta `z=41`, GeoJSON `z=42`, alfanumérica con geometría `z=42`, `ordenZ` con las superpuestas arriba y la base abajo; píxeles del overlay intactos sobre la base (magenta del GeoJSON sin teñir y puntos de la alfanumérica visibles) · verificado sin cambios (58d8163, 80405a3, 6766ef5)
-  
-
 #### alphanumericLayer — [muestra](./_comun/showcase.html?ext=alphanumericLayer) · [CapaAlfanumerica](../mapas/CapaAlfanumerica/index.html)
 
 - [x] 2026-12-19 · muestra alphanumericLayer, 3D + plugin de información · Al activar el plugin de información no mostraba la información de la capa alfanumérica en 3D (las entidades GeoJSON tardan en crearse y la consulta 3D solo probaba pick/coordenada sobre entidades) · consola: sin errores; `_consultarVector3D` devolvía vacío antes de que existieran entidades · corregido (11dbf78; fallback en `information.js` a consulta por features de fachada en 3D)
@@ -283,10 +271,6 @@ que quede constancia de lo que ya se probó.
 
 - Sin errores registrados.
 
-#### geotiffLayer — [muestra](./_comun/showcase.html?ext=geotiffLayer) · [geotiff](../mapas/tiposDeCapas/capas/geotiff/index.html)
-
-- Sin errores registrados.
-
 #### glbLayer — [muestra](./_comun/showcase.html?ext=glbLayer) · [glb](../mapas/tiposDeCapas/capas/glb/index.html)
 
 - Sin errores registrados.
@@ -300,19 +284,6 @@ que quede constancia de lo que ya se probó.
 - Sin errores registrados.
 
 #### joinLayer — [muestra](./_comun/showcase.html?ext=joinLayer)
-
-- Sin errores registrados.
-
-#### layergroup_cesium — [muestra](./_comun/showcase.html?ext=layergroup_cesium) · [layergroup](../mapas/tiposDeCapas/capas/layergroup/index.html)
-
-- Sin errores registrados.
-
-#### maplibreLayer — [muestra](./_comun/showcase.html?ext=maplibreLayer) · [maplibre](../mapas/tiposDeCapas/capas/maplibre/index.html)
-
-- [x] 2026-12-22 · muestra maplibreLayer, visualizador maplibre y visualizador 2027 en 2D y 3D (`?impl=3d|cesium`) · La base MapLibre drapeada en 3D tapaba las capas superpuestas, como el SVG «Feliz 2027» · consola: sin errores; el drape era un `PostProcessStage` de pantalla completa que se aplicaba al final del frame y repintaba los píxeles donde ya estaban las entidades (además, en 2027 el estilo usaba `heightReference` sin altura, que Cesium deja en 0 bajo el terreno, y reaplicaba `setStyle` cada segundo) · corregido (este commit; el drape pasa a un comando de pantalla completa propio creado con `createViewportQuadCommand` y expuesto por una primitiva de la escena en el pase `TERRAIN_CLASSIFICATION`, con blending premultiplicado `ONE`/`ONE_MINUS_SRC_ALPHA`, de modo que se dibuja después del globo y antes de las capas de teselas y entidades; se mantiene el overlay plano como respaldo, también con el globo translúcido; en 2027 se usa `extrudedHeightReference: RELATIVE_TO_GROUND` y el refresco de color actualiza solo el material de las entidades)
-- [x] (2026-12-23) Cuando se pasa de 3D a 2D y la capa base es maplibre, la base quedaba por encima y al volver a 3D la superpuesta tardaba/desaparecía. Corregido en `mapas/añoNuevo/2027/js/mapa.js` (eliminado el hack recursivo `asegurarOverlayEncima`+`ADDED_LAYER` que reinsertaba capas y provocaba rebuilds; en 3D no se mutan propiedades/material de entidad en intervalo para evitar reconstrucciones de geometría que hacían parpadear/desaparecer el SVG; la extrusión se define una sola vez en el estilo con `extrudedHeightReference: RELATIVE_TO_GROUND`) y en `ext/selectorCapas/ext_layerSwitcher.js` (`_restaurarOrdenZ` fuerza bases al fondo y superpuestas encima, capturando `esBase` en `ordenZ`). Verificado con Playwright (2D↔3D, sin errores de consola).
-
-#### mbtilesLayer — [muestra](./_comun/showcase.html?ext=mbtilesLayer) · [mbtiles](../mapas/tiposDeCapas/capas/mbtiles/index.html)
 
 - Sin errores registrados.
 
@@ -350,6 +321,12 @@ que quede constancia de lo que ya se probó.
 - [x] 2026-12-23 · muestra comparacionVistas, Visualizador2, comparación abierta en single/swipe/mirror/molde · Definir comportamiento de extensiones con la comparación activa (fase 1) · consola: sin errores nuevos propios; avisos previos de favicon/Cesium en entorno local · corregido (fase 1 en `comparacionVistas.js/css`: la UI de extensiones del host `.m-areas/.m-panel` queda visible por encima del escenario en los 4 modos cuando `showControls !== false` y el overlay no bloquea iframes, manteniendo `pointer-events` en paneles; nuevo `showControls:'minimo'` para que cada iframe muestre solo etiqueta de vista + botón 2D/3D de celda + plugins declarados en `views[].plugins` y oculte controles/plugins API duplicados, conservando `true/false`; chip permanente "Actuando sobre: Vista X · 2D/3D" actualizado por `setVistaPrincipal()`/`_refreshUI()`. Pendiente fases 2-3: taxonomía host/vista/ocultar, puente de eventos y orden de `setVistaPrincipal()`).
 - [x] 2026-12-23 · muestra comparacionVistas, Visualizador2 · Puente host↔vista fase 2 · consola: sin errores nuevos propios · corregido (`setVistaPrincipal` aplica primero vista->host y luego host->vista para no pisar el estado de la vista seleccionada; se emite `cmpv:activeview` al cambiar/cerrar; el despacho de click/pointer al host deja de depender del nombre `miPlugin_information` y usa capacidad/contrato genérico (`handleCmpvClick` / `_consultarEnPunto` activo) además de evento `cmpv:hostpointer`; al cerrar se consolida el encuadre del host con la vista principal; el sondeo de capas/proyección queda como fallback de 1500 ms para cambios sin evento fiable como opacidad, manteniendo los hooks por eventos). Pendiente fase 3: taxonomía host/vista/ocultar y retirada total del sondeo si se cubre opacidad por eventos.
 - [x] 2026-12-23 · comparacionVistas + pluginBase + supraplugin + plantilla · Taxonomía transversal fase 3 · consola: sin errores nuevos propios · corregido (contrato genérico `compatibilidadComparador` = `host`|`vista`|`ocultar`, por defecto `host`, añadido en `miPlugin_base`, `miPlugin_supraplugin` y plantilla de plugin; `miPlugin_comparacionVistas` se marca `ocultar` por defecto para evitar anidado; el comparador aplica la regla de forma genérica sobre `map.getPlugins()` ocultando/restaurando UI de host de plugins `vista/ocultar` al abrir/cerrar, sin hardcode por nombre). Pendiente: clasificar plugins concretos (`estereoscopia`, `controlClampToGroundLayers`, `vueloFotogrametrico`, etc.) y ejecutar plugins `vista` dentro de iframes cuando proceda.
+- [ ] Cuando hay dos vistas en comparación, la sincronización no funciona bien. Se queda comoa trancado al moverse. Por otro lado, cuando se cambia el EPSG de una de las vistas, por ejemplo a 25830, entra en un bucle de sincronización donde el zoom se va alejando
+- [ ] el div de Actuando sobre: Mapa principal 3D nos e ve cuando está el plugin mapinfo. Creo que sería mejor añadirle un borde al div/iframe del mapa principal para señalizar que es el principal
+- [ ] añade un selector para poner o quitar las etiquetas de las vistas
+- [ ] sobre controles de las vistas, quiero que tenga 3 opciones: tdos los plugins, los mínimos o ninguno
+- [ ] En ventana sincronizada, no deja seleccionar qué vista se tiene que abrir
+- [ ] el plugin mapinfo, no funciona cuando el ratón pasa a la vista que no es principal
 
 #### controlClampToGroundLayers — [muestra](./_comun/showcase.html?ext=controlClampToGroundLayers) · [constelaciones](../mapas/constelaciones/index.html)
 
@@ -432,13 +409,38 @@ que quede constancia de lo que ya se probó.
 
 - Sin errores registrados.
 
-### 6.3. Utilidades y parches
+### 6.3. Parches
 
-#### getWMC_cesium — [muestra](./_comun/showcase.html?ext=getWMC_cesium)
+#### MVTLayer — [muestra](./_comun/showcase.html?ext=MVTLayer) · [mvt](../mapas/tiposDeCapas/capas/mvt/index.html)
+
+- [x] 2026-12-17 · muestra MVTLayer, 3D (cambioImpl) · Al pasar a 3D con la extensión cambioImpl, no se muestra el servicio 3DTile, a no ser que le de a reconstruir · consola: sin errores; la capa del ejemplo no se volvía a ejecutar en el mapa nuevo hasta pulsar Reconstruir · corregido (cea8af0)
+- [x] 2026-12-17 · muestra MVTLayer y visor mvt, selector de capas · La extensión de selector de capa, tiene errores de CSS, no se muestra como el resto, sobre todo en m-panel-btn g-cartografia-flecha-izquierda que se muestra como con un borde transparente · consola: sin errores; medido: el panel abierto transparente conservaba la sombra de la API y la regla de la flecha no estaba limitada al plugin · corregido (cea8af0)
+- [x] 2026-12-17 · muestra MVTLayer, selector de capas base · las imágenes de las capas base en la extensión del selector de capa base no se ven · red: 404 en `../../img/IGNBase.jpg` (naturalWidth 0) · corregido (cea8af0)
+- [x] 2026-12-19 · muestra MVTLayer / tiposDeCapas, selector de capas base · No había una capa MVT como capa base para comprobar su funcionamiento en 2D/3D y selector · consola: sin errores; faltaba opción MVT base en `crearCapasBaseTipos()` · corregido (11dbf78, 294b553; añadida base BTN MVT en `crearCapasBaseTipos()`)
+- [x] 2026-12-19 · muestra MVTLayer, 3D selector de bases · No se mostraba MVT como capa base en 3D · consola: CORS/404 en teselas inexistentes y el fallback de proxy devolvía JSON de error que se intentaba parsear como PBF; además el render 3D solo dibujaba polígonos · corregido (70d1bf2, 539ae8e, 5df6e6b, e3b4fb6, 294b553; render 3D de puntos/líneas/todas las capas, 404 como tesela vacía sin proxy, base por debajo de superpuestas)
+- [x] 2026-12-19 · muestra MVTLayer, 2D/3D · El estilo de las capas MVT debe ser el mismo en 2D y 3D · consola: sin errores; el renderizador 3D solo pintaba polígonos y ignoraba líneas/puntos · corregido (70d1bf2, 539ae8e, 5df6e6b, e3b4fb6, 398b28d; estilo por defecto MVT 2D `#fff` opacidad 0.6, trazo `#827ec5`, ancho 2, radio 5)
+- [x] 2026-12-21 · muestra MVTLayer, 2D→3D (cambioImpl) · Al pasar a 3D la capa base y la superpuesta tardaban más de un minuto en pintar · red: 2048 peticiones PBF al entrar en 3D (1024 de z5 por capa) porque el `ImageryProvider` declaraba `minimumLevel = 5` y la tesela raíz de Cesium pedía las 1024 teselas z5 del mundo; la base BTN descarga ~10-14 MB por tesela z5 (~14 GB) y la superpuesta ~0,5 MB cada una · corregido (`MVTImageryProvider.minimumLevel = 0` y canvas vacío sin red por debajo de `ZOOM_MIN`: bajan a las ~10 teselas visibles por capa y el mapa pinta en segundos; test unitario en `tests/MVT.test.js`)
+- [x] 2026-12-23 · muestra MVTLayer, 2D↔3D (cambioImpl) · Comprobar que cuando hay una capa superpuesta vectorial, por ejemplo un geojson o una alfanumérica con geometría, al cambiar de 3D a 2D el orden de las capas sigue estando bien y no se ve la capa base MVT por encima de la capa superpuesta vectorial · consola: solo 404 de `ext/MVTLayer/MVTLayer.css` (no existe, ajeno), sin errores de JS; medido al volver a 2D desde 3D: base MVT `z=0`, MVT superpuesta `z=41`, GeoJSON `z=42`, alfanumérica con geometría `z=42`, `ordenZ` con las superpuestas arriba y la base abajo; píxeles del overlay intactos sobre la base (magenta del GeoJSON sin teñir y puntos de la alfanumérica visibles) · verificado sin cambios (58d8163, 80405a3, 6766ef5)
+  
+
+#### geotiffLayer — [muestra](./_comun/showcase.html?ext=geotiffLayer) · [geotiff](../mapas/tiposDeCapas/capas/geotiff/index.html)
 
 - Sin errores registrados.
 
-#### pluginBase — [muestra](./_comun/showcase.html?ext=pluginBase)
+#### layergroup_cesium — [muestra](./_comun/showcase.html?ext=layergroup_cesium) · [layergroup](../mapas/tiposDeCapas/capas/layergroup/index.html)
+
+- Sin errores registrados.
+
+#### maplibreLayer — [muestra](./_comun/showcase.html?ext=maplibreLayer) · [maplibre](../mapas/tiposDeCapas/capas/maplibre/index.html)
+
+- [x] 2026-12-22 · muestra maplibreLayer, visualizador maplibre y visualizador 2027 en 2D y 3D (`?impl=3d|cesium`) · La base MapLibre drapeada en 3D tapaba las capas superpuestas, como el SVG «Feliz 2027» · consola: sin errores; el drape era un `PostProcessStage` de pantalla completa que se aplicaba al final del frame y repintaba los píxeles donde ya estaban las entidades (además, en 2027 el estilo usaba `heightReference` sin altura, que Cesium deja en 0 bajo el terreno, y reaplicaba `setStyle` cada segundo) · corregido (este commit; el drape pasa a un comando de pantalla completa propio creado con `createViewportQuadCommand` y expuesto por una primitiva de la escena en el pase `TERRAIN_CLASSIFICATION`, con blending premultiplicado `ONE`/`ONE_MINUS_SRC_ALPHA`, de modo que se dibuja después del globo y antes de las capas de teselas y entidades; se mantiene el overlay plano como respaldo, también con el globo translúcido; en 2027 se usa `extrudedHeightReference: RELATIVE_TO_GROUND` y el refresco de color actualiza solo el material de las entidades)
+- [x] (2026-12-23) Cuando se pasa de 3D a 2D y la capa base es maplibre, la base quedaba por encima y al volver a 3D la superpuesta tardaba/desaparecía. Corregido en `mapas/añoNuevo/2027/js/mapa.js` (eliminado el hack recursivo `asegurarOverlayEncima`+`ADDED_LAYER` que reinsertaba capas y provocaba rebuilds; en 3D no se mutan propiedades/material de entidad en intervalo para evitar reconstrucciones de geometría que hacían parpadear/desaparecer el SVG; la extrusión se define una sola vez en el estilo con `extrudedHeightReference: RELATIVE_TO_GROUND`) y en `ext/selectorCapas/ext_layerSwitcher.js` (`_restaurarOrdenZ` fuerza bases al fondo y superpuestas encima, capturando `esBase` en `ordenZ`). Verificado con Playwright (2D↔3D, sin errores de consola).
+
+#### mbtilesLayer — [muestra](./_comun/showcase.html?ext=mbtilesLayer) · [mbtiles](../mapas/tiposDeCapas/capas/mbtiles/index.html)
+
+- Sin errores registrados.
+
+#### getWMC_cesium — [muestra](./_comun/showcase.html?ext=getWMC_cesium)
 
 - Sin errores registrados.
 
@@ -453,6 +455,10 @@ que quede constancia de lo que ya se probó.
 - Sin errores registrados.
 
 #### dashboard — [muestra](./_comun/showcase.html?ext=dashboard)
+
+- Sin errores registrados.
+
+#### pluginBase — [muestra](./_comun/showcase.html?ext=pluginBase)
 
 - Sin errores registrados.
 
