@@ -516,27 +516,14 @@ class miPlugin_attribution {
 
     // La barra se cuelga en la banda compartida de controles para que conviva con
     // la escala, las coordenadas o el dial en lugar de repartirse por esquinas.
-    // Si miPlugin_areaControls no está cargada, se cae al anclaje anterior
-    // (position:absolute al pie del contenedor), de modo que el plugin sigue
-    // funcionando por sí solo.
-    let colgada = false;
-    const ClaseArea = (typeof window !== 'undefined') ? window.miPlugin_areaControls : null;
-    if (typeof ClaseArea === 'function') {
-      try {
-        this._area = new ClaseArea({ openPosition: this.openPosition_ });
-        this._area.addTo(map);
-        // La barra va la ÚLTIMA de la banda y a todo el ancho (ver
-        // attribution.css): así, al abrirse, cae en su propia fila por debajo
-        // de la lectura de mapInfo y del resto de controles, en lugar de
-        // meterse a su lado. El `order` del constructor sigue rigiendo el panel
-        // del rail, no la barra.
-        colgada = this._area.monta(bar, { order: 9999 }) !== null;
-      } catch (e) {
-        console.warn('miPlugin_attribution: no se pudo colgar la barra en la banda de controles.', e);
-      }
-    }
+    // La banda es la extensión ext/areaControls: su JS y su CSS se piden desde
+    // aquí (ver _cargarAreaYSoltarBarra), no en el HTML del visualizador. Si no
+    // está cargada todavía, la barra se ancla al pie del contenedor mientras
+    // tanto, de modo que el plugin sigue funcionando por sí solo.
+    let colgada = this._montarBarraEnArea(bar);
     if (!colgada) {
       container.appendChild(bar);
+      this._cargarAreaYSoltarBarra(bar);
     }
     this.refresh(map);
 
@@ -572,6 +559,50 @@ class miPlugin_attribution {
     this._liteBar = bar;
 
     this._bindLayerEvents(map, IDEE);
+  }
+
+  /**
+   * Intenta colgar la barra en la banda compartida de controles.
+   * @param {HTMLElement} bar Barra de atribuciones del modo lite.
+   * @returns {boolean} true si ha quedado montada en la banda.
+   */
+  _montarBarraEnArea(bar) {
+    if (!bar) return false;
+    const Clase = (typeof window !== 'undefined') ? window.miPlugin_areaControls : null;
+    if (typeof Clase !== 'function') return false;
+    try {
+      if (!this._area) {
+        this._area = new Clase({ openPosition: this.openPosition_ });
+        this._area.addTo(this.map_);
+      }
+      // La barra va la ÚLTIMA de la banda y a todo el ancho (ver
+      // attribution.css): así, al abrirse, cae en su propia fila por debajo
+      // de la lectura de mapInfo y del resto de controles, en lugar de
+      // meterse a su lado. El `order` del constructor sigue rigiendo el panel
+      // del rail, no la barra.
+      return this._area.monta(bar, { order: 9999 }) !== null;
+    } catch (e) {
+      console.warn('miPlugin_attribution: no se pudo colgar la barra en la banda de controles.', e);
+      return false;
+    }
+  }
+
+  /**
+   * Pide ext/areaControls (JS y CSS) si aún no está cargada y, cuando esté
+   * lista, mueve la barra de su anclaje provisional a la banda compartida.
+   * La petición es única por documento (window.cargarAreaControls).
+   * @param {HTMLElement} bar Barra de atribuciones del modo lite.
+   */
+  _cargarAreaYSoltarBarra(bar) {
+    if (this.mode_ !== 'lite') return;
+    if (typeof window === 'undefined' || typeof window.cargarAreaControls !== 'function') return;
+    const self = this;
+    window.cargarAreaControls().then(function (Clase) {
+      if (typeof Clase !== 'function') return;
+      // La instancia pudo destruirse mientras se pedía el script (cambio 2D/3D).
+      if (!self.map_ || self._liteBar !== bar) return;
+      self._montarBarraEnArea(bar);
+    }).catch(function () { /* se queda el anclaje de respaldo */ });
   }
 
   /**
@@ -670,6 +701,120 @@ class miPlugin_attribution {
     this.panel = null;
     this.panel_ = null;
   }
+}
+
+// =====================================================================
+// DEPENDENCIA COMÚN: BANDA DE CONTROLES (ext/areaControls)
+// =====================================================================
+// En modo lite la barra se cuelga en la banda compartida de controles. El CSS
+// y el JS de esa extensión se piden desde aquí, una sola vez por documento y
+// solo cuando el plugin se añade al mapa; las páginas de los visualizadores ya
+// no tienen que importar areaControls en su HTML. Si la petición falla, la
+// barra se queda con su anclaje de respaldo.
+if (typeof window !== 'undefined' && typeof window.cargarAreaControls !== 'function') {
+  window.cargarAreaControls = function () {
+    if (typeof window.miPlugin_areaControls === 'function') {
+      return Promise.resolve(window.miPlugin_areaControls);
+    }
+    if (window.__cargarAreaControlsPromesa) return window.__cargarAreaControlsPromesa;
+
+    let base = null;
+    const scriptsBase = document.getElementsByTagName('script');
+    for (let i = scriptsBase.length - 1; i >= 0; i--) {
+      const src = scriptsBase[i].src || '';
+      if (/(?:^|\/)(?:mapInfo|attribution)\/[^/]+\.js(?:[?#]|$)/.test(src)) {
+        base = src;
+        break;
+      }
+    }
+    if (!base) {
+      for (let j = scriptsBase.length - 1; j >= 0; j--) {
+        const src = scriptsBase[j].src || '';
+        if (/areaControls\/areaControls\.js(?:[?#]|$)/.test(src)) {
+          base = src;
+          break;
+        }
+      }
+    }
+    if (!base) base = document.baseURI;
+    const urlJs = /areaControls\/areaControls\.js(?:[?#]|$)/.test(base)
+      ? base.split('#')[0].split('?')[0]
+      : new URL('../areaControls/areaControls.js', base).href;
+    const urlCss = new URL('areaControls.css', urlJs).href;
+
+    window.__cargarAreaControlsPromesa = new Promise(function (resolver) {
+      let pendientes = 0;
+      let terminado = false;
+      function terminar() {
+        if (terminado) return;
+        terminado = true;
+        const Clase = (typeof window.miPlugin_areaControls === 'function')
+          ? window.miPlugin_areaControls : null;
+        if (!Clase) {
+          console.warn('areaControls: no se pudo cargar ext/areaControls; se usará el anclaje de respaldo.');
+        }
+        resolver(Clase);
+      }
+      function pendienteMenos() {
+        pendientes -= 1;
+        if (pendientes <= 0) terminar();
+      }
+
+      // Hoja de estilos: una sola por URL y por documento.
+      const cssNorm = urlCss.split('#')[0];
+      let cssYa = false;
+      const enlaces = document.getElementsByTagName('link');
+      for (let k = 0; k < enlaces.length; k++) {
+        if (enlaces[k].rel === 'stylesheet' && (enlaces[k].href || '').split('#')[0] === cssNorm) {
+          cssYa = true;
+          break;
+        }
+      }
+      if (!cssYa) {
+        pendientes += 1;
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = urlCss;
+        link.onload = pendienteMenos;
+        link.onerror = pendienteMenos;
+        (document.head || document.documentElement).appendChild(link);
+      }
+
+      // Script: si ya está en la página no se duplica (redeclararía la clase).
+      if (typeof window.miPlugin_areaControls === 'function') {
+        if (pendientes === 0) terminar();
+        return;
+      }
+      const jsNorm = urlJs.split('#')[0];
+      let scriptExistente = null;
+      const scripts = document.getElementsByTagName('script');
+      for (let m = 0; m < scripts.length; m++) {
+        if ((scripts[m].src || '').split('#')[0] === jsNorm) {
+          scriptExistente = scripts[m];
+          break;
+        }
+      }
+      pendientes += 1;
+      if (scriptExistente) {
+        scriptExistente.addEventListener('load', pendienteMenos);
+        scriptExistente.addEventListener('error', pendienteMenos);
+        if (scriptExistente.readyState === 'loaded' || scriptExistente.readyState === 'complete') {
+          pendienteMenos();
+        } else {
+          // Si ya terminó sin dejarnos escuchar el evento, no esperar indefinidamente.
+          setTimeout(pendienteMenos, 1500);
+        }
+      } else {
+        const s = document.createElement('script');
+        s.src = urlJs;
+        s.async = false;
+        s.onload = pendienteMenos;
+        s.onerror = pendienteMenos;
+        (document.head || document.documentElement).appendChild(s);
+      }
+    });
+    return window.__cargarAreaControlsPromesa;
+  };
 }
 
 // Exponer la clase en el namespace IDEE.plugin (y global directo).

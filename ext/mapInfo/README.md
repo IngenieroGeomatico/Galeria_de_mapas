@@ -40,6 +40,8 @@ Vincula los recursos **después** de la API-IDEE y **antes** de `js/mapa.js`:
 
 > En las etapas de `CaminoDeLosFaros` las rutas llevan un nivel más: `../../../../ext/mapInfo/...`
 
+La banda compartida de controles (`ext/areaControls`) **no se declara en el HTML**: la pide el propio plugin al añadirse al mapa (su JS y su CSS), una sola vez por documento.
+
 Conviene **no** pedir el control `scale*true` en `IDEE.map({ controls })` y dejar los créditos y la escala a estas extensiones.
 
 ## ⚙️ Parámetros de construcción
@@ -53,7 +55,7 @@ El constructor **funciona sin argumentos**: todas las opciones son opcionales.
 | `visible` | `boolean` | `true` | Estado inicial de visibilidad de la lectura. |
 | `openPosition` | `string` | `'bottom'` | Banda donde se abre (`'bottom'` o `'top'`). Cualquier otro valor cae en `'bottom'`. |
 | `order` | `number` | `0` | Orden dentro de la banda. La banda es un `flex row`, así que este `order` ordena **de izquierda a derecha**. Si no se pasa (o no es numérico) queda `0`. |
-| `useArea` | `boolean` | `true` | Colgar la lectura en la banda reservada de controles (`miPlugin_areaControls`). Si la banda no está cargada, la lectura se ancla abajo a la izquierda del mapa (clase `g-mapInfo--suelto`). |
+| `useArea` | `boolean` | `true` | Colgar la lectura en la banda reservada de controles (`miPlugin_areaControls`). El plugin carga por su cuenta `ext/areaControls` (JS y CSS); si no se puede cargar, la lectura se ancla abajo a la izquierda del mapa (clase `g-mapInfo--suelto`). |
 | `color1` | `string\|Object` | `{ active: '#ffffff', deactive: 'orangered' }` | Color de **fondo**. |
 | `color2` | `string\|Object` | `{ active: '#71A7D3', deactive: '#ffffff' }` | Color de **borde**. |
 | `color3` | `string\|Object` | `{ active: '#71A7D3', deactive: '#ffffff' }` | Color de **icono y texto**. |
@@ -72,7 +74,7 @@ mapajs.addPlugin(new IDEE.plugin.miPlugin_mapInfo({
   visible: true,
   openPosition: 'bottom',
   order: 0,        // orden de izquierda a derecha dentro de la banda
-  useArea: true,   // colgar en la banda de ext/areaControls si esta cargada
+  useArea: true,   // colgar en la banda de ext/areaControls (la carga el propio plugin)
   color1: { active: '#ffffff', deactive: 'orangered' },
   color2: { active: '#71A7D3', deactive: '#ffffff' },
   color3: { active: '#71A7D3', deactive: '#ffffff' }

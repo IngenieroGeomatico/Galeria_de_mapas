@@ -322,6 +322,11 @@
 (function () {
   'use strict';
 
+  // URL de este script (capturada en la evaluación) para resolver la
+  // dependencia ext/areaControls sin depender de la ruta de la página.
+  const SCRIPT_PROPIO = (typeof document !== 'undefined' && document.currentScript)
+    ? document.currentScript.src : null;
+
    /** Píxeles por pulgada con los que trabaja la API al publicar su escala (72 dpi).
    *
    * ESTE es el píxel de todo el plugin, en 2D y en 3D, y es a propósito. La API
@@ -886,8 +891,9 @@
      */
     _montarEnArea(elemento) {
       if (!this._useArea) return false;
-      // La banda es una extensión aparte: si no está cargada, la lectura
-      // sigue funcionando con su anclaje a esquina, así que no es un error.
+      // La banda es una extensión aparte (ext/areaControls): la petición la
+      // hace este plugin (ver _cargarAreaYSoltar), no el HTML. Si aún no ha
+      // llegado, la lectura se queda con su anclaje provisional.
       const Clase = (typeof window !== 'undefined') ? window.miPlugin_areaControls : null;
       if (typeof Clase !== 'function') return false;
       try {
@@ -900,6 +906,27 @@
         console.warn(`${this.name}: no se pudo colgar en la banda de controles.`, e);
         return false;
       }
+    }
+
+    /**
+     * Pide ext/areaControls (JS y CSS) si no está cargada todavía y, cuando
+     * esté lista, pasa la lectura de su anclaje provisional a la banda
+     * compartida. La petición es única por documento y no bloquea addTo().
+     * @param {HTMLElement} ui Elemento ya construido del plugin.
+     */
+    _cargarAreaYSoltar(ui) {
+      if (!this._useArea) return;
+      if (typeof window === 'undefined' || typeof window.cargarAreaControls !== 'function') return;
+      const self = this;
+      window.cargarAreaControls().then(function (Clase) {
+        if (typeof Clase !== 'function') return;
+        // La instancia antigua puede haberse destruido mientras se pedía el
+        // script (cambio 2D/3D): se comprueba que siga viva y sea la del mapa.
+        if (self._container !== ui || !self._map || !ui.parentNode) return;
+        if (self._montarEnArea(ui)) {
+          ui.classList.remove('g-mapInfo--suelto');
+        }
+      }).catch(function () { /* se queda el anclaje de respaldo */ });
     }
 
     /**
@@ -5808,13 +5835,14 @@
       // 1) Construir e insertar la lectura (una sola vez).
       if (!this._container) {
         const ui = this._construirUI();
+        this._container = ui;
         if (!this._montarEnArea(ui)) {
-          // Sin banda (ext/areaControls no cargada): se ancla abajo a la
-          // izquierda, que es donde la ponía el control de la API.
+          // Mientras llega ext/areaControls (o si no se puede cargar), la
+          // lectura se ancla abajo a la izquierda, como el control de la API.
           ui.classList.add('g-mapInfo--suelto');
           this._host.appendChild(ui);
+          this._cargarAreaYSoltar(ui);
         }
-        this._container = ui;
         this._aplicarColores();
       }
 
@@ -6094,6 +6122,113 @@
     getVisible() {
       return Boolean(this._visible);
     }
+  }
+
+  // =====================================================================
+  // DEPENDENCIA COMÚN: BANDA DE CONTROLES (ext/areaControls)
+  // =====================================================================
+  // La lectura se cuelga en la banda compartida de controles. El CSS y el JS
+  // de esa extensión se piden desde aquí, una sola vez por documento y solo
+  // cuando el plugin se añade al mapa; así las páginas de los visualizadores
+  // ya no tienen que importar areaControls en su HTML. Si la petición falla,
+  // la lectura se queda con su anclaje de respaldo (g-mapInfo--suelto).
+  if (typeof window !== 'undefined' && typeof window.cargarAreaControls !== 'function') {
+    window.cargarAreaControls = function () {
+      if (typeof window.miPlugin_areaControls === 'function') {
+        return Promise.resolve(window.miPlugin_areaControls);
+      }
+      if (window.__cargarAreaControlsPromesa) return window.__cargarAreaControlsPromesa;
+
+      let base = SCRIPT_PROPIO;
+      if (!base) {
+        const scripts = document.getElementsByTagName('script');
+        for (let i = scripts.length - 1; i >= 0; i--) {
+          const src = scripts[i].src || '';
+          if (/(?:^|\/)(?:mapInfo|attribution)\/[^/]+\.js(?:[?#]|$)/.test(src)) {
+            base = src;
+            break;
+          }
+        }
+      }
+      if (!base) base = document.baseURI;
+      const urlJs = /areaControls\/areaControls\.js(?:[?#]|$)/.test(base)
+        ? base.split('#')[0].split('?')[0]
+        : new URL('../areaControls/areaControls.js', base).href;
+      const urlCss = new URL('areaControls.css', urlJs).href;
+
+      window.__cargarAreaControlsPromesa = new Promise(function (resolver) {
+        let pendientes = 0;
+        let terminado = false;
+        function terminar() {
+          if (terminado) return;
+          terminado = true;
+          const Clase = (typeof window.miPlugin_areaControls === 'function')
+            ? window.miPlugin_areaControls : null;
+          if (!Clase) {
+            console.warn('areaControls: no se pudo cargar ext/areaControls; se usará el anclaje de respaldo.');
+          }
+          resolver(Clase);
+        }
+        function pendienteMenos() {
+          pendientes -= 1;
+          if (pendientes <= 0) terminar();
+        }
+
+        // Hoja de estilos: una sola por URL y por documento.
+        const cssNorm = urlCss.split('#')[0];
+        let cssYa = false;
+        const enlaces = document.getElementsByTagName('link');
+        for (let k = 0; k < enlaces.length; k++) {
+          if (enlaces[k].rel === 'stylesheet' && (enlaces[k].href || '').split('#')[0] === cssNorm) {
+            cssYa = true;
+            break;
+          }
+        }
+        if (!cssYa) {
+          pendientes += 1;
+          const link = document.createElement('link');
+          link.rel = 'stylesheet';
+          link.href = urlCss;
+          link.onload = pendienteMenos;
+          link.onerror = pendienteMenos;
+          (document.head || document.documentElement).appendChild(link);
+        }
+
+        // Script: si ya está en la página no se duplica (redeclararía la clase).
+        if (typeof window.miPlugin_areaControls === 'function') {
+          if (pendientes === 0) terminar();
+          return;
+        }
+        const jsNorm = urlJs.split('#')[0];
+        let scriptExistente = null;
+        const scripts = document.getElementsByTagName('script');
+        for (let m = 0; m < scripts.length; m++) {
+          if ((scripts[m].src || '').split('#')[0] === jsNorm) {
+            scriptExistente = scripts[m];
+            break;
+          }
+        }
+        pendientes += 1;
+        if (scriptExistente) {
+          scriptExistente.addEventListener('load', pendienteMenos);
+          scriptExistente.addEventListener('error', pendienteMenos);
+          if (scriptExistente.readyState === 'loaded' || scriptExistente.readyState === 'complete') {
+            pendienteMenos();
+          } else {
+            // Si ya terminó sin dejarnos escuchar el evento, no esperar indefinidamente.
+            setTimeout(pendienteMenos, 1500);
+          }
+        } else {
+          const s = document.createElement('script');
+          s.src = urlJs;
+          s.async = false;
+          s.onload = pendienteMenos;
+          s.onerror = pendienteMenos;
+          (document.head || document.documentElement).appendChild(s);
+        }
+      });
+      return window.__cargarAreaControlsPromesa;
+    };
   }
 
   // =====================================================================
