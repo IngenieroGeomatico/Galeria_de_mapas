@@ -875,7 +875,8 @@
     // "minimo" (label + botón 2D/3D + plugins declarados en views[].plugins).
     var _controlsVisible = true;
     // Etiqueta con el nombre de la vista: independiente del nivel de controles.
-    var _showLabels = true;
+    // Oculta por defecto; el padre la enciende con showLabels.
+    var _showLabels = false;
     // Nombres de los plugins declarados explícitamente en la config de esta
     // vista (views[].plugins): sus paneles son los únicos que siguen visibles
     // en el modo "minimo".
@@ -1356,7 +1357,7 @@
     // Pinta u oculta la etiqueta con el nombre de la vista, con independencia
     // del nivel de controles elegido.
     function applyLabelsVisibility(mostrar) {
-      _showLabels = (mostrar !== false);
+      _showLabels = (mostrar === true);
       if (document.body) document.body.classList.toggle("cmpv-sin-etiquetas", !_showLabels);
     }
 
@@ -1562,7 +1563,7 @@
     var _builtImpl = null;
     var _syncMode = "extent";
     var _showControls = true;
-    var _showLabels = true;
+    var _showLabels = false;
     var _declaredPluginNames = [];
 
     function showAviso(txt) {
@@ -2479,7 +2480,8 @@
       this.showControls = (sc === false || sc === 'ninguno') ? false
         : (sc === 'minimo' ? 'minimo' : 'todos');
       // Etiqueta con el nombre de la vista: independiente de los controles.
-      this.showLabels = (this.options.showLabels !== false);
+      // Por defecto oculta; se muestra si el constructor trae showLabels: true.
+      this.showLabels = (this.options.showLabels === true);
       this.activeViewId = null;
 
       // Cortinilla: divisor vertical siempre presente (izq|der). Opcionalmente,
@@ -2942,7 +2944,6 @@
       // deshacia (medido: las vistas se apilaban y media pantalla se
       // quedaba en blanco).
       if (this._workArea) this._workArea.classList.toggle("cmpv-stage--oculto", !v);
-      if (this._focusChip) this._focusChip.style.display = v ? "" : "none";
       // El panel de configuracion es de la barra: cerrado el comparador se
       // cierra tambien.
       if (!v && this._nav) this._nav.classList.remove("cmpv-sidenav--open");
@@ -3409,20 +3410,6 @@
         host.appendChild(stage);
       }
       this._workArea = stage;
-      // Chip permanente de foco: indica sobre qué vista actúan las extensiones
-      // del host y en qué motor está. Va en el host (no dentro del stage) para
-      // quedar por encima del overlay/stage sin bloquear eventos.
-      if (!this._focusChip) {
-        var chip = document.createElement("div");
-        chip.className = "cmpv-focus-chip";
-        chip.setAttribute("data-role", "focus-chip");
-        chip.textContent = "Actuando sobre: —";
-        chip.style.display = "none";
-        host.appendChild(chip);
-        this._focusChip = chip;
-      } else if (this._focusChip.parentNode !== host) {
-        host.appendChild(this._focusChip);
-      }
     }
 
     // La vista primaria también es un iframe (así todas son homogéneas y el 3D
@@ -3971,13 +3958,13 @@
         ".cmpv-cambimpl{position:absolute;top:10px;left:10px;z-index:40}" +
         ".cmpv-cambimpl .buttonHerramienta_cambImpl{width:40px;height:40px;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;box-sizing:border-box}" +
         ".cmpv-cambimpl .buttonHerramienta_cambImpl:before{display:block;line-height:1;margin:0}" +
-        // Label de la vista (visible salvo que el selector de etiquetas lo oculte).
+        // Label de la vista (oculta por defecto; el padre la muestra con showLabels).
         ".cmpv-vista-label{display:block;position:absolute;top:10px;right:10px;z-index:35;max-width:calc(100% - 70px);padding:6px 10px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font:600 13px/1.2 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}" +
         "body.cmpv-sin-etiquetas .cmpv-vista-label{display:none}" +
         // Modo "minimo": oculta los paneles/controles de la API (duplicados del
         // host) salvo los de los plugins declarados en views[].plugins.
         "body.cmpv-minimo .m-panel:not(.cmpv-plugin-declarado){display:none !important}" +
-        "</style></head><body>" +
+        "</style></head><body class=\"cmpv-sin-etiquetas\">" +
         "<div id=\"cargaSVG\"><img src=\"" + spinner + "\"></div>" +
         "<div id=\"mapaDIV\"></div>" +
         "<div id=\"cmpv-vista-label\" class=\"cmpv-vista-label\"></div>" +
@@ -4537,7 +4524,7 @@
       }
       try {
         v.iframe.contentWindow.postMessage(
-          { type: "cmpv:setControls", target: v.id, visible: mode, name: v.name, showLabels: this.showLabels !== false }, "*");
+          { type: "cmpv:setControls", target: v.id, visible: mode, name: v.name, showLabels: this.showLabels === true }, "*");
       } catch (e) {}
     }
 
@@ -4796,7 +4783,7 @@
         syncMode: this.syncMode === "center" ? "center" : "extent",
         showControls: (this.showControls === false) ? false
           : (this.showControls === 'minimo' ? 'minimo' : 'todos'),
-        showLabels: (this.showLabels !== false),
+        showLabels: (this.showLabels === true),
         swipe: {
           layout: (this.swipe && this.swipe.layout) ? this.swipe.layout : "1x1",
           slots: (this.swipe && Array.isArray(this.swipe.slots)) ? this.swipe.slots.slice() : [],
@@ -5007,7 +4994,7 @@
             }
           }
           var labelsChk = navUI.querySelector('[data-role="labels"]');
-          if (labelsChk) labelsChk.checked = (this.showLabels !== false);
+          if (labelsChk) labelsChk.checked = (this.showLabels === true);
         }
 
         // 3) Estructuras de los modos.
@@ -5156,10 +5143,10 @@
         '        <label class="cmpv-field">Controles en vistas' +
         '          <select class="cmpv-select" data-role="controls">' +
         '            <option value="todos">Todos los plugins</option>' +
-        '            <option value="minimo">Mínimos (etiqueta + 2D/3D)</option>' +
+        '            <option value="minimo">Mínimos</option>' +
         '            <option value="ninguno">Ninguno</option>' +
         '          </select></label>' +
-        '        <label class="cmpv-field"><input type="checkbox" data-role="labels" checked> Mostrar etiquetas de las vistas</label>' +
+        '        <label class="cmpv-field"><input type="checkbox" data-role="labels"> Mostrar etiquetas de las vistas</label>' +
         '      </div>' +
         '    </div>' +
         '    <div class="cmpv-accordion cmpv-accordion--collapsed" data-role="acc-ventana">' +
@@ -5354,7 +5341,7 @@
       }
       var labelsCb = root.querySelector('[data-role="labels"]');
       if (labelsCb) {
-        labelsCb.checked = (this.showLabels !== false);
+        labelsCb.checked = (this.showLabels === true);
         labelsCb.addEventListener("change", function () {
           self.showLabels = this.checked;
           self._broadcastControls();
@@ -5519,31 +5506,16 @@
     }
 
     _actualizarChipFoco() {
-      var chip = this._focusChip;
-      if (!chip && this._workArea) {
-        chip = this._workArea.querySelector('[data-role="focus-chip"]');
-        this._focusChip = chip;
-      }
-      if (!chip) return;
+      // Señaliza la vista principal con un borde visible (lo que actúa como
+      // indicador de foco en el host). Se marca solo la que devuelve
+      // getPrincipalView().
       var v = this.getPrincipalView ? this.getPrincipalView() : null;
-      // Señaliza la vista principal con un borde visible (además del chip).
-      // Se marca solo la que devuelve getPrincipalView para que borde y chip
-      // no puedan discrepar.
       var principalId = v ? v.id : null;
       (this.views || []).forEach(function (vv) {
         if (vv.div && vv.div.classList) {
           vv.div.classList.toggle("cmpv-view--primary", !!principalId && vv.id === principalId);
         }
       });
-      if (!v) {
-        chip.textContent = "Actuando sobre: —";
-        chip.title = "Vista activa para las extensiones del host";
-        return;
-      }
-      var motor = (v.impl === "cesium") ? "3D" : "2D";
-      var nombre = v.name || v.id || "Vista";
-      chip.textContent = "Actuando sobre: " + nombre + " · " + motor;
-      chip.title = "Las extensiones del host actúan sobre esta vista (" + motor + ")";
     }
 
     _refreshUI() {
@@ -7274,8 +7246,6 @@
       // cosas no molesta: quitar un nodo ya desligado es un no-op.
       if (this._nav && this._nav.parentNode) this._nav.parentNode.removeChild(this._nav);
       this._nav = null;
-      if (this._focusChip && this._focusChip.parentNode) this._focusChip.parentNode.removeChild(this._focusChip);
-      this._focusChip = null;
       // La barra la lleva el comparador, asi que también es suya: se desmonta
       // entera antes de soltar la referencia, o se queda colgando en el host
       // cuando el mapa se destruye (por ejemplo al cambiar 2D/3D).
