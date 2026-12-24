@@ -321,8 +321,11 @@ que quede constancia de lo ya probado. Los pendientes van con `- [ ]`.
 - [x] 2026-12-24 · comparacionVistas, acordeón Ventana sincronizada · no dejaba elegir vista · corregido (8bc961f): consultas al sidenav con `this._nav || this.ui`, se conserva `syncViewId` y lo usa `abrirVentanaSincronizada`.
 - [x] 2026-12-24 · comparacionVistas, mapInfo · no funcionaba con el ratón en la vista no principal · corregido (8bc961f): puntero aceptado desde cualquier vista, `pointermove` en host 2D y `cmpv:hostpointer` (lon/lat/píxel) en 3D.
 - [x] 2026-12-24 · comparacionVistas, pluginBase, supraplugin y plantilla · plugins/controles sobrantes · corregido (3724847): paneles del host solo en «Ver» (`single`) y ventana sincronizada; retirados `compatibilidadComparador`, `showControls:'minimo'`, `showLabels` y los plugins declarados en iframes; `showControls` vuelve a booleano y `#etiqueta` de la ventana sincronizada se muestra al recibir estado.
-- [ ] en comparación molde, los aumentos no funcionan
-- [ ] cuando se selecciona que se vean todos los plugins en la vista, sólo aparece uno.
+- [x] 2026-12-24 · comparacionVistas, modo molde · los aumentos no funcionaban · corregido (c51c129): `_applyMoldZoom` calcula un extent de respaldo desde centro/zoom/resolución si falta `lastView.extent`, y se reintenta la lupa al entrar en molde y al quedar lista la vista base.
+- [x] 2026-12-24 · comparacionVistas · faltaba switcher para mostrar/ocultar etiquetas de nombre de vista · corregido (c51c129): opción `showLabels` (por defecto oculta), checkbox en Opciones y propagación a iframes/ventana sincronizada.
+- [x] 2026-12-24 · comparacionVistas, cortinilla/espejo/molde · seguía apareciendo el botón cambioImpl dentro de las vistas · corregido (c51c129): `_sendControls` solo muestra controles/cambioImpl en la vista principal cuando el modo es `single`; `setMode` redifunde controles.
+- [x] 2026-12-24 · comparacionVistas · el switcher «Mostrar controles» debía verse solo en modo Ver · corregido (c51c129): campo con `data-only="single"` en el acordeón de Ventana sincronizada; controla también los plugins de la ventana sincronizada vía snapshot.
+- [x] 2026-12-24 · comparacionVistas · «al seleccionar ver todos los plugins en la vista sólo aparece uno» · corregido (3724847, c51c129): se retiró el selector `todos/mínimo/ninguno`; en modo Ver solo la vista principal muestra controles y en el resto de modos se ocultan.
 
 #### controlClampToGroundLayers — [muestra](./_comun/showcase.html?ext=controlClampToGroundLayers) · [constelaciones](../mapas/constelaciones/index.html)
 

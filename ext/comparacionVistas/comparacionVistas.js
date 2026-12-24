@@ -201,6 +201,8 @@
 
     var BASE_HOST = "https://componentes.idee.es/api-idee";
     var SVGCarga = document.getElementById("cargaSVG");
+    var ETIQUETA = document.getElementById("cmpv-vista-label");
+    if (ETIQUETA) ETIQUETA.textContent = P.nombre || P.name || "Vista";
 
     // --- Carga dinámica de la API según implementación --------------------
     function loadCSS(href) {
@@ -866,6 +868,7 @@
     var _map = null;
     var _prog = 0;
     var _controlsVisible = true;
+    var _showLabels = false;
     var _configApplied = false;
     var _parentSynced = false; // el padre ya envió cmpv:setView con resolución
 
@@ -1016,6 +1019,8 @@
         var msg = buildViewMsg();
         if (msg) postToParent(msg);
       } else if (d.type === "cmpv:setControls") {
+        if (typeof d.name === "string" && d.name && ETIQUETA) ETIQUETA.textContent = d.name;
+        if (typeof d.showLabels === "boolean") applyLabelsVisibility(d.showLabels);
         applyControlsVisibility(d.visible !== false);
       } else if (d.type === "cmpv:setConfig") {
         applyConfig(d.config, d.replace === true);
@@ -1288,6 +1293,11 @@
       if (camb) camb.style.display = _controlsVisible ? "" : "none";
     }
 
+    function applyLabelsVisibility(mostrar) {
+      _showLabels = (mostrar === true);
+      if (document.body) document.body.classList.toggle("cmpv-sin-etiquetas", !_showLabels);
+    }
+
     // --- Arranque ---------------------------------------------------------
     (async function boot() {
       try { await loadApi(); }
@@ -1490,6 +1500,7 @@
     var _builtImpl = null;
     var _syncMode = "extent";
     var _showControls = true;
+    var _showLabels = false;
 
     function showAviso(txt) {
       if (aviso) { aviso.textContent = txt; aviso.style.display = "flex"; }
@@ -2074,6 +2085,10 @@
       var areas = document.querySelectorAll(".m-area");
       for (var i = 0; i < areas.length; i++) areas[i].style.display = _showControls ? "" : "none";
     }
+    function applyLabelsVisibility(mostrar) {
+      _showLabels = (mostrar === true);
+      if (etiqueta) etiqueta.style.display = _showLabels ? "block" : "none";
+    }
 
     /* ---------- Sincronización de cámara con el maestro ---------- */
     function send(msg) {
@@ -2200,6 +2215,10 @@
         // guarda _showControls.
         if (_built) applyControlsVisibility(_showControls);
       }
+      if (typeof snap.showLabels === "boolean") {
+        _showLabels = snap.showLabels;
+        applyLabelsVisibility(_showLabels);
+      }
 
       var v = null;
       (snap.views || []).forEach(function (sv) { if (sv.id === VID) v = sv; });
@@ -2209,7 +2228,7 @@
       }
       if (etiqueta) {
         etiqueta.textContent = v.name || VID;
-        etiqueta.style.display = "block";
+        etiqueta.style.display = _showLabels ? "block" : "none";
       }
       document.title = (v.name || VID) + " · sincronizada";
 
@@ -2370,6 +2389,8 @@
       this.sync = (this.options.sync !== false);
       this.syncMode = (this.options.syncMode === "center") ? "center" : "extent";
       this.showControls = (this.options.showControls !== false);
+      // Etiquetas con el nombre de la vista: ocultas por defecto, activables por opción.
+      this.showLabels = (this.options.showLabels === true);
       this.activeViewId = null;
 
       // Cortinilla: divisor vertical siempre presente (izq|der). Opcionalmente,
@@ -3773,7 +3794,10 @@
         ".cmpv-cambimpl{position:absolute;top:10px;left:10px;z-index:40}" +
         ".cmpv-cambimpl .buttonHerramienta_cambImpl{width:40px;height:40px;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;box-sizing:border-box}" +
         ".cmpv-cambimpl .buttonHerramienta_cambImpl:before{display:block;line-height:1;margin:0}" +
-        "</style></head><body>" +
+        ".cmpv-vista-label{display:block;position:absolute;top:10px;right:10px;z-index:35;max-width:calc(100% - 70px);padding:6px 10px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font:600 13px/1.2 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}" +
+        "body.cmpv-sin-etiquetas .cmpv-vista-label{display:none}" +
+        "</style></head><body class=\"cmpv-sin-etiquetas\">" +
+        "<div id=\"cmpv-vista-label\" class=\"cmpv-vista-label\"></div>" +
         "<div id=\"cargaSVG\"><img src=\"" + spinner + "\"></div>" +
         "<div id=\"mapaDIV\"></div>" +
         "<script>window.__CMPV_PARAMS=" + JSON.stringify(params) + ";</scr" + "ipt>" +
@@ -3978,6 +4002,8 @@
         // Aplica el estado actual de visibilidad de controles/plugins (para
         // vistas nuevas o recargadas tras un cambio 2D/3D).
         this._sendControls(v);
+        // Si la vista base del molde acaba de estar lista, reintenta la lupa.
+        if (this.mode === "molde" && v.id === this.moldBaseId) this._updateAllMagnifiers();
         this._refreshUI();
         return;
       }
@@ -4314,14 +4340,14 @@
     }
 
     // Envía a una vista el estado de visibilidad de controles/plugins.
-    // Solo la vista principal muestra extensiones/controles.
+    // Solo la vista principal muestra extensiones/controles, y solo en modo "Ver".
     _sendControls(v) {
       if (!v || !v.iframe || !v.iframe.contentWindow) return;
       var principal = this.getPrincipalView();
-      var visible = !!(this.showControls && principal && v.id === principal.id);
+      var visible = !!(this.showControls && this.mode === 'single' && principal && v.id === principal.id);
       try {
         v.iframe.contentWindow.postMessage(
-          { type: "cmpv:setControls", target: v.id, visible: visible }, "*");
+          { type: "cmpv:setControls", target: v.id, visible: visible, name: v.name, showLabels: this.showLabels === true }, "*");
       } catch (e) {}
     }
 
@@ -4579,6 +4605,7 @@
         sync: Boolean(this.sync),
         syncMode: this.syncMode === "center" ? "center" : "extent",
         showControls: Boolean(this.showControls),
+        showLabels: (this.showLabels === true),
         swipe: {
           layout: (this.swipe && this.swipe.layout) ? this.swipe.layout : "1x1",
           slots: (this.swipe && Array.isArray(this.swipe.slots)) ? this.swipe.slots.slice() : [],
@@ -4756,6 +4783,7 @@
         if (typeof s.sync === "boolean") this.sync = s.sync;
         if (s.syncMode === "center" || s.syncMode === "extent") this.syncMode = s.syncMode;
         if (typeof s.showControls === "boolean") this.showControls = s.showControls;
+        if (typeof s.showLabels === "boolean") this.showLabels = s.showLabels;
         if (typeof s.activeViewId === "string" && this.getView(s.activeViewId)) {
           this.activeViewId = s.activeViewId;
         } else if (!this.getView(this.activeViewId) && this.views[0]) {
@@ -4777,6 +4805,8 @@
           }
           var ctrlChk = navUI.querySelector('[data-role="controls"]');
           if (ctrlChk) ctrlChk.checked = this.showControls;
+          var labelsChk = navUI.querySelector('[data-role="labels"]');
+          if (labelsChk) labelsChk.checked = (this.showLabels === true);
         }
 
         // 3) Estructuras de los modos.
@@ -4922,7 +4952,7 @@
         '            <option value="extent">Extensión (sincronización total)</option>' +
         '            <option value="center">Solo centro (zoom independiente)</option>' +
         '          </select></label>' +
-        '        <label class="cmpv-field"><input type="checkbox" data-role="controls" checked> Mostrar controles</label>' +
+        '        <label class="cmpv-field"><input type="checkbox" data-role="labels"> Mostrar etiquetas de las vistas</label>' +
         '      </div>' +
         '    </div>' +
         '    <div class="cmpv-accordion cmpv-accordion--collapsed" data-role="acc-ventana">' +
@@ -4938,6 +4968,7 @@
         '            <option value="tab">Pestaña</option>' +
         '            <option value="popup">Ventana nueva</option>' +
         '          </select></label>' +
+        '        <label class="cmpv-field" data-role="controls-field" data-only="single"><input type="checkbox" data-role="controls" checked> Mostrar controles</label>' +
         '        <button type="button" class="cmpv-moldbar__btn" data-act="open-sync-win" title="Abrir una ventana sincronizada con esa vista (ideal para dos pantallas)"><span class="cmpv-btnico">' + CMPV_ICONO.ventana + '</span>Abrir ventana</button>' +
         '      </div>' +
         '    </div>' +
@@ -5108,6 +5139,15 @@
         controlsChk.checked = (this.showControls !== false);
         controlsChk.addEventListener("change", function () {
           self.showControls = this.checked;
+          self._broadcastControls();
+          self._schedulePublishState();
+        });
+      }
+      var labelsCb = root.querySelector('[data-role="labels"]');
+      if (labelsCb) {
+        labelsCb.checked = (this.showLabels === true);
+        labelsCb.addEventListener("change", function () {
+          self.showLabels = this.checked;
           self._broadcastControls();
           self._schedulePublishState();
         });
@@ -5828,6 +5868,8 @@
       if (this._workArea && !this._workArea.classList.contains('cmpv-stage--oculto')) {
         this._aplicarControlesHost();
       }
+      // Actualiza controles/cambioImpl en iframes (solo visibles en "single").
+      this._broadcastControls();
     }
 
     // Nº de vistas del layout actual.
@@ -6680,13 +6722,24 @@
       // la lupa para no enfocar una coordenada equivocada.
       if (this._isRotated(base.lastView)) return;
 
-      var ext = base.lastView && base.lastView.extent;
-      if (!ext) return;
-
       var stage = this._workArea;
       if (!stage) return;
       var W = stage.clientWidth, H = stage.clientHeight;
       if (!W || !H) return;
+
+      var ext = base.lastView && base.lastView.extent;
+      if (!ext && base.lastView && typeof base.lastView.lon === "number" && typeof base.lastView.lat === "number") {
+        var z = (typeof base.lastView.zoom === "number") ? base.lastView.zoom : 12;
+        var res = (typeof base.lastView.resolution === "number" && base.lastView.resolution > 0)
+          ? base.lastView.resolution
+          : (156543.03392804097 * Math.cos(base.lastView.lat * Math.PI / 180) / Math.pow(2, z));
+        var mPerDegLat = 111320;
+        var mPerDegLon = 111320 * Math.cos(base.lastView.lat * Math.PI / 180);
+        var dLon = ((W / 2) * res) / Math.max(1e-9, mPerDegLon);
+        var dLat = ((H / 2) * res) / mPerDegLat;
+        ext = { west: base.lastView.lon - dLon, east: base.lastView.lon + dLon, south: base.lastView.lat - dLat, north: base.lastView.lat + dLat };
+      }
+      if (!ext) return;
 
       // Centro del molde en píxeles del stage (origen Y arriba: cy crece hacia
       // abajo, de norte a sur).
@@ -6883,6 +6936,11 @@
         top.div.classList.add("cmpv-view--overlay");
         self._applyMoldGeometry(m);
       });
+
+      // Reintento diferido: al entrar en molde la base puede no haber reportado extent aún.
+      var self2 = this;
+      setTimeout(function () { if (self2.mode === "molde") self2._updateAllMagnifiers(); }, 250);
+      setTimeout(function () { if (self2.mode === "molde") self2._updateAllMagnifiers(); }, 1000);
 
       // ── Seguir puntero: un solo listener en el stage para TODOS los moldes.
       if (!this._moldFollowFn) {
