@@ -14,6 +14,10 @@
  *      alimentado con window.Cesium. La API-IDEE carga Cesium como global.
  *   3. "export { Vs as CopcDataSource, Ds as WorkerPool };" ->
  *      "window.copcesium = { CopcDataSource: Vs, WorkerPool: Ds };"
+ *   4. Soporte opcional de paleta de clasificacion configurable
+ *      ("classificationColors" en las opciones de CopcDataSource): el shader
+ *      se genera con los colores indicados; sin la opcion se usa la paleta
+ *      original del bundle.
  *
  * El resto del bundle se conserva byte a byte. No editar a mano: si se sube
  * de version, repetir la transformacion. Licencias de terceros en
@@ -8045,6 +8049,43 @@ function xs(t) {
 function Ss([e, t, n]) {
 	return `vec3(${(e / 255).toFixed(4)}, ${(t / 255).toFixed(4)}, ${(n / 255).toFixed(4)})`;
 }
+// Normaliza un color (hex CSS o [r,g,b]) a la terna entera 0..255 que usa Ss.
+function normalizarColorClasificacion(e) {
+	if (Array.isArray(e) && e.length >= 3) {
+		let t = e.slice(0, 3).map(Number);
+		return t.some(Number.isNaN) ? null : t.map((e) => Math.max(0, Math.min(255, Math.round(e))));
+	}
+	if (typeof e !== "string") return null;
+	let t = e.trim().replace(/^#/, "");
+	if (t.length === 3) t = t.split("").map((e) => e + e).join("");
+	if (!/^[0-9a-fA-F]{6}$/.test(t)) return null;
+	return [parseInt(t.slice(0, 2), 16), parseInt(t.slice(2, 4), 16), parseInt(t.slice(4, 6), 16)];
+}
+// Acepta { 2: "#996F42", 3: [90,156,68], ..., otras: "#BEBEBE" }. Devuelve
+// null si no hay ningun color valido (se mantiene la paleta del bundle).
+function normalizarPaletaClasificacion(e) {
+	if (!e || typeof e !== "object") return null;
+	let t = {}, n = ys, r = !1;
+	for (let i of Object.keys(e)) {
+		let a = normalizarColorClasificacion(e[i]);
+		if (!a) continue;
+		if (i === "otras" || i === "default" || i === "other") n = a;
+		else if (/^\d+$/.test(i)) t[Number(i)] = a;
+		else continue;
+		r = !0;
+	}
+	return r ? {
+		clases: t,
+		otras: n
+	} : null;
+}
+// Devuelve el shader de puntos con la funcion classificationColor generada
+// con la paleta indicada; sin paleta devuelve exactamente el shader original.
+function shaderClasificacionConPaleta(e) {
+	if (!e) return Cs;
+	let t = Object.entries(e.clases).map(([e, t]) => `  if (c == ${e}) return ${Ss(t)};`).join("\n") + "\n";
+	return Cs.replace(/vec3 classificationColor\(int c\) \{[\s\S]*?\n\}/, `vec3 classificationColor(int c) {\n${t}  return ${Ss(e.otras)};\n}`);
+}
 var Cs = `
 in vec3 position;
 in vec4 color;
@@ -8116,7 +8157,25 @@ void main() {
   gl_Position = czm_modelViewProjectionRelativeToEye * vec4(eyeRel, 1.0);
 }`, ws = "\nin vec4 v_color;\nvoid main() {\n  out_FragColor = v_color;\n}", $ = e, Ts = class t {
 	constructor(t, n, r, i) {
-		this._positions = t.positions, this._origin = t.origin, this._up = e.Cartesian3.normalize(new e.Cartesian3(t.origin[0], t.origin[1], t.origin[2]), new e.Cartesian3()), this._appliedHeightOffset = 0, this._appliedOpaque = !0, this._colors = t.colors, this._intensities = t.intensities, this._classifications = t.classifications, this._elevations = t.elevations, this._pointCount = t.pointCount, this._boundingSphere = n, this._style = r, this.show = !0, this._destroyed = !1, this._cmd = null, this._va = null, this._sp = null, this._onGpuInit = i ?? null;
+		this._positions = t.positions, this._origin = t.origin, this._up = e.Cartesian3.normalize(new e.Cartesian3(t.origin[0], t.origin[1], t.origin[2]), new e.Cartesian3()), this._appliedHeightOffset = 0, this._appliedOpaque = !0, this._colors = t.colors, this._intensities = t.intensities, this._classifications = t.classifications, this._elevations = t.elevations, this._pointCount = t.pointCount, this._boundingSphere = n, this._style = r, this.show = !0, this._destroyed = !1, this._cmd = null, this._va = null, this._sp = null, this._context = null, this._onGpuInit = i ?? null;
+	}
+	// Reemplaza el shader de la primitiva para aplicar una paleta nueva sin
+	// rehacer los buffers de vertices ya subidos a la GPU.
+	actualizarPaletaClasificacion(t) {
+		if (this._destroyed || !this._cmd || !this._sp || !this._context) return;
+		let n = $.ShaderProgram.fromCache({
+			context: this._context,
+			vertexShaderSource: shaderClasificacionConPaleta(t),
+			fragmentShaderSource: ws,
+			attributeLocations: {
+				position: 0,
+				color: 1,
+				intensity: 2,
+				classification: 3,
+				elevation: 4
+			}
+		});
+		this._sp = n, this._cmd.shaderProgram = n;
 	}
 	update(e) {
 		if (!(!this.show || this._destroyed)) {
@@ -8149,6 +8208,7 @@ void main() {
 		return e.Matrix4.fromTranslation(e.Cartesian3.add(n, r, n));
 	}
 	_initGpu(n) {
+		this._context = n;
 		let r = (e) => $.Buffer.createVertexBuffer({
 			context: n,
 			typedArray: e,
@@ -8207,7 +8267,7 @@ void main() {
 			let o = this._style;
 			a = $.ShaderProgram.fromCache({
 				context: n,
-				vertexShaderSource: Cs,
+				vertexShaderSource: shaderClasificacionConPaleta(this._style.classColors),
 				fragmentShaderSource: ws,
 				attributeLocations: {
 					position: 0,
@@ -8480,6 +8540,7 @@ var Bs = 5e3, Vs = class t {
 			colorMode: bs[i.colorMode],
 			intensityRange: new e.Cartesian2(i.intensityRange?.[0] ?? 0, i.intensityRange?.[1] ?? 1),
 			classMask: xs(i.classificationFilter),
+			classColors: normalizarPaletaClasificacion(i.classificationColors),
 			heightOffset: 0,
 			opacity: Ns(i.opacity)
 		}, this._autoIntensityRange = i.intensityRange === void 0, this._nodeCache = new ks(i.maxCacheNodes, (e, t) => this._destroyLoadedNode(t), i.maxCacheBytes), this._counter = r.counter, this._pageGetter = Wo(t, this._counter), this._rangeFetcher = new ns(t, void 0, void 0, i.maxConcurrentRequests ?? o.concurrency, this._counter), this._workerPool = o, this._ownsPool = s;
@@ -8683,6 +8744,19 @@ var Bs = 5e3, Vs = class t {
 	}
 	set colorMode(e) {
 		this._options.colorMode = e, this._style.colorMode = bs[e], this._viewer.scene.requestRender();
+	}
+	get classificationColors() {
+		return this._options.classificationColors;
+	}
+	set classificationColors(e) {
+		this._options.classificationColors = e, this._style.classColors = normalizarPaletaClasificacion(e);
+		for (let t of this._nodeCache.nodes.values()) {
+			let n = t && t.primitive;
+			if (n && typeof n.actualizarPaletaClasificacion === "function") try {
+				n.actualizarPaletaClasificacion(this._style.classColors);
+			} catch {}
+		}
+		this._viewer.scene.requestRender();
 	}
 	get classificationFilter() {
 		return this._options.classificationFilter;

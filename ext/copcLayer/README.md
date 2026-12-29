@@ -91,10 +91,13 @@ Opciones `copc` por defecto:
 | `debounceMs` | `120` | Espera antes de recalcular el LoD al mover la camara. |
 | `pixelSize` | `2` | Tamano de punto en pixeles. |
 | `sseThreshold` | `200` | Umbral de error de pantalla para bajar de nivel. |
-| `colorMode` | `'rgb'` | Color de los puntos a partir del RGB del LAZ. |
+| `colorMode` | `'rgb'` | Modo de color de los puntos a partir del RGB del LAZ (`'rgb'`); tambien admite `'classification'`, `'intensity'` y `'elevation'`. |
+| `classificationColors` | (paleta de copcesium) | Opcional. Paleta para `colorMode: 'classification'`: objeto `{ 2: '#996F42', ..., otras: '#BEBEBE' }` (clave numerica de clase LAS y `otras` para el resto). Admite colores hex CSS o ristras `[r, g, b]`. Sin esta opcion se usa la paleta original del bundle. |
 | `opacity` | `1` | Opacidad inicial del data source. |
 
 Las opciones son las de `copcesium`; consultar su documentacion para el resto (`pointSize`, filtros, etc.).
+
+`classificationColors` se puede fijar al crear la capa o despues con `capa._copcDs.classificationColors = paleta`; el data source regenera los shaders de los nodos ya cargados para que la nube y la leyenda usen los mismos colores.
 
 El ejemplo de Autzen (10,6 millones de puntos) carga 56 nodos y unos 2,1 millones de puntos a 600 m de altura, suficiente para que la nube se vea como una ortofoto y no como puntos sueltos.
 
@@ -154,7 +157,8 @@ Transformacion local, sin tocar el codigo de la libreria:
 1. El bundle ESM se envuelve en una IIFE para poder recargarlo cuando la API cambia de bundle 2D/3D.
 2. `import * as e from "cesium";` se sustituye por un parametro `e` de la envoltura, alimentado con `window.Cesium`. La API-IDEE carga Cesium como global.
 3. `export { Vs as CopcDataSource, Ds as WorkerPool };` se sustituye por `window.copcesium = { CopcDataSource: Vs, WorkerPool: Ds };`.
-4. El resto del bundle se conserva byte a byte.
+4. Se anade soporte opcional de paleta de clasificacion configurable (`classificationColors` en las opciones de `CopcDataSource`): el shader de puntos se genera con los colores indicados; sin la opcion se usa la paleta original del bundle.
+5. El resto del bundle se conserva byte a byte.
 
 Al actualizar el vendor hay que repetir la transformacion y revisar `THIRD_PARTY_LICENSES.md`. El bundle original se puede descargar del CDN y comparar con la copia local.
 
