@@ -91,7 +91,9 @@ Opciones `copc` por defecto:
 | `debounceMs` | `120` | Espera antes de recalcular el LoD al mover la camara. |
 | `pixelSize` | `2` | Tamano de punto en pixeles. |
 | `sseThreshold` | `200` | Umbral de error de pantalla para bajar de nivel. |
-| `colorMode` | `'rgb'` | Modo de color de los puntos: `'rgb'` (color natural del LAZ), `'classification'` (clase LAS), `'intensity'` (intensidad en escala de grises), `'elevation'` (rampa azul -> rojo sobre el rango Z del fichero) o `'returns'` (numero de retornos por pulso). |
+| `colorMode` | `'rgb'` | Modo de color de los puntos: `'rgb'` (color natural), `'classification'` (clase LAS), `'intensity'` (intensidad), `'elevation'` (rampa por Z), `'returns'` (numero de retornos por pulso) o `'custom'` (controlado por estilo/propiedad, sin visualizacion interna fija). |
+| `customProperty` | `'rgb'` | Propiedad usada cuando `colorMode: 'custom'`: `'rgb'`, `'intensity'`, `'classification'`, `'elevation'` o `'returns'`. |
+| `customRange` | automatico | Rango `[min, max]` para propiedades continuas en modo `custom` (p. ej. intensidad). |
 | `classificationColors` | (paleta de copcesium) | Opcional. Paleta para `colorMode: 'classification'`: objeto `{ 2: '#996F42', ..., otras: '#BEBEBE' }` (clave numerica de clase LAS y `otras` para el resto). Admite colores hex CSS o listas `[r, g, b]`. Las clases que no se indiquen conservan la paleta original del bundle. |
 | `returnNumberColors` | (paleta por defecto) | Opcional. Paleta para `colorMode: 'returns'`: objeto `{ 1: '#4E79A7', ..., 5: '#B07AA1', otras: '#BEBEBE' }`. La clave 5 agrupa "5 o mas retornos"; misma normalizacion que `classificationColors`. |
 | `intensityRange` | automatico | Opcional. Rango `[min, max]` en unidades LAS para normalizar la intensidad. Si se omite se calcula con el maximo leido de los nodos. |
@@ -101,21 +103,25 @@ Las opciones son las de `copcesium`; consultar su documentacion para el resto (`
 
 ### Estilo de los puntos (`IDEE.style.COPC`)
 
-Los modos de color y sus paletas se pueden configurar con un estilo propio de la capa, sin tocar `_copcDs` desde fuera:
+Los modos de color y sus paletas se pueden configurar con un estilo propio de la capa, sin tocar `_copcDs` desde fuera. La forma recomendada es usar `colorMode: 'custom'` + `customProperty` para que la visualizacion la defina el estilo (propiedad + rampa), no un modo interno fijo de la capa:
 
 ```js
-capa.setStyle(new IDEE.style.COPC({
-  colorMode: 'intensity',                 // 'rgb' | 'classification' | 'intensity' | 'elevation' | 'returns'
-  classificationColors: { 6: '#FF2C2C', otras: '#BEBEBE' },
-  returnNumberColors: { 1: '#4E79A7', 2: '#F28E2B', 5: '#B07AA1' },
-  intensityRange: [0, 500],
-}));
+// intensidad con rampa automatica
+capa.setStyle(new IDEE.style.COPC({ colorMode: 'custom', customProperty: 'intensity' }));
 
-// tambien se acepta un objeto plano con esas mismas claves
-capa.setStyle({ colorMode: 'elevation' });
-// o se pasa al crear la capa
-new IDEE.layer.COPC({ url, bbox, copc: { colorMode: 'returns' } });
+// clasificacion con rampa dada (funciona aunque la capa no tenga un modo interno activo)
+capa.setStyle({
+  colorMode: 'custom',
+  customProperty: 'classification',
+  classificationColors: { 2: '#996F42', 6: '#FF2C2C', otras: '#BEBEBE' },
+});
+
+// elevacion / retornos
+capa.setStyle({ colorMode: 'custom', customProperty: 'elevation' });
+capa.setStyle({ colorMode: 'custom', customProperty: 'returns', returnNumberColors: { 1: '#4E79A7', 5: '#B07AA1' } });
 ```
+
+Tambien se siguen aceptando los modos internos (`rgb`, `intensity`, `classification`, `elevation`, `returns`) por compatibilidad.
 
 `IDEE.style.COPC` no extiende `IDEE.style.Generic`: los estilos genericos de la API trabajan sobre features vectoriales y no tienen acceso a los buffers/shader de millones de puntos. `IDEE.style.COPC` encapsula las opciones de color del `CopcDataSource` y sus paletas, y regenera los shaders de los nodos ya cargados en caliente. Un `IDEE.style.Generic` (o cualquier otro estilo vectorial) que se pase en `style` sigue aplicandose a la huella 2D.
 

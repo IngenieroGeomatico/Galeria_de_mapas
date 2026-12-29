@@ -8036,7 +8036,8 @@ var vs = {
 	intensity: 1,
 	classification: 2,
 	elevation: 3,
-	returns: 4
+	returns: 4,
+	custom: 5
 };
 function xs(t) {
 	let n = /* @__PURE__ */ new Int32Array(8);
@@ -8150,6 +8151,8 @@ uniform int u_colorMode;
 uniform vec2 u_intensityRange;  // raw LAS units, mapped to the ramp's 0..1
 uniform ivec4 u_classMask[2];   // 256-bit allow-list, one bit per classification code
 uniform float u_opacity;
+uniform int u_customProp;       // 0=rgb,1=intensity,2=classification,3=elevation,4=returns
+uniform vec2 u_customRange;     // rango para propiedades continuas en modo custom
 
 out vec4 v_color;
 
@@ -8198,15 +8201,18 @@ void main() {
   }
 
   vec3 rgb;
-  if (u_colorMode == ${bs.intensity}) {
+  int mode = u_colorMode;
+  int prop = (mode == ${bs.custom}) ? u_customProp : mode;
+  vec2 range = (mode == ${bs.custom}) ? u_customRange : u_intensityRange;
+  if (prop == ${bs.intensity}) {
     float raw = intensity * 65535.0;
-    float span = max(u_intensityRange.y - u_intensityRange.x, 1.0);
-    rgb = vec3(clamp((raw - u_intensityRange.x) / span, 0.0, 1.0));
-  } else if (u_colorMode == ${bs.classification}) {
+    float span = max(range.y - range.x, 1.0);
+    rgb = vec3(clamp((raw - range.x) / span, 0.0, 1.0));
+  } else if (prop == ${bs.classification}) {
     rgb = classificationColor(c);
-  } else if (u_colorMode == ${bs.elevation}) {
+  } else if (prop == ${bs.elevation}) {
     rgb = elevationColor(elevation);
-  } else if (u_colorMode == ${bs.returns}) {
+  } else if (prop == ${bs.returns}) {
     rgb = returnsColor(returns);
   } else {
     rgb = color.rgb;
@@ -8368,7 +8374,9 @@ void main() {
 					u_colorMode: () => o.colorMode,
 					u_intensityRange: () => o.intensityRange,
 					u_classMask: () => o.classMask,
-					u_opacity: () => o.opacity
+					u_opacity: () => o.opacity,
+					u_customProp: () => o.customProp ?? 0,
+					u_customRange: () => o.customRange || o.intensityRange
 				}
 			}), this._appliedHeightOffset = this._style.heightOffset, this._appliedOpaque = s;
 		} catch (e) {
@@ -8611,13 +8619,19 @@ var Bs = 5e3, Vs = class t {
 			fetch: 0,
 			decode: 0,
 			upload: 0
-		}, this._pendingKeys = /* @__PURE__ */ new Set(), this._cancels = /* @__PURE__ */ new Map(), this._sphereCache = /* @__PURE__ */ new Map(), this._selectedKeys = /* @__PURE__ */ new Set(), this._isUpdating = !1, this._pendingUpdate = !1, this._lastUpdateTime = 0, this._removeUpdateListener = () => {}, this._removeMoveEndListener = () => {}, this._destroyed = !1, this._url = t, this._viewer = n, this._copc = r.copc, this._nodes = r.nodes, this._maxDepth = r.maxDepth, this._pages = r.pages, this._rootCenter = r.rootCenter, this._rootHalfSize = r.rootHalfSize, this._options = i, this._project = a, this._style = {
+		}, this._pendingKeys = /* @__PURE__ */ new Set(), this._cancels = /* @__PURE__ */ new Map(), this._sphereCache = /* @__PURE__ */ new Map(), this._selectedKeys = /* @__PURE__ */ new Set(), this._isUpdating = !1, this._pendingUpdate = !1, this._lastUpdateTime = 0, this._removeUpdateListener = () => {}, this._removeMoveEndListener = () => {}, this._destroyed = !1, this._url = t, this._viewer = n, this._copc = r.copc, this._nodes = r.nodes, this._maxDepth = r.maxDepth, this._pages = r.pages, this._rootCenter = r.rootCenter, this._rootHalfSize = r.rootHalfSize, this._options = i, this._project = a;
+		const propMap = { rgb:0, intensity:1, classification:2, elevation:3, returns:4 };
+		const customProp = propMap[i.customProperty] ?? (Number.isInteger(i.customProp) ? i.customProp : 0);
+		const customRange = i.customRange || i.intensityRange;
+		this._style = {
 			pixelSize: i.pixelSize,
-			colorMode: bs[i.colorMode],
+			colorMode: bs[i.colorMode] ?? 0,
 			intensityRange: new e.Cartesian2(i.intensityRange?.[0] ?? 0, i.intensityRange?.[1] ?? 1),
 			classMask: xs(i.classificationFilter),
 			classColors: normalizarPaletaClasificacion(i.classificationColors),
 			returnColors: normalizarPaletaRetornos(i.returnNumberColors),
+			customProp: customProp,
+			customRange: new e.Cartesian2(customRange?.[0] ?? 0, customRange?.[1] ?? 1),
 			heightOffset: 0,
 			opacity: Ns(i.opacity)
 		}, this._autoIntensityRange = i.intensityRange === void 0, this._nodeCache = new ks(i.maxCacheNodes, (e, t) => this._destroyLoadedNode(t), i.maxCacheBytes), this._counter = r.counter, this._pageGetter = Wo(t, this._counter), this._rangeFetcher = new ns(t, void 0, void 0, i.maxConcurrentRequests ?? o.concurrency, this._counter), this._workerPool = o, this._ownsPool = s;
@@ -8802,7 +8816,9 @@ var Bs = 5e3, Vs = class t {
 		this._viewer.scene.primitives.remove(e.primitive), this._viewer.scene.requestRender();
 	}
 	_growAutoIntensityRange(e) {
-		this._autoIntensityRange && (e <= this._style.intensityRange.y || (this._style.intensityRange.y = e));
+		if (!this._autoIntensityRange) return;
+		if (e > this._style.intensityRange.y) this._style.intensityRange.y = e;
+		if (this._style.customRange && e > this._style.customRange.y) this._style.customRange.y = e;
 	}
 	get pixelSize() {
 		return this._style.pixelSize;
@@ -8857,6 +8873,24 @@ var Bs = 5e3, Vs = class t {
 	}
 	set intensityRange(e) {
 		this._autoIntensityRange = e === void 0, this._options.intensityRange = e, this._style.intensityRange.x = e?.[0] ?? 0, this._style.intensityRange.y = e?.[1] ?? 1, this._viewer.scene.requestRender();
+	}
+	get customProperty() {
+		return this._options.customProperty;
+	}
+	set customProperty(e) {
+		const propMap = { rgb:0, intensity:1, classification:2, elevation:3, returns:4 };
+		this._options.customProperty = e;
+		this._style.customProp = propMap[e] ?? (Number.isInteger(e) ? e : 0);
+		this._viewer.scene.requestRender();
+	}
+	get customRange() {
+		return [this._style.customRange.x, this._style.customRange.y];
+	}
+	set customRange(e) {
+		this._options.customRange = e;
+		this._style.customRange.x = e?.[0] ?? 0;
+		this._style.customRange.y = e?.[1] ?? 1;
+		this._viewer.scene.requestRender();
 	}
 	get heightOffset() {
 		return this._style.heightOffset;

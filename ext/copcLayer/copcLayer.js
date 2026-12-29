@@ -75,10 +75,10 @@
   var ESPERAS_ARRANQUE = [0, 120, 400, 900];
 
   // Modos de color que entiende copcesium.
-  var MODOS_COLOR = ['rgb', 'classification', 'intensity', 'elevation', 'returns'];
+  var MODOS_COLOR = ['rgb', 'classification', 'intensity', 'elevation', 'returns', 'custom'];
 
   // Opciones de aspecto del COPC que viajan en un estilo (IDEE.style.COPC).
-  var CLAVES_ESTILO_COPC = ['colorMode', 'classificationColors', 'returnNumberColors', 'intensityRange'];
+  var CLAVES_ESTILO_COPC = ['colorMode', 'customProperty', 'classificationColors', 'returnNumberColors', 'intensityRange', 'customRange'];
 
   var claseCOPC = null;
   var baseVector = null;
@@ -679,6 +679,10 @@
           this._copcOpciones.colorMode = normalizarModoColor(opciones.colorMode);
           cambios.colorMode = this._copcOpciones.colorMode;
         }
+        if (Object.prototype.hasOwnProperty.call(opciones, 'customProperty')) {
+          this._copcOpciones.customProperty = opciones.customProperty;
+          cambios.customProperty = opciones.customProperty;
+        }
         if (Object.prototype.hasOwnProperty.call(opciones, 'classificationColors')) {
           this._copcOpciones.classificationColors = opciones.classificationColors;
           cambios.classificationColors = opciones.classificationColors;
@@ -690,6 +694,10 @@
         if (Object.prototype.hasOwnProperty.call(opciones, 'intensityRange')) {
           this._copcOpciones.intensityRange = opciones.intensityRange;
           cambios.intensityRange = opciones.intensityRange;
+        }
+        if (Object.prototype.hasOwnProperty.call(opciones, 'customRange')) {
+          this._copcOpciones.customRange = opciones.customRange;
+          cambios.customRange = opciones.customRange;
         }
         this._copcAplicarEstiloDs(cambios);
       }
@@ -705,9 +713,9 @@
           classificationColors: this._copcOpciones.classificationColors,
           returnNumberColors: this._copcOpciones.returnNumberColors,
         };
-        if (this._copcOpciones.intensityRange !== undefined) {
-          cambios.intensityRange = this._copcOpciones.intensityRange;
-        }
+        if (this._copcOpciones.customProperty !== undefined) cambios.customProperty = this._copcOpciones.customProperty;
+        if (this._copcOpciones.intensityRange !== undefined) cambios.intensityRange = this._copcOpciones.intensityRange;
+        if (this._copcOpciones.customRange !== undefined) cambios.customRange = this._copcOpciones.customRange;
         this._copcAplicarEstiloDs(cambios);
       }
 
@@ -717,6 +725,10 @@
         try {
           if (cambios.colorMode !== undefined && ('colorMode' in ds) && ds.colorMode !== cambios.colorMode) {
             ds.colorMode = cambios.colorMode;
+          }
+          if (Object.prototype.hasOwnProperty.call(cambios, 'customProperty') &&
+              ('customProperty' in ds) && !igualConfig(ds.customProperty, cambios.customProperty)) {
+            ds.customProperty = cambios.customProperty;
           }
           if (Object.prototype.hasOwnProperty.call(cambios, 'classificationColors') &&
               ('classificationColors' in ds) && !igualConfig(ds.classificationColors, cambios.classificationColors)) {
@@ -729,6 +741,10 @@
           if (Object.prototype.hasOwnProperty.call(cambios, 'intensityRange') &&
               ('intensityRange' in ds) && !igualConfig(ds.intensityRange, cambios.intensityRange)) {
             ds.intensityRange = cambios.intensityRange;
+          }
+          if (Object.prototype.hasOwnProperty.call(cambios, 'customRange') &&
+              ('customRange' in ds) && !igualConfig(ds.customRange, cambios.customRange)) {
+            ds.customRange = cambios.customRange;
           }
           var map = this.map_;
           var viewer = map && typeof map.getMapImpl === 'function' ? map.getMapImpl() : null;
