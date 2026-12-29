@@ -10,6 +10,11 @@
  *     copc: { ... },       // opciones de copcesium (puntos, nodos, pixelSize...)
  *   }, { style });
  *
+ * Estilo de los puntos (IDEE.style.COPC): colorMode ('rgb', 'classification',
+ * 'intensity', 'elevation' o 'returns'), classificationColors,
+ * returnNumberColors e intensityRange. Se aplica con
+ * `capa.setStyle(new IDEE.style.COPC({ colorMode: 'intensity' }))`.
+ *
  * COPC es un LAZ ordenado en un octree y con un directorio al principio: el
  * cliente pide solo los nodos que necesita por HTTP Range. Cesium no lo lee de
  * serie, asi que esta extension usa `copcesium` (MIT) para convertirlo en
@@ -69,9 +74,195 @@
   // viewer este listo. Se reintenta sin bloquear el resto de la pagina.
   var ESPERAS_ARRANQUE = [0, 120, 400, 900];
 
+  // Modos de color que entiende copcesium.
+  var MODOS_COLOR = ['rgb', 'classification', 'intensity', 'elevation', 'returns'];
+
+  // Opciones de aspecto del COPC que viajan en un estilo (IDEE.style.COPC).
+  var CLAVES_ESTILO_COPC = ['colorMode', 'classificationColors', 'returnNumberColors', 'intensityRange'];
+
   var claseCOPC = null;
   var baseVector = null;
   var promesaVendor = null;
+
+  /**
+   * Normaliza el modo de color a uno de los soportados por el lector.
+   * @param {string} modo
+   * @returns {string}
+   */
+  function normalizarModoColor(modo) {
+    return MODOS_COLOR.indexOf(modo) >= 0 ? modo : 'rgb';
+  }
+
+  function igualConfig(a, b) {
+    if (a === b) return true;
+    try {
+      return JSON.stringify(a) === JSON.stringify(b);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function clonarValor(valor) {
+    if (Array.isArray(valor)) return valor.slice();
+    if (valor && typeof valor === 'object') {
+      try { return JSON.parse(JSON.stringify(valor)); } catch (e) { return valor; }
+    }
+    return valor;
+  }
+
+  /**
+   * Estilo de visualizacion de una capa COPC. Se aplica con
+   * `capa.setStyle(new IDEE.style.COPC({ colorMode: 'intensity' }))` y se
+   * expone en `IDEE.style.COPC`. No extiende `IDEE.style.Generic` porque los
+   * estilos genericos trabajan sobre features vectoriales y aqui el estilo
+   * configura el shader de millones de puntos del `CopcDataSource`.
+   */
+  class EstiloCOPC {
+    constructor(opciones) {
+      var o = {};
+      if (opciones && typeof opciones === 'object') {
+        CLAVES_ESTILO_COPC.forEach(function (clave) {
+          if (Object.prototype.hasOwnProperty.call(opciones, clave)) {
+            o[clave] = clonarValor(opciones[clave]);
+          }
+        });
+        if (o.colorMode !== undefined) o.colorMode = normalizarModoColor(o.colorMode);
+      }
+      this._esEstiloCOPC = true;
+      this.name_ = 'COPC';
+      this.options_ = o;
+      this.layer_ = null;
+    }
+
+    getOptions() {
+      return this.options_;
+    }
+
+    get colorMode() {
+      return this.options_.colorMode || 'rgb';
+    }
+
+    set colorMode(valor) {
+      this._set('colorMode', normalizarModoColor(valor));
+    }
+
+    get classificationColors() {
+      return this.options_.classificationColors;
+    }
+
+    set classificationColors(valor) {
+      this._set('classificationColors', valor);
+    }
+
+    get returnNumberColors() {
+      return this.options_.returnNumberColors;
+    }
+
+    set returnNumberColors(valor) {
+      this._set('returnNumberColors', valor);
+    }
+
+    get intensityRange() {
+      return this.options_.intensityRange;
+    }
+
+    set intensityRange(valor) {
+      this._set('intensityRange', valor);
+    }
+
+    _set(clave, valor) {
+      this.options_[clave] = clonarValor(valor);
+      this._aplicar();
+    }
+
+    get(clave) {
+      return this.options_[clave];
+    }
+
+    set(clave, valor) {
+      this._set(clave, valor);
+      return this;
+    }
+
+    _aplicar() {
+      if (this.layer_ && typeof this.layer_._copcAplicarEstilo === 'function') {
+        this.layer_._copcAplicarEstilo(this.options_);
+      }
+    }
+
+    apply(layer) {
+      this.layer_ = layer;
+      this._aplicar();
+      return this;
+    }
+
+    unapply(layer) {
+      if (!layer || this.layer_ === layer) this.layer_ = null;
+    }
+
+    clone() {
+      var copia = {};
+      Object.keys(this.options_).forEach(function (clave) {
+        copia[clave] = clonarValor(this.options_[clave]);
+      }, this);
+      return new EstiloCOPC(copia);
+    }
+
+    toJSON() {
+      return {
+        parameters: [clonarValor(this.options_)],
+        deserializedMethod: 'IDEE.style.COPC.deserialize'
+      };
+    }
+
+    serialize() {
+      return JSON.stringify(this.toJSON());
+    }
+
+    static deserialize(datos) {
+      var valores = datos;
+      if (Array.isArray(datos)) valores = datos[0];
+      else if (datos && typeof datos === 'object' && Array.isArray(datos.parameters)) valores = datos.parameters[0];
+      return new EstiloCOPC(valores || {});
+    }
+  }
+
+  /**
+   * ?Es un estilo COPC (instancia de EstiloCOPC o un objeto plano con sus
+   * opciones)? Los estilos vectoriales de la API (IDEE.style.Generic...) no
+   * pasan este filtro y siguen aplicandose a la huella 2D.
+   * @param {*} valor
+   * @returns {boolean}
+   */
+  function esEstiloCOPC(valor) {
+    if (!valor || typeof valor !== 'object') return false;
+    if (valor._esEstiloCOPC === true || valor instanceof EstiloCOPC) return true;
+    var IDEE = api();
+    if (IDEE && IDEE.style && IDEE.style.Generic && valor instanceof IDEE.style.Generic) return false;
+    var claves = Object.keys(valor);
+    if (!claves.length) return false;
+    for (var i = 0; i < claves.length; i++) {
+      if (CLAVES_ESTILO_COPC.indexOf(claves[i]) < 0) return false;
+    }
+    return true;
+  }
+
+  function normalizarEstiloCOPC(estilo) {
+    if (estilo && estilo._esEstiloCOPC === true && typeof estilo.getOptions === 'function') return estilo;
+    if (estilo instanceof EstiloCOPC) return estilo;
+    return new EstiloCOPC(estilo || {});
+  }
+
+  function opcionesEstiloDesdeCopc(opciones) {
+    var estilo = {};
+    if (!opciones || typeof opciones !== 'object') return estilo;
+    CLAVES_ESTILO_COPC.forEach(function (clave) {
+      if (Object.prototype.hasOwnProperty.call(opciones, clave) && opciones[clave] !== undefined) {
+        estilo[clave] = opciones[clave];
+      }
+    });
+    return estilo;
+  }
 
   /**
    * API viva. En este repositorio conviven `IDEE` y `M` como alias.
@@ -165,6 +356,8 @@
         var o = opciones || {};
         var baseParams = Object.assign({}, p);
         var estilo = o.style || p.style;
+        var estiloCOPC = esEstiloCOPC(estilo) ? normalizarEstiloCOPC(estilo) : null;
+        var estiloHuella = (!estiloCOPC && estilo) ? estilo : null;
         var ext = p.bbox || p.bounds || null;
         var opcionesCopc = p.copc || p.copcOptions || {};
 
@@ -187,7 +380,8 @@
         }
 
         var opcionesBase = Object.assign({}, o);
-        if (estilo) opcionesBase.style = estilo;
+        delete opcionesBase.style;
+        if (estiloHuella) opcionesBase.style = estiloHuella;
 
         super(baseParams, opcionesBase);
 
@@ -195,9 +389,13 @@
         this._copcUrl = String(p.url || '');
         this._copcBbox = Array.isArray(ext) && ext.length === 4 ? ext.slice() : null;
         this._copcOpciones = Object.assign({}, OPCIONES_COPC, opcionesCopc);
+        this._copcOpciones.colorMode = normalizarModoColor(this._copcOpciones.colorMode);
         this._copcVisible = (p.visible !== false);
         this._copcOpacity = normalizarOpacidad(p.opacity, 1);
         this._copcDs = null;
+        this._copcEstilo = estiloCOPC || new EstiloCOPC(opcionesEstiloDesdeCopc(this._copcOpciones));
+        this._copcEstilo.layer_ = this;
+        if (estiloCOPC) this._copcAplicarEstilo(estiloCOPC.getOptions());
         this._copcIniciado = false;
         this._copcProgramado = false;
         this._copcDestruido = false;
@@ -426,6 +624,7 @@
           }
 
           this._copcDs = ds;
+          this._copcSincronizarEstilo();
           this._copcAplicarEstado();
 
           // CopcDataSource puede quedarse sin nodos visibles hasta que hay un
@@ -465,6 +664,113 @@
         } catch (error) {
           console.warn('COPC: no se pudo aplicar visibilidad/opacidad', error);
         }
+      }
+
+      /**
+       * Aplica un estilo COPC a la capa y al data source (si ya esta cargado).
+       * Las opciones reconocidas se guardan en `_copcOpciones` para que un
+       * `CopcDataSource` posterior nazca ya con ellas.
+       * @param {Object} opciones
+       */
+      _copcAplicarEstilo(opciones) {
+        if (!opciones || typeof opciones !== 'object' || !this._copcOpciones) return;
+        var cambios = {};
+        if (Object.prototype.hasOwnProperty.call(opciones, 'colorMode')) {
+          this._copcOpciones.colorMode = normalizarModoColor(opciones.colorMode);
+          cambios.colorMode = this._copcOpciones.colorMode;
+        }
+        if (Object.prototype.hasOwnProperty.call(opciones, 'classificationColors')) {
+          this._copcOpciones.classificationColors = opciones.classificationColors;
+          cambios.classificationColors = opciones.classificationColors;
+        }
+        if (Object.prototype.hasOwnProperty.call(opciones, 'returnNumberColors')) {
+          this._copcOpciones.returnNumberColors = opciones.returnNumberColors;
+          cambios.returnNumberColors = opciones.returnNumberColors;
+        }
+        if (Object.prototype.hasOwnProperty.call(opciones, 'intensityRange')) {
+          this._copcOpciones.intensityRange = opciones.intensityRange;
+          cambios.intensityRange = opciones.intensityRange;
+        }
+        this._copcAplicarEstiloDs(cambios);
+      }
+
+      /**
+       * Sincroniza con el data source ya cargado las opciones que viajan en
+       * `_copcOpciones` (el constructor de CopcDataSource copia sus opciones).
+       */
+      _copcSincronizarEstilo() {
+        if (!this._copcOpciones) return;
+        var cambios = {
+          colorMode: normalizarModoColor(this._copcOpciones.colorMode),
+          classificationColors: this._copcOpciones.classificationColors,
+          returnNumberColors: this._copcOpciones.returnNumberColors,
+        };
+        if (this._copcOpciones.intensityRange !== undefined) {
+          cambios.intensityRange = this._copcOpciones.intensityRange;
+        }
+        this._copcAplicarEstiloDs(cambios);
+      }
+
+      _copcAplicarEstiloDs(cambios) {
+        var ds = this._copcDs;
+        if (!ds || !cambios) return;
+        try {
+          if (cambios.colorMode !== undefined && ('colorMode' in ds) && ds.colorMode !== cambios.colorMode) {
+            ds.colorMode = cambios.colorMode;
+          }
+          if (Object.prototype.hasOwnProperty.call(cambios, 'classificationColors') &&
+              ('classificationColors' in ds) && !igualConfig(ds.classificationColors, cambios.classificationColors)) {
+            ds.classificationColors = cambios.classificationColors;
+          }
+          if (Object.prototype.hasOwnProperty.call(cambios, 'returnNumberColors') &&
+              ('returnNumberColors' in ds) && !igualConfig(ds.returnNumberColors, cambios.returnNumberColors)) {
+            ds.returnNumberColors = cambios.returnNumberColors;
+          }
+          if (Object.prototype.hasOwnProperty.call(cambios, 'intensityRange') &&
+              ('intensityRange' in ds) && !igualConfig(ds.intensityRange, cambios.intensityRange)) {
+            ds.intensityRange = cambios.intensityRange;
+          }
+          var map = this.map_;
+          var viewer = map && typeof map.getMapImpl === 'function' ? map.getMapImpl() : null;
+          if (viewer && viewer.scene && typeof viewer.scene.requestRender === 'function') {
+            viewer.scene.requestRender();
+          }
+        } catch (error) {
+          console.warn('COPC: no se pudo aplicar el estilo', error);
+        }
+      }
+
+      /**
+       * `setStyle` acepta un `IDEE.style.COPC` (o un objeto plano con sus
+       * opciones) para configurar los puntos; cualquier otro estilo se delega
+       * a `Vector` como estilo de la huella 2D.
+       * @param {Object} estilo
+       */
+      setStyle(estilo) {
+        if (esEstiloCOPC(estilo)) {
+          var nuevo = normalizarEstiloCOPC(estilo);
+          if (this._copcEstilo && this._copcEstilo !== nuevo && typeof this._copcEstilo.unapply === 'function') {
+            try { this._copcEstilo.unapply(this); } catch (e) { /* noop */ }
+          }
+          this._copcEstilo = nuevo;
+          if (typeof nuevo.apply === 'function') nuevo.apply(this);
+          else this._copcAplicarEstilo(nuevo.getOptions());
+          return this;
+        }
+        return super.setStyle ? super.setStyle(estilo) : undefined;
+      }
+
+      getStyle() {
+        if (this._copcEstilo) return this._copcEstilo;
+        return super.getStyle ? super.getStyle() : null;
+      }
+
+      getCopcStyle() {
+        return this._copcEstilo || null;
+      }
+
+      setCopcStyle(estilo) {
+        return this.setStyle(estilo);
       }
 
       setVisible(visible) {
@@ -577,6 +883,16 @@
       COPCLayer.prototype = claseCOPC.prototype;
     }
 
+    // Registro del estilo COPC (los modos de color y sus paletas viajan en un
+    // IDEE.style.COPC que se aplica con capa.setStyle(...)). El registro se
+    // rehace en cada bundle porque IDEE.style es un objeto nuevo tras el
+    // cambio 2D/3D.
+    if (IDEE.style) {
+      if (IDEE.style.COPC !== EstiloCOPC) IDEE.style.COPC = EstiloCOPC;
+      if (window.IDEE && window.IDEE.style && window.IDEE.style.COPC !== EstiloCOPC) window.IDEE.style.COPC = EstiloCOPC;
+      if (window.M && window.M.style && window.M.style.COPC !== EstiloCOPC) window.M.style.COPC = EstiloCOPC;
+    }
+
     if (IDEE.layer.COPC === COPCLayer) return true;
 
     IDEE.layer.COPC = COPCLayer;
@@ -666,6 +982,8 @@
       anadirCapa: anadirCapa,
       instalar: instalar,
       cuandoInstalado: cuandoInstalado,
+      EstiloCOPC: EstiloCOPC,
+      estilo: function (opciones) { return new EstiloCOPC(opciones); },
       clase: function () { return COPCLayer; },
       claseBase: function () { return claseCOPC; },
     };

@@ -91,13 +91,35 @@ Opciones `copc` por defecto:
 | `debounceMs` | `120` | Espera antes de recalcular el LoD al mover la camara. |
 | `pixelSize` | `2` | Tamano de punto en pixeles. |
 | `sseThreshold` | `200` | Umbral de error de pantalla para bajar de nivel. |
-| `colorMode` | `'rgb'` | Modo de color de los puntos a partir del RGB del LAZ (`'rgb'`); tambien admite `'classification'`, `'intensity'` y `'elevation'`. |
+| `colorMode` | `'rgb'` | Modo de color de los puntos: `'rgb'` (color natural del LAZ), `'classification'` (clase LAS), `'intensity'` (intensidad en escala de grises), `'elevation'` (rampa azul -> rojo sobre el rango Z del fichero) o `'returns'` (numero de retornos por pulso). |
 | `classificationColors` | (paleta de copcesium) | Opcional. Paleta para `colorMode: 'classification'`: objeto `{ 2: '#996F42', ..., otras: '#BEBEBE' }` (clave numerica de clase LAS y `otras` para el resto). Admite colores hex CSS o listas `[r, g, b]`. Las clases que no se indiquen conservan la paleta original del bundle. |
+| `returnNumberColors` | (paleta por defecto) | Opcional. Paleta para `colorMode: 'returns'`: objeto `{ 1: '#4E79A7', ..., 5: '#B07AA1', otras: '#BEBEBE' }`. La clave 5 agrupa "5 o mas retornos"; misma normalizacion que `classificationColors`. |
+| `intensityRange` | automatico | Opcional. Rango `[min, max]` en unidades LAS para normalizar la intensidad. Si se omite se calcula con el maximo leido de los nodos. |
 | `opacity` | `1` | Opacidad inicial del data source. |
 
 Las opciones son las de `copcesium`; consultar su documentacion para el resto (`pointSize`, filtros, etc.).
 
-`classificationColors` se puede fijar al crear la capa o despues con `capa._copcDs.classificationColors = paleta`; el data source regenera los shaders de los nodos ya cargados para que la nube y la leyenda usen los mismos colores.
+### Estilo de los puntos (`IDEE.style.COPC`)
+
+Los modos de color y sus paletas se pueden configurar con un estilo propio de la capa, sin tocar `_copcDs` desde fuera:
+
+```js
+capa.setStyle(new IDEE.style.COPC({
+  colorMode: 'intensity',                 // 'rgb' | 'classification' | 'intensity' | 'elevation' | 'returns'
+  classificationColors: { 6: '#FF2C2C', otras: '#BEBEBE' },
+  returnNumberColors: { 1: '#4E79A7', 2: '#F28E2B', 5: '#B07AA1' },
+  intensityRange: [0, 500],
+}));
+
+// tambien se acepta un objeto plano con esas mismas claves
+capa.setStyle({ colorMode: 'elevation' });
+// o se pasa al crear la capa
+new IDEE.layer.COPC({ url, bbox, copc: { colorMode: 'returns' } });
+```
+
+`IDEE.style.COPC` no extiende `IDEE.style.Generic`: los estilos genericos de la API trabajan sobre features vectoriales y no tienen acceso a los buffers/shader de millones de puntos. `IDEE.style.COPC` encapsula las opciones de color del `CopcDataSource` y sus paletas, y regenera los shaders de los nodos ya cargados en caliente. Un `IDEE.style.Generic` (o cualquier otro estilo vectorial) que se pase en `style` sigue aplicandose a la huella 2D.
+
+Las paletas se pueden fijar al crear la capa, con `capa.setStyle(...)` o directamente en el data source (`capa._copcDs.classificationColors = paleta`); el data source regenera los shaders de los nodos ya cargados para que la nube y la leyenda usen los mismos colores.
 
 El ejemplo de Autzen (10,6 millones de puntos) carga 56 nodos y unos 2,1 millones de puntos a 600 m de altura, suficiente para que la nube se vea como una ortofoto y no como puntos sueltos.
 
@@ -157,7 +179,7 @@ Transformacion local, sin tocar el codigo de la libreria:
 1. El bundle ESM se envuelve en una IIFE para poder recargarlo cuando la API cambia de bundle 2D/3D.
 2. `import * as e from "cesium";` se sustituye por un parametro `e` de la envoltura, alimentado con `window.Cesium`. La API-IDEE carga Cesium como global.
 3. `export { Vs as CopcDataSource, Ds as WorkerPool };` se sustituye por `window.copcesium = { CopcDataSource: Vs, WorkerPool: Ds };`.
-4. Se anade soporte opcional de paleta de clasificacion configurable (`classificationColors` en las opciones de `CopcDataSource`): el shader de puntos se genera con los colores indicados; sin la opcion se usa la paleta original del bundle.
+4. Se anade soporte opcional de paletas configurables (`classificationColors` y `returnNumberColors` en las opciones de `CopcDataSource`) y el modo `returns` en el worker y en el shader de puntos (atributos `ReturnNumber`/`NumberOfReturns` empaquetados en un byte): el shader se genera con los colores indicados; sin la opcion se usan las paletas originales del bundle.
 5. El resto del bundle se conserva byte a byte.
 
 Al actualizar el vendor hay que repetir la transformacion y revisar `THIRD_PARTY_LICENSES.md`. El bundle original se puede descargar del CDN y comparar con la copia local.
