@@ -92,7 +92,7 @@ Opciones `copc` por defecto:
 | `pixelSize` | `2` | Tamano de punto en pixeles. |
 | `sseThreshold` | `200` | Umbral de error de pantalla para bajar de nivel. |
 | `colorMode` | `'rgb'` | Modo de color de los puntos a partir del RGB del LAZ (`'rgb'`); tambien admite `'classification'`, `'intensity'` y `'elevation'`. |
-| `classificationColors` | (paleta de copcesium) | Opcional. Paleta para `colorMode: 'classification'`: objeto `{ 2: '#996F42', ..., otras: '#BEBEBE' }` (clave numerica de clase LAS y `otras` para el resto). Admite colores hex CSS o ristras `[r, g, b]`. Sin esta opcion se usa la paleta original del bundle. |
+| `classificationColors` | (paleta de copcesium) | Opcional. Paleta para `colorMode: 'classification'`: objeto `{ 2: '#996F42', ..., otras: '#BEBEBE' }` (clave numerica de clase LAS y `otras` para el resto). Admite colores hex CSS o listas `[r, g, b]`. Las clases que no se indiquen conservan la paleta original del bundle. |
 | `opacity` | `1` | Opacidad inicial del data source. |
 
 Las opciones son las de `copcesium`; consultar su documentacion para el resto (`pointSize`, filtros, etc.).

@@ -8061,8 +8061,9 @@ function normalizarColorClasificacion(e) {
 	if (!/^[0-9a-fA-F]{6}$/.test(t)) return null;
 	return [parseInt(t.slice(0, 2), 16), parseInt(t.slice(2, 4), 16), parseInt(t.slice(4, 6), 16)];
 }
-// Acepta { 2: "#996F42", 3: [90,156,68], ..., otras: "#BEBEBE" }. Devuelve
-// null si no hay ningun color valido (se mantiene la paleta del bundle).
+// Acepta { 2: "#996F42", 3: [90,156,68], ..., otras: "#BEBEBE" }. Las clases
+// que no se indiquen conservan la paleta original del bundle. Devuelve null
+// si no hay ningun color valido (se mantiene el shader original).
 function normalizarPaletaClasificacion(e) {
 	if (!e || typeof e !== "object") return null;
 	let t = {}, n = ys, r = !1;
@@ -8074,10 +8075,15 @@ function normalizarPaletaClasificacion(e) {
 		else continue;
 		r = !0;
 	}
-	return r ? {
+	if (!r) return null;
+	for (let [i, a] of Object.entries(vs)) {
+		let o = Number(i);
+		if (!(o in t)) t[o] = a;
+	}
+	return {
 		clases: t,
 		otras: n
-	} : null;
+	};
 }
 // Devuelve el shader de puntos con la funcion classificationColor generada
 // con la paleta indicada; sin paleta devuelve exactamente el shader original.
