@@ -118,6 +118,10 @@ function marcarCapasBase(items) {
       if (!capa || typeof capa === 'string') return;
       if (typeof capa.name !== 'string' || !capa.name) return;
       if (capa.name.indexOf(PREFIJO_CAPA_BASE) === 0) return;
+      // Solo TMS: en WMS/WMTS el `name` viaja como parámetro LAYERS del
+      // servicio y anteponerle el prefijo provoca LayerNotDefined. El prefijo
+      // solo existe para evitar el emparejamiento difuso de las TMS.
+      if (String(capa.type || '').toUpperCase() !== 'TMS') return;
       capa.name = PREFIJO_CAPA_BASE + capa.name;
     });
   });
@@ -548,8 +552,10 @@ class miPlugin_baseLayer {
     if (contentsEl) contentsEl.appendChild(control.getElement());
     IDEE.utils.draggabillyPlugin(panel, '#m-herramienta-title-baseLayer');
 
-    // ── Calcular columnas a partir de filas ────────────────────────────
-    var cols = Math.ceil(items.length / rows);
+    // ── Calcular columnas (cols explícito o derivado de filas) ─────────
+    var cols = (typeof opts.cols === 'number' && opts.cols >= 1)
+      ? Math.ceil(opts.cols)
+      : Math.ceil(items.length / rows);
 
     // ── Generar el grid de imágenes ───────────────────────────────────
     // Estructura por item: imagen cuadrada + barra de título al pie
@@ -641,7 +647,11 @@ class miPlugin_baseLayer {
       var yaPresentes = selected.layers.filter(function (l) {
         return map.getLayers().indexOf(l) !== -1;
       });
-      if (yaPresentes.length === selected.layers.length) return;
+      if (yaPresentes.length === selected.layers.length) {
+        // Ya están en el mapa: no duplicar, pero asegurar visibilidad.
+        yaPresentes.forEach(function (l) { try { if (l && typeof l.setVisible === 'function') l.setVisible(true); } catch (e) {} });
+        return;
+      }
 
       // Aviso a las extensiones de capas antes de añadir la base: el Híbrido de
       // 3D necesita rehacer las banderas de sus hijas (en Cesium la capa base va
@@ -655,6 +665,12 @@ class miPlugin_baseLayer {
       var antes = map.getLayers().slice();
       map.addLayers(selected.layers);
       anadidas = map.getLayers().filter(function (l) { return antes.indexOf(l) === -1; });
+      // Asegura que las capas añadidas quedan visibles: si la instancia se
+      // creó con visible:false (caso de capas pasadas como objeto), el alta
+      // no la enciende sola y la base no se ve al seleccionarla.
+      anadidas.forEach(function (l) {
+        try { if (l && typeof l.setVisible === 'function') l.setVisible(true); } catch (e) {}
+      });
       // La API recrea el impl de la capa al volver a añadirla y no reaplica
       // el estilo guardado: una capa base vectorial (p. ej. GeoJSON
       // alfanumérica) perdería su estilo tras deseleccionarla y reseleccionarla.

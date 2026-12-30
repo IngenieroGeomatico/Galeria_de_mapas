@@ -415,3 +415,6 @@ azure-ad-credentials.json
 # Playwright test results y package-lock
 test-results/
 package-lock.json
+
+# Desarrollo de visualizadores externos
+desarrollo_externo/
